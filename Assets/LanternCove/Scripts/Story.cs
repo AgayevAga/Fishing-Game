@@ -65,7 +65,6 @@ namespace LanternCove
             if (!Found.Contains(note.id))
             {
                 Found.Add(note.id);
-                Progression.I?.AddXp(15);
                 NoteFound?.Invoke(note);
                 AudioHub.Play(AudioHub.Chime, 0.5f, 0.7f);
                 SaveGame.Save();
@@ -118,8 +117,12 @@ namespace LanternCove
 
         // ---------------------------------------------------------------- world props
 
+        /// The story is told by people and scenes, not by pages lying about (user, 2026-12-21). Hidden, not deleted.
+        public const bool Pages = false;
+
         public void SpawnProps()
         {
+            if (!Pages) return;
             int level = Progression.I != null ? Progression.I.Level : 1;
             foreach (var n in StoryData.Notes)
             {
@@ -127,8 +130,8 @@ namespace LanternCove
                 Vector2 anchor = n.anchor;
                 // The stall notes belong right by Barnaby's stall, wherever the builder put it.
                 var stall = Merchant.I != null ? Merchant.I.transform.parent : null;
-                if (stall != null && n.id == "poster") { var w = stall.TransformPoint(new Vector3(3.4f, 0f, 1.2f)); anchor = new Vector2(w.x, w.z); }
-                if (stall != null && n.id == "lantern") { var w = stall.TransformPoint(new Vector3(-1.2f, 0f, -2.4f)); anchor = new Vector2(w.x, w.z); }
+                if (stall != null && n.id == "notice") { var w = stall.TransformPoint(new Vector3(3.4f, 0f, 1.2f)); anchor = new Vector2(w.x, w.z); }
+                if (stall != null && n.id == "chart") { var w = stall.TransformPoint(new Vector3(-1.2f, 0f, -2.4f)); anchor = new Vector2(w.x, w.z); }
                 if (!FindSpot(anchor, out var pos)) continue;
                 var go = new GameObject("Note_" + n.id);
                 go.transform.position = pos;

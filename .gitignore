@@ -79,6 +79,7 @@ sysinfo.txt
 mono_crash.*
 
 # Builds
+/Builds/
 *.apk
 *.aab
 *.unitypackage
@@ -112,3 +113,8 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Private or local only
+/.mcp.json
+/.claude/
+/Backups/

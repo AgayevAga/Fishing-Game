@@ -32,11 +32,12 @@ namespace LanternCove
                 var c = transform.GetChild(i).gameObject;
                 if (Application.isPlaying) Destroy(c); else DestroyImmediate(c);
             }
-            BuildTerrain();
+            if (Island.VillageOnly) foreach (var isle in Isles.All) BuildTerrain(isle.name, isle.index == 0 ? Vector2.zero : isle.centre, isle.index == 0 ? Island.Extent : isle.sunk ? 132f : 92f, isle.index == 0 ? step : 1.45f);
+            else BuildTerrain("Terrain", Vector2.zero, Island.Extent, step);
             BuildSea();
-            BuildDisc("Pond", Island.Pond, Island.PondLevel, Island.PondRadius + 2f);
-            BuildDisc("Lake", Island.Mountain, Island.LakeLevel, Island.LakeRadius + 5f);
-            BuildDisc("FallsPool", Island.FallsPool, Island.FallsPoolLevel, Island.FallsPoolRadius + 1.5f);
+            if (!Island.VillageOnly) BuildDisc("Pond", Island.Pond, Island.PondLevel, Island.PondRadius + 2f);
+            if (!Island.VillageOnly) BuildDisc("Lake", Island.Mountain, Island.LakeLevel, Island.LakeRadius + 5f);
+            if (!Island.VillageOnly) BuildDisc("FallsPool", Island.FallsPool, Island.FallsPoolLevel, Island.FallsPoolRadius + 1.5f);
             Built = true;
         }
 
@@ -51,23 +52,22 @@ namespace LanternCove
 
         // ------------------------------------------------------------------ terrain
 
-        void BuildTerrain()
+        void BuildTerrain(string title, Vector2 mid, float ext, float step)
         {
-            float ext = Island.Extent;
             int n = Mathf.RoundToInt(ext * 2f / step);           // cells across
             int per = n / chunks;
             n = per * chunks;
-            float origin = -n * step * 0.5f;
+            float ox = mid.x - n * step * 0.5f, oz = mid.y - n * step * 0.5f;
 
             // Heights with a one-cell border for normals.
             int N = n + 3;
             var H = new float[N * N];
             for (int z = 0; z < N; z++)
             for (int x = 0; x < N; x++)
-                H[z * N + x] = Island.Height(origin + (x - 1) * step, origin + (z - 1) * step);
+                H[z * N + x] = Island.Height(ox + (x - 1) * step, oz + (z - 1) * step);
             float Hat(int x, int z) => H[(z + 1) * N + (x + 1)];
 
-            var root = new GameObject("Terrain").transform;
+            var root = new GameObject(title).transform;
             root.SetParent(transform, false);
 
             for (int cz = 0; cz < chunks; cz++)
@@ -77,12 +77,13 @@ namespace LanternCove
                 var verts = new Vector3[vx * vx];
                 var norms = new Vector3[vx * vx];
                 var cols = new Color[vx * vx];
+                var kindA = new Vector4[vx * vx]; var kindB = new Vector4[vx * vx];      // how much grass, sand, rock, snow | path, soap
                 float maxH = float.MinValue;
                 for (int z = 0; z <= per; z++)
                 for (int x = 0; x <= per; x++)
                 {
                     int gx = cx * per + x, gz = cz * per + z;
-                    float wx = origin + gx * step, wz = origin + gz * step;
+                    float wx = ox + gx * step, wz = oz + gz * step;
                     float h = Hat(gx, gz);
                     float dx = (Hat(gx + 1, gz) - Hat(gx - 1, gz)) / (2f * step);
                     float dz = (Hat(gx, gz + 1) - Hat(gx, gz - 1)) / (2f * step);
@@ -92,6 +93,14 @@ namespace LanternCove
                     norms[i] = nrm;
                     var c = Island.ColorAt(wx, wz, h, nrm.y);
                     c.a = 0f;
+                    switch (Island.GroundAt(wx, wz, h, nrm.y))
+                    {
+                        case Ground.Grass: if (Island.VillageOnly && Isles.At(wx, wz).climate == Climate.Bubble) kindB[i].y = 1f; else kindA[i].x = 1f; break;
+                        case Ground.Rock: kindA[i].z = 1f; break;
+                        case Ground.Snow: kindA[i].w = 1f; break;
+                        case Ground.Path: kindB[i].x = 1f; break;
+                        default: kindA[i].y = 1f; break;
+                    }
                     cols[i] = c;
                     maxH = Mathf.Max(maxH, h);
                 }
@@ -112,6 +121,7 @@ namespace LanternCove
                 mesh.vertices = verts;
                 mesh.normals = norms;
                 mesh.colors = cols;
+                mesh.SetUVs(0, kindA); mesh.SetUVs(1, kindB);
                 mesh.triangles = tris;
                 mesh.RecalculateBounds();
 
@@ -166,7 +176,7 @@ namespace LanternCove
             var up = new Vector3[verts.Count];
             for (int i = 0; i < up.Length; i++) up[i] = Vector3.up;
             mesh.normals = up;
-            mesh.bounds = new Bounds(Vector3.zero, new Vector3(outerHalf * 2f, 4f, outerHalf * 2f));
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(outerHalf * 2f, 16f, outerHalf * 2f));
 
             var go = new GameObject("Sea");
             go.transform.SetParent(transform, false);

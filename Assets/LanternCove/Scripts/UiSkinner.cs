@@ -37,6 +37,7 @@ namespace LanternCove
                     var pi = t.GetComponent<Image>();
                     if (pi != null && pi.sprite != null && pi.sprite.name.StartsWith("glass")) { skin.nested = true; break; }
                 }
+                if (!int.TryParse(n.Substring(5), out int rim)) return;   // Blender paper has its own edge
                 var go = new GameObject("Frame", typeof(RectTransform));
                 var rt = (RectTransform)go.transform;
                 rt.SetParent(img.transform, false);
@@ -44,7 +45,7 @@ namespace LanternCove
                 rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
                 rt.offsetMin = rt.offsetMax = Vector2.zero;
                 var f = go.AddComponent<Image>();
-                f.sprite = UiArt.Frame(int.Parse(n.Substring(5)));
+                f.sprite = UiArt.Frame(rim);
                 f.type = Image.Type.Sliced;
                 f.raycastTarget = false;
                 skin.frame = f;
@@ -59,7 +60,7 @@ namespace LanternCove
         void Dress(Text t)
         {
             if (!seen.Add(t)) return;
-            t.gameObject.AddComponent<TextSkin>();
+            if (t.GetComponent<OnWorld>() == null) t.gameObject.AddComponent<TextSkin>();
             var o = t.GetComponent<ThickOutline>();
             if (o != null)
             {

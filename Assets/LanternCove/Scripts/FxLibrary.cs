@@ -39,21 +39,21 @@ namespace LanternCove
             var w = Weather.I;
             float wet = w != null ? Mathf.Max(w.Rain, w.Fog * 0.6f) : 0f;
             var pe = pollen.emission;
-            pe.rateOverTime = 14f * (1f - night) * (1f - wet);
+            bool overLand = Island.Height(c.x, c.z) > 0.5f, green = Isles.At(c).climate != Climate.Sand && Isles.At(c).climate != Climate.Snow && !Isles.At(c).sunk;   // nothing floats in the air over open sea
+            pe.rateOverTime = overLand && green ? 14f * (1f - night) * (1f - wet) : 0f;
             // Leaves and petals carried on the wind, more in gusts.
             Vector2 wd = w != null ? w.WindDir : new Vector2(0.8f, 0.6f);
             float windNow = w != null ? w.WindNow : 0.3f;
             leaves.transform.position = new Vector3(c.x - wd.x * 12f, Island.Height(c.x, c.z) + 3f, c.z - wd.y * 12f);
             var le = leaves.emission;
-            bool overLand = Island.Height(c.x, c.z) > 0.5f;
-            le.rateOverTime = overLand ? Mathf.Max(0f, windNow - 0.25f) * 16f : 0f;
+            le.rateOverTime = overLand && green ? Mathf.Max(0f, windNow - 0.25f) * 16f : 0f;
             var lv = leaves.velocityOverLifetime;
             float sp = 2f + windNow * 7f;
             lv.x = new ParticleSystem.MinMaxCurve(wd.x * sp * 0.7f, wd.x * sp * 1.2f);
             lv.y = new ParticleSystem.MinMaxCurve(-0.6f, 0.4f);
             lv.z = new ParticleSystem.MinMaxCurve(wd.y * sp * 0.7f, wd.y * sp * 1.2f);
             var fe = fireflies.emission;
-            fe.rateOverTime = 9f * night * (1f - (w != null ? w.Rain : 0f));
+            fe.rateOverTime = overLand && green ? 9f * night * (1f - (w != null ? w.Rain : 0f)) : 0f;
         }
 
         void OnDestroy()
@@ -61,18 +61,60 @@ namespace LanternCove
             if (I == this) I = null;
         }
 
+        /// Splashes and rings belong on the water or the sand, whatever height the caller guessed.
+        static Vector3 OnSurface(Vector3 p)
+        {
+            if (Island.WaterAt(p.x, p.z, out float level) != WaterZone.None) { float y = level + Waves.Height(p.x, p.z, level); if (Mathf.Abs(p.y - y) < 6f) p.y = y; }
+            else if (Isles.At(p).climate == Climate.Sand) p.y = Island.Height(p.x, p.z);
+            return p;
+        }
+
+        /// The rings ride the waves instead of staying where the water was.
+        void LateUpdate()
+        {
+            int n = ripple.particleCount;
+            if (n == 0) return;
+            if (rings == null || rings.Length < n) rings = new ParticleSystem.Particle[Mathf.Max(64, n * 2)];
+            n = ripple.GetParticles(rings);
+            for (int i = 0; i < n; i++)
+            {
+                var p = rings[i].position;
+                if (Boat.Inside(p)) { rings[i].remainingLifetime = 0f; continue; }
+                if (p.y > 6f) continue;                     // raised ponds are nearly still
+                p.y = Waves.Height(p.x, p.z) + 0.05f; rings[i].position = p;
+            }
+            ripple.SetParticles(rings, n);
+        }
+        ParticleSystem.Particle[] rings;
+
+        /// Water thrown up from a place: the worm giving the oasis back.
+        public static void Water(Vector3 p, int n)
+        {
+            if (I == null) return;
+            for (int i = 0; i < n; i++)
+            {
+                var v = Random.insideUnitSphere * 2.2f; v.y = Random.Range(7f, 12f);
+                I.splash.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.3f, velocity = v, startSize = Random.Range(0.25f, 0.6f), startLifetime = Random.Range(1.1f, 1.8f), startColor = Color.Lerp(Palette.WaterLight, Color.white, Random.value * 0.6f) }, 1);
+            }
+        }
+
         public static void Splash(Vector3 p, float scale = 1f)
         {
             if (I == null) return;
+            p = OnSurface(p);
             I.splash.transform.position = p;
-            I.splash.Emit(Mathf.RoundToInt(16 * scale));
-            Ripple(p, scale);
+            var ep = new ParticleSystem.EmitParams();
+            bool sand = Isles.At(p).climate == Climate.Sand && Island.Height(p.x, p.z) > 0.2f;
+            if (sand) ep.startColor = new Color(0.94f, 0.77f, 0.5f);
+            I.splash.Emit(ep, Mathf.RoundToInt(16 * scale));
+            if (!sand) Ripple(p, scale);
         }
 
         public static void Ripple(Vector3 p, float scale = 1f)
         {
             if (I == null) return;
-            p.y += 0.04f;
+            if (Boat.Inside(p)) return;
+            p = OnSurface(p); p.y += 0.04f;
             var ep = new ParticleSystem.EmitParams { position = p, startSize = 1.4f * scale, applyShapeToPosition = false };
             I.ripple.Emit(ep, 1);
         }

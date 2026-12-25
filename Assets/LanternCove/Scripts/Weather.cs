@@ -23,7 +23,18 @@ namespace LanternCove
         public float blendSeconds = 18f;
 
         public WeatherKind Current { get; private set; }
-        public WeatherMask CurrentMask => (WeatherMask)(1 << (int)Current);
+        public WeatherMask CurrentMask => (WeatherMask)(1 << (int)Here);
+        /// The weather where you are: always a storm out in the Stormy Seas.
+        public WeatherKind Here => Under > 0.5f ? WeatherKind.Clear : Belt > 0.5f ? WeatherKind.Storm : Dry > 0.5f && Current != WeatherKind.Cloudy ? WeatherKind.Clear : Current;
+        /// 1 on the sea floor.
+        public float Under { get; private set; }
+        /// 0..1: how close to the desert you are. It never rains there.
+        public float Dry { get; private set; }
+        /// 0..1: how deep in the Stormy Seas you are.
+        public float Belt { get; private set; }
+        /// How deep you are in the deadly seas at the edge of the world, 0..1.
+        public float Deadly { get; private set; }
+        float beltAge = 99f;
 
         // Blended 0..1 values.
         public float Cloudiness { get; private set; }
@@ -39,10 +50,14 @@ namespace LanternCove
         /// Wind strength with gusts, 0 calm .. ~1.6 storm gusts.
         public float WindNow => Wind * (0.55f + 0.9f * Gust);
 
+        /// 0..1: how much of the rain here falls as snow (round the snow island).
+        public float Snow { get; private set; }
+        public static bool Snowy => I != null && I.Snow > 0.5f;
+
         public event Action<WeatherKind> Changed;
 
         float hoursLeft, flashTimer, thunderDelay = -1f, rippleTimer;
-        ParticleSystem rain;
+        ParticleSystem rain, snow;
         Transform cam;
 
         void Awake()
@@ -57,6 +72,8 @@ namespace LanternCove
         void Start()
         {
             rain = MakeRain();
+            snow = MakeSnow();
+            gameObject.AddComponent<StormFront>();
         }
 
         void OnDestroy()
@@ -127,7 +144,21 @@ namespace LanternCove
             }
 
             Targets(Current, out var tc, out var tr, out var ts, out var tf, out var tw);
-            float k = dt / Mathf.Max(0.1f, blendSeconds);
+            Dry = cam != null ? Isles.Blend(Climate.Sand, cam.position) : 0f;
+            tr *= 1f - Dry; ts *= 1f - Dry; tf *= 1f - Dry; tc *= 1f - 0.7f * Dry;
+            // no weather at the bottom of the sea
+            Under = cam != null ? Isles.Blend(Climate.Deep, cam.position) : 0f;
+            tr *= 1f - Under; ts *= 1f - Under; tf *= 1f - Under; tc *= 1f - Under; tw = Mathf.Lerp(tw, 0.12f, Under);
+            // The storm belt past Snowdrift Isle: always a storm out there, whatever the sky does at home.
+            if (cam != null)
+            {
+                var me = PlayerController.I; bool wet = me != null && (Boat.I != null && Boat.I.Aboard || me.Swimming) && !DayCycle.Dreaming;
+                Deadly = Mathf.MoveTowards(Deadly, wet ? Isles.Deadly(me.transform.position) : 0f, dt * 0.6f);
+                float belt = Belt = Mathf.Max(Isles.Storm(cam.position), Deadly);
+                beltAge = belt > 0.02f ? 0f : beltAge + dt;
+                tc = Mathf.Max(tc, belt); tr = Mathf.Max(tr, belt); ts = Mathf.Max(ts, belt); tw = Mathf.Max(tw, belt);
+            }
+            float k = dt / Mathf.Max(0.1f, Under > 0.5f ? 0.2f : beltAge < 12f || Dry > 0.3f ? 4f : blendSeconds);     // the storm is a place: you sail into it
             Cloudiness = Mathf.MoveTowards(Cloudiness, tc, k);
             Rain = Mathf.MoveTowards(Rain, tr, k);
             Storm = Mathf.MoveTowards(Storm, ts, k);
@@ -141,25 +172,36 @@ namespace LanternCove
             Gust = Mathf.Clamp01((g - 0.35f) * 1.8f);
             Shader.SetGlobalFloat("_LC_WindBoost", WindNow * 2.2f);
             Shader.SetGlobalFloat("_LC_Whitecaps", Mathf.Clamp01((Wind - 0.35f) * 1.4f + Storm * 0.3f));
-            Waves.WindDir = WindDir;
             Waves.PushGlobals();
 
             if (cam == null && Camera.main != null) cam = Camera.main.transform;
+
+            Snow = cam != null ? Isles.Blend(Climate.Snow, cam.position) : 0f;
 
             // Rain follows the camera.
             if (rain != null)
             {
                 if (cam != null) rain.transform.position = cam.position + cam.forward * 4f + Vector3.up * 9f;
                 var em = rain.emission;
-                em.rateOverTime = Rain * 1400f;
+                em.rateOverTime = Rain * (1400f + 2600f * Belt) * Mathf.Clamp01(1f - Snow * 2f);
                 var main = rain.main;
-                main.startSpeed = 16f + Storm * 8f;
-                rain.transform.rotation = Quaternion.Euler(90f - 6f - Storm * 16f, 20f, 0f);
+                main.startSpeed = 16f + Storm * 8f + Belt * 6f;
+                main.startSize = new ParticleSystem.MinMaxCurve(0.035f + 0.02f * Belt, 0.05f + 0.035f * Belt);
+                rain.transform.rotation = Quaternion.Euler(90f - 6f - Storm * 16f - Belt * 12f, 20f, 0f);
             }
-            AudioHub.SetRain(Rain, Storm);
+            if (snow != null)
+            {
+                if (cam != null) snow.transform.position = cam.position + cam.forward * 5f + Vector3.up * 8f;
+                var em = snow.emission;
+                em.rateOverTime = Mathf.Clamp01(Snow * 2f - 1f) * (25f + Rain * 520f + Storm * 500f);   // a few flakes are always in the air
+                var vel = snow.velocityOverLifetime;
+                float push = 0.4f + WindNow * 1.6f + Storm * 7f;
+                vel.x = WindDir.x * push; vel.z = WindDir.y * push; vel.y = -0.2f - Storm * 2f;
+            }
+            AudioHub.SetRain(Rain * (1f - Snow), Storm * (1f - 0.6f * Snow));
 
             // Ripples on nearby water while it rains.
-            if (Rain > 0.1f && cam != null)
+            if (Rain > 0.1f && Snow < 0.5f && cam != null)
             {
                 rippleTimer -= dt * Rain;
                 if (rippleTimer <= 0f)
@@ -174,12 +216,12 @@ namespace LanternCove
 
             // Lightning.
             Flash = Mathf.MoveTowards(Flash, 0f, dt * 5f);
-            if (Storm > 0.6f && running)
+            if (Storm > 0.6f && Snow < 0.5f && running)
             {
                 flashTimer -= dt;
                 if (flashTimer <= 0f)
                 {
-                    flashTimer = UnityEngine.Random.Range(5f, 14f);
+                    flashTimer = UnityEngine.Random.Range(5f, 14f) * (1f - 0.5f * Belt);
                     Flash = 1f;
                     thunderDelay = UnityEngine.Random.Range(0.4f, 2.2f);
                 }
@@ -189,6 +231,31 @@ namespace LanternCove
                 thunderDelay -= dt;
                 if (thunderDelay <= 0f) AudioHub.Play(AudioHub.Thunder, 0.9f, UnityEngine.Random.Range(0.8f, 1.1f));
             }
+        }
+
+        /// Big soft flakes that take their time.
+        ParticleSystem MakeSnow()
+        {
+            var go = new GameObject("Snow");
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true; main.startLifetime = 6f; main.startSpeed = 1.7f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
+            main.startColor = new Color(1f, 1f, 1f, 0.95f);
+            main.maxParticles = 4000; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(40f, 40f, 6f);
+            var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = 0f; vel.y = -0.2f; vel.z = 0f;
+            var noise = ps.noise; noise.enabled = true; noise.strength = 0.5f; noise.frequency = 0.35f; noise.quality = ParticleSystemNoiseQuality.Low;
+            var em = ps.emission; em.rateOverTime = 0f;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Billboard; r.sharedMaterial = rainMaterial;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            ps.Play();
+            return ps;
         }
 
         ParticleSystem MakeRain()

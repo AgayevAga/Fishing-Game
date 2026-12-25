@@ -2,13 +2,16 @@ using UnityEngine;
 
 namespace LanternCove
 {
-    /// Plays every sound in the game. Clips are synthesized at startup, so there are no audio files to ship.
+    /// Plays every sound in the game. Each has a synthesized clip (the fallback and the name to call it by);
+    /// where Resources/Sfx holds recordings of it (Name_0, Name_1, ...) those play instead, never the same one
+    /// twice in a row. Where they come from: Design/SoundCredits.md.
     public class AudioHub : MonoBehaviour
     {
         public static AudioHub I { get; private set; }
 
         public static AudioClip Splash, Plop, Tick, Chime, Snap, Bite, Whoosh, Fanfare, Waves, Step, Thunder, RainLoop,
             Coin, Page, Ding, Reel, Thud, Toll;
+        public static AudioClip StepWood, StepSand, StepSnow, StepWet;
 
         [Range(0f, 1f)] public float sfxVolume = 0.8f;
         [Range(0f, 1f)] public float ambienceVolume = 0.35f;
@@ -22,19 +25,20 @@ namespace LanternCove
         {
             I = this;
             if (Splash == null) Synth.BuildAll();
-            pool = new AudioSource[8];
+            LoadTakes();
+            pool = new AudioSource[16];      // recordings have tails
             for (int i = 0; i < pool.Length; i++)
             {
                 pool[i] = gameObject.AddComponent<AudioSource>();
                 pool[i].playOnAwake = false;
             }
             ambience = gameObject.AddComponent<AudioSource>();
-            ambience.clip = Waves;
+            ambience.clip = Recorded("WavesLoop", Waves);
             ambience.loop = true;
             ambience.volume = ambienceVolume;
             ambience.Play();
             rain = gameObject.AddComponent<AudioSource>();
-            rain.clip = RainLoop;
+            rain.clip = Recorded("RainLoop", RainLoop);
             rain.loop = true;
             rain.volume = 0f;
             rain.Play();
@@ -58,9 +62,9 @@ namespace LanternCove
         public static void SetRain(float rain01, float storm01)
         {
             if (I == null) return;
-            I.rainTarget = Mathf.Clamp01(rain01 * 0.45f + storm01 * 0.25f);
+            I.rainTarget = Mathf.Clamp01(rain01 * 0.45f - storm01 * 0.12f);
             if (I.rain != null) I.rain.volume = Mathf.MoveTowards(I.rain.volume, I.rainTarget, Time.unscaledDeltaTime * 0.3f);
-            if (I.ambience != null) I.ambience.volume = I.ambienceVolume * (1f + storm01 * 0.8f);
+            if (I.ambience != null) I.ambience.volume = I.ambienceVolume * (1f - storm01 * 0.35f);
         }
 
         void Start()
@@ -70,7 +74,7 @@ namespace LanternCove
                 GameLoop.I.StateChanged += OnState;
                 GameLoop.I.Sold += (n, c) => { if (c > 0) { Play(Coin, 0.8f); Play(Coin, 0.5f, 1.25f); } };
             }
-            if (Progression.I != null) Progression.I.Bought += _ => { Play(Coin, 0.8f, 0.9f); Play(Chime, 0.5f, 1.2f); };
+            if (Tackle.I != null) Tackle.I.Built += (_, __) => Play(Coin, 0.8f, 0.9f);
             if (Goals.I != null) Goals.I.RequestDone += _ => Play(Coin, 0.7f, 1.1f);
         }
 
@@ -85,15 +89,75 @@ namespace LanternCove
             if (s == RunState.Journal) Play(Tick, 0.5f, 1.3f);
         }
 
+        class Takes { public AudioClip[] clips; public int last; }
+        static readonly System.Collections.Generic.Dictionary<AudioClip, Takes> takes = new System.Collections.Generic.Dictionary<AudioClip, Takes>();
+
+        static AudioClip Recorded(string name, AudioClip other) { var c = Resources.Load<AudioClip>("Sfx/" + name); return c != null ? c : other; }
+
+        static void LoadTakes()
+        {
+            if (StepWood == null) { StepWood = Copy(Step, "StepWood"); StepSand = Copy(Step, "StepSand"); StepSnow = Copy(Step, "StepSnow"); StepWet = Copy(Plop, "StepWet"); }
+            takes.Clear();
+            foreach (var (key, name) in new[] { (Splash, "Splash"), (Plop, "Plop"), (Tick, "Tick"), (Chime, "Chime"), (Snap, "Snap"), (Bite, "Bite"), (Whoosh, "Whoosh"), (Fanfare, "Fanfare"),
+                (Waves, "Waves"), (Step, "StepGrass"), (StepWood, "StepWood"), (StepSand, "StepSand"), (StepSnow, "StepSnow"), (StepWet, "StepWet"), (Thunder, "Thunder"), (Coin, "Coin"),
+                (Page, "Page"), (Ding, "Ding"), (Reel, "Reel"), (Thud, "Thud"), (Toll, "Toll") })
+            {
+                var list = new System.Collections.Generic.List<AudioClip>();
+                for (AudioClip c; (c = Resources.Load<AudioClip>($"Sfx/{name}_{list.Count}")) != null;) list.Add(c);
+                if (list.Count > 0) takes[key] = new Takes { clips = list.ToArray() };
+            }
+        }
+
+        static AudioClip Copy(AudioClip a, string name)
+        {
+            var d = new float[a.samples]; a.GetData(d, 0);
+            var c = AudioClip.Create(name, a.samples, 1, a.frequency, false); c.SetData(d, 0); return c;
+        }
+
+        /// A foot comes down here: the ground decides the sound.
+        public static void Footstep(Vector3 at, float volume, float pitch)
+        {
+            if (I == null || Mute) return;
+            AudioClip c = Step;
+            float h = Island.Height(at.x, at.z);
+            if (at.y > h + 0.25f) c = StepWood;                 // a dock, a deck or a floor over the ground
+            else if (Island.WaterAt(at.x, at.z, out float level) != WaterZone.None && level > at.y + 0.04f) c = StepWet;
+            else switch (Island.GroundAt(at.x, at.z, h, Island.SlopeNormalY(at.x, at.z)))
+            {
+                case Ground.Sand: case Ground.Seabed: case Ground.Path: c = StepSand; break;
+                case Ground.Rock: c = StepWood; break;
+                case Ground.Snow: c = StepSnow; break;
+            }
+            Play(c, volume, pitch);
+        }
+
+        /// Silent while a scene is being skipped.
+        public static bool Mute;
         public static void Play(AudioClip clip, float volume = 1f, float pitch = 1f)
         {
-            if (I == null || clip == null) return;
+            if (I == null || clip == null || Mute) return;
+            if (takes.TryGetValue(clip, out var t))
+            {
+                if (t.clips.Length > 1) { t.last = (t.last + Random.Range(1, t.clips.Length)) % t.clips.Length; pitch *= Random.Range(0.96f, 1.04f); }
+                clip = t.clips[t.last];
+            }
             var src = I.pool[I.next];
             I.next = (I.next + 1) % I.pool.Length;
             src.pitch = pitch;
             src.volume = volume * I.sfxVolume;
             src.clip = clip;
             src.Play();
+        }
+
+        AudioSource[] throats; int throat;
+        /// A syllable of somebody talking (Speech.cs). It has its own sources, so no splash cuts a word off.
+        public static void Voice(AudioClip clip, float volume, float pitch, float pan)
+        {
+            if (I == null || clip == null || Mute) return;
+            if (I.throats == null || I.throats.Length == 0) {   // a script reload turns null into an empty list
+                I.throats = new AudioSource[5]; for (int i = 0; i < 5; i++) { I.throats[i] = I.gameObject.AddComponent<AudioSource>(); I.throats[i].playOnAwake = false; I.throats[i].spatialBlend = 0f; } }
+            var s = I.throats[I.throat]; I.throat = (I.throat + 1) % I.throats.Length;
+            s.clip = clip; s.volume = volume * I.sfxVolume; s.pitch = pitch; s.panStereo = pan; s.Play();
         }
 
         static class Synth
@@ -220,7 +284,7 @@ namespace LanternCove
                 Thud = Make("Thud", 0.45f, t =>
                     Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(120f, 55f, t / 0.45f) * t) * Mathf.Exp(-t * 9f) * 0.8f + Noise() * Mathf.Exp(-t * 60f) * 0.3f);
 
-                // A low bell for the Long Night.
+                // A low bell.
                 Toll = Make("Toll", 4f, t =>
                 {
                     float f = 98f;

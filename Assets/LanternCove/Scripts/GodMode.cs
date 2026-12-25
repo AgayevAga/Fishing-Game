@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,40 +6,32 @@ using UnityEngine.UI;
 
 namespace LanternCove
 {
-    /// Test tool. F1 toggles god mode:
-    ///   fly anywhere (WASD, Space/E up, Ctrl/Q down, Shift fast, mouse wheel = fly speed), G = fly / walk
-    ///   1-8 teleport to each place · [ ] time -/+ 1 hour · , . clock speed · Y next weather
-    ///   B bite now · K catch a fish you haven't found · H hide HUD
-    /// While on, fish bite fast and the line can't snap.
+    /// The test menu (editor and development builds only). F1 opens it, and everything is a button:
+    /// go somewhere, jump to a part of the story, get gear, change the day. While it is closed,
+    /// F2 flies (WASD, Space up, Ctrl down, Shift fast, wheel = speed) and F1 brings it back.
+    /// Anything that cheats makes this a test run: it isn't saved, so the real save stays as it was.
     public class GodMode : MonoBehaviour
     {
         public static GodMode I { get; private set; }
-        public bool On { get; private set; }
+        public bool Open { get; private set; }
 
         public Font font;
         public Font titleFont;
 
-        static readonly float[] ClockSpeeds = { 0f, 1f, 10f, 60f, 240f };
-        int clockIdx = 1;
-
-        CanvasGroup panel;
-        Text status;
+        class Btn { public RectTransform rt; public Image bg; public Text text; public Action act; public Func<bool> on; }
+        readonly List<Btn> buttons = new List<Btn>();
+        CanvasGroup panel; RectTransform window;
+        Text status, badge; GameObject badgeBox;
         Canvas hudCanvas;
-
-        struct Place { public string name; public Vector2 water; public float radius; public float level; }
-        readonly List<Place> places = new List<Place>();
+        float clockSpeed = 1f;
+        bool hudOff;
 
         void Awake()
         {
+            // a test tool: never in a release build (players would get flying and instant fish)
+            SaveGame.Paused = false;
+            if (!Application.isEditor && !Debug.isDebugBuild) { Destroy(gameObject); return; }
             I = this;
-            places.Add(new Place { name = "Lantern Village", water = Island.Village + new Vector2(0f, -30f), radius = 0f });
-            places.Add(new Place { name = "Coral Lagoon", water = Island.Lagoon, radius = Island.LagoonRadius + 6f, level = 0f });
-            places.Add(new Place { name = "Willow Pond", water = Island.Pond, radius = Island.PondRadius + 5f, level = Island.PondLevel });
-            places.Add(new Place { name = "Whispering River", water = Island.River[3], radius = 17f, level = 0f });
-            places.Add(new Place { name = "Misty Lake", water = Island.Mountain, radius = Island.LakeRadius + 5f, level = Island.LakeLevel });
-            places.Add(new Place { name = "Lighthouse Point", water = Island.Lighthouse + new Vector2(-45f, 32f), radius = 0f });
-            places.Add(new Place { name = "Windmill Meadow", water = Island.Windmill, radius = 0f });
-            places.Add(new Place { name = "Waterfall", water = Island.River[0], radius = 22f, level = 0f });
         }
 
         void Start()
@@ -52,135 +45,172 @@ namespace LanternCove
             }
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (titleFont == null) titleFont = font;
-            BuildPanel();
+            Build();
         }
 
-        void OnDestroy()
+        void OnDestroy() { if (I == this) I = null; }
+
+        // ------------------------------------------------------------------ what the buttons do
+
+        static PlayerController Pc => PlayerController.I;
+        static FishingController Fc => FishingController.I;
+        static void Test() => SaveGame.Paused = true;
+
+        static void Ashore() { Fc?.ResetLine(); if (Boat.I != null) Boat.I.Leave(); if (Pc != null) Pc.Flying = false; }
+
+        /// Stand at a spot on the ground and look at another.
+        static void Stand(Vector2 at, Vector2 look)
         {
-            if (I == this) I = null;
+            Ashore();
+            Pc.Warp(new Vector3(at.x, Mathf.Max(1.2f, Island.Height(at.x, at.y) + 0.2f), at.y), Mathf.Atan2(look.x - at.x, look.y - at.y) * Mathf.Rad2Deg, 6f);
+            AudioHub.Play(AudioHub.Whoosh, 0.5f, 1.2f);
         }
+
+        static void GoIsle(string id)
+        {
+            var s = Isles.Named(id);
+            if (s.index == 0) { Stand(Island.Village + new Vector2(0.5f, -18f), Island.Village + new Vector2(0f, -80f)); return; }
+            var l = s.Landing; Stand(new Vector2(l.x, l.z), s.World(s.village));
+            if (Tackle.I.HasBoat && Boat.I != null) Boat.I.Warp(s.Berth, s.BerthYaw);
+        }
+
+        static void GoSea(Vector3 at, float yaw)
+        {
+            Ashore();
+            var b = Boat.I;
+            if (b != null && Tackle.I.HasBoat) { b.Mend(); b.Warp(at, yaw); Pc.Warp(b.Seat, yaw, 2f); b.Board(Pc); }
+            else { Pc.Flying = true; Pc.Warp(at + Vector3.up * 6f, yaw, 4f); }
+        }
+
+        static void GoStorm() => GoSea(new Vector3(600f, 0f, -5f), 50f);
+        static void GoRocks() => GoSea(new Vector3(Isles.FireRock.x - 22f, 0f, Isles.FireRock.y + 20f), 130f);
+        static void GoPit() { var s = Isles.Named("sand"); Stand(s.World(Island.SandPit + new Vector2(13f, 0f)), s.World(Island.SandPit)); }
+
+        static void GoHorn() { var s = Isles.Named("bubble"); Stand(s.World(5f, 12f), s.World(4f, 25f)); }
+
+        static readonly string[] JungleKeys = { "way1", "jungle", Chapter.Blind, Chapter.Deaf, Chapter.Silent, "lulu" }, SnowKeys = { "way2", "snowask", "snow" }, DuneKeys = { "way3", "dune" }, WordKeys = { "way5", "fizz", "ga", "gb", "gc", "w1", "w2", "w3" }, SoapKeys = { "words" }, WhaleKeys = { "soap" }, DiveKeys = { "whale", "dive", "wobble" };
+
+        /// Sets the whole story to one point: what has happened, the boat and the line you would have by then.
+        static void Story(int stage, int hull, int line, string isle, params string[][] done)
+        {
+            Test(); Ashore();
+            Villager.Helped.RemoveWhere(k => k.StartsWith("q:"));
+            foreach (var set in done) foreach (var k in set) Villager.Helped.Add("q:" + k);
+            if (stage > 0) foreach (var k in new[] { "intro", "open", "supper0", "supper1", "supper2" }) Villager.Helped.Add("q:" + k); else GameLoop.I.Discovered.Clear();
+            var here = Isles.Named(isle);
+            Isles.Visited.Clear();
+            for (int i = 0; i <= here.index; i++) Isles.Visited.Add(Isles.All[i].id);
+            var t = Tackle.I; int gear = Mathf.Min(3, here.index);
+            t.LoadState(new SaveGame.Data { tiers = new List<int> { gear, gear, gear, line, gear, hull, hull > 0 ? Mathf.Min(3, here.index) : 0, hull > 0 ? 1 : 0, 0 }, shed = new List<int>(t.Shed) });
+            Chapter.I.LoadState(stage, stage > 0, stage > 1 ? 1 : 0, stage > 2, here.index >= 5);
+            Lanterns.I?.LoadState(Lanterns.LitAt(here));
+            if (Goal.I != null) Goal.I.Shown = Goal.I.Part;
+            if (Fc != null) Fc.WormStage = Fc.WhaleStage = 0;
+            Boat.I?.Mend();
+            GoIsle(isle);
+        }
+
+        static void Ray(int stage) { Story(3, 4, Chapter.AnchorLine, "sand", JungleKeys, SnowKeys, new[] { "way3" }); GoPit(); Fc.WormStage = stage; Fc.Notify("Cast into the sand pit.", true); }
+
+        static void Bub(params string[][] more) { var l = new List<string[]> { JungleKeys, SnowKeys, DuneKeys }; l.AddRange(more); Story(3, 4, Chapter.AnchorLine, "bubble", l.ToArray()); }
+        static void GoShore() { var s = Isles.Named("bubble"); var p = Chapter.Planks(20f, 0f); Ashore(); Pc.Warp(p + Vector3.up * 0.2f, Mathf.Atan2(s.outward.x, s.outward.y) * Mathf.Rad2Deg, 6f); }
+
+        static void Hull(int tier)
+        {
+            Test();
+            var t = Tackle.I; var l = new List<int>(); for (int i = 0; i < Tackle.Tracks.Length; i++) l.Add(t.Tier(i));
+            l[Tackle.Hull] = tier; if (tier == 0) l[Tackle.Sail] = l[Tackle.Lamp] = l[Tackle.Box] = 0;
+            t.LoadState(new SaveGame.Data { tiers = l, shed = new List<int>(t.Shed) });
+            Boat.I?.Mend();
+        }
+
+        static void Gear(bool best)
+        {
+            Test();
+            var t = Tackle.I; var l = new List<int>();
+            for (int i = 0; i < Tackle.Tracks.Length; i++) l.Add(i == Tackle.Hull || (i > Tackle.Hull && !t.HasBoat) ? t.Tier(i) : best ? Tackle.Tracks[i].steps.Length - 1 : 0);
+            t.LoadState(new SaveGame.Data { tiers = l, shed = new List<int>(t.Shed) });
+        }
+
+        static void NewFish()
+        {
+            Test();
+            var missing = new List<FishSpecies>();
+            foreach (var f in FishTable.All) if (!f.junk && !f.quest && !GameLoop.I.Discovered.Contains(f.name)) missing.Add(f);
+            if (missing.Count == 0) foreach (var f in FishTable.All) if (!f.junk && !f.quest) missing.Add(f);
+            GameLoop.I.AddCatch(missing[UnityEngine.Random.Range(0, missing.Count)]);
+        }
+
+        static void FireFish() { Test(); var f = FishTable.Find(Chapter.Fire); for (int i = 0; i < Chapter.FireNeed; i++) GameLoop.I.Bag.Take(new BagItem { fish = f, coins = f.Price }); }
+
+        static void Hour(float h) => WorldClock.I?.SetHour(h);
+        static void Sky(WeatherKind k) => Weather.I?.Set(k, true);
+        void Speed(float s) { clockSpeed = s; if (WorldClock.I != null) WorldClock.I.speed = s; }
+        static void Fly() { if (Pc == null) return; Ashore0(); Pc.Flying = !Pc.Flying; }
+        static void Ashore0() { if (Boat.I != null && Boat.I.Aboard) Boat.I.Leave(); }
+
+        // ------------------------------------------------------------------ running
 
         void Update()
         {
-            var kb = Keyboard.current;
-            if (kb == null) return;
-            if (kb.f1Key.wasPressedThisFrame || kb.backquoteKey.wasPressedThisFrame) Toggle();
-            panel.alpha = Mathf.MoveTowards(panel.alpha, On ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+            var kb = Keyboard.current; var loop = GameLoop.I;
+            if (kb == null || loop == null || panel == null) return;
+            if (kb.f1Key.wasPressedThisFrame || kb.backquoteKey.wasPressedThisFrame) Show(!Open);
+            if (Open && loop.State != RunState.Tool) Open = false;          // Esc, or a scene took over
+            panel.alpha = Mathf.MoveTowards(panel.alpha, Open ? 1f : 0f, Time.unscaledDeltaTime * 8f);
             panel.gameObject.SetActive(panel.alpha > 0.001f);
-            if (!On) return;
 
-            var pc = PlayerController.I;
-            var clock = WorldClock.I;
-            var weather = Weather.I;
-            var loop = GameLoop.I;
-            bool running = loop != null && loop.State == RunState.Running;
-
-            if (pc != null)
+            var pc = Pc;
+            if (!Open && loop.State == RunState.Running && pc != null)
             {
-                if (kb.gKey.wasPressedThisFrame) pc.Flying = !pc.Flying;
-                float wheel = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
+                if (kb.f2Key.wasPressedThisFrame) Fly();
+                float wheel = pc.Flying && Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
                 if (Mathf.Abs(wheel) > 0.01f) pc.flySpeed = Mathf.Clamp(pc.flySpeed * (wheel > 0f ? 1.25f : 0.8f), 3f, 200f);
             }
+            UpdateBadge(loop);
+            if (!Open) return;
 
-            for (int i = 0; i < places.Count && i < 8; i++)
-                if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Teleport(i);
-
-            if (clock != null)
+            var mouse = Mouse.current; Vector2 mp = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+            Btn hit = null;
+            foreach (var b in buttons)
             {
-                if (kb.rightBracketKey.wasPressedThisFrame) clock.SetHour(clock.Hour + 1f);
-                if (kb.leftBracketKey.wasPressedThisFrame) clock.SetHour(clock.Hour - 1f);
-                if (kb.periodKey.wasPressedThisFrame) clockIdx = Mathf.Min(clockIdx + 1, ClockSpeeds.Length - 1);
-                if (kb.commaKey.wasPressedThisFrame) clockIdx = Mathf.Max(clockIdx - 1, 0);
-                clock.speed = ClockSpeeds[clockIdx];
+                bool over = RectTransformUtility.RectangleContainsScreenPoint(b.rt, mp, null), on = b.on != null && b.on();
+                if (over) hit = b;
+                b.bg.color = on ? Palette.Good : over ? Palette.Lantern : Color.white;
+                b.text.color = on ? Palette.Cream : Palette.Cocoa;
+                b.rt.localScale = Vector3.one * (over ? 1.03f : 1f);
             }
-            if (weather != null && kb.yKey.wasPressedThisFrame)
-                weather.Set((WeatherKind)(((int)weather.Current + 1) % 5), true);
-
-            var fc = FishingController.I;
-            if (running && kb.kKey.wasPressedThisFrame && loop != null)
-            {
-                var missing = new List<FishSpecies>();
-                foreach (var f in FishTable.All) if (!loop.Discovered.Contains(f.name)) missing.Add(f);
-                if (missing.Count == 0) missing.AddRange(FishTable.All);
-                loop.AddCatch(missing[Random.Range(0, missing.Count)]);
-                AudioHub.Play(AudioHub.Chime, 0.8f);
-            }
-            if (kb.hKey.wasPressedThisFrame && hudCanvas != null) hudCanvas.enabled = !hudCanvas.enabled;
-            if (running && kb.vKey.wasPressedThisFrame && loop != null && loop.SellBag() > 0) AudioHub.Play(AudioHub.Fanfare, 0.6f);
-            if (running && kb.lKey.wasPressedThisFrame) Progression.I?.GrantLevel();
-            if (running && kb.mKey.wasPressedThisFrame && loop != null) loop.AddCoinsDebug(500);
-
-            // Status.
-            if (pc != null && status != null)
-            {
-                Vector3 p = pc.transform.position;
-                string place = Island.PlaceAt(p, out _);
-                string clockText = clock != null ? $"{clock.ClockText}  ·  clock x{ClockSpeeds[clockIdx]:0}" : "";
-                string wText = weather != null ? $"{weather.Current}  ·  wind {weather.WindNow:0.00}  ·  waves {Waves.Amplitude:0.00} m" : "";
-                string aim = fc != null && fc.AimZone != WaterZone.None ? Island.ZoneName(fc.AimZone) : "-";
-                status.text =
-                    $"<b>{(pc.Flying ? "Flying" : "Walking")}</b>  ·  speed {pc.flySpeed:0}  ·  {place}\n" +
-                    $"{p.x:0}, {p.y:0}, {p.z:0}  ·  aiming at: {aim}\n" +
-                    $"{clockText}\n{wText}\n" +
-                    "<color=#7a6a72>WASD fly · Space/E up · Ctrl/Q down · Shift fast · wheel speed\n" +
-                    "G fly/walk · 1-8 teleport · [ ] hour · , . clock speed\n" +
-                    "Y weather · B bite now · K catch new fish · V sell bag · L +level · M +500c · H hide HUD · F1 off</color>";
-            }
+            var w = Weather.I; var c = WorldClock.I; Vector3 p = pc != null ? pc.transform.position : Vector3.zero;
+            status.text = $"{Island.PlaceAt(p, out _)}  ({p.x:0}, {p.z:0})    {(c != null ? c.ClockText : "")}    {(w != null ? w.Here.ToString() : "")}    {Goal.I?.Title}\n"
+                + (SaveGame.Paused ? "<color=#B4442F>Test run: nothing is saved. Stop and press Play to get your own game back.</color>" : "Your game is being saved as usual. Any story, gear or fish button turns saving off.");
+            if (hit != null && mouse.leftButton.wasPressedThisFrame) { AudioHub.Play(AudioHub.Tick, 0.6f, 1.3f); hit.act(); }
         }
 
-        public void Toggle()
+        void Show(bool on)
         {
-            On = !On;
-            var pc = PlayerController.I;
-            if (pc != null) pc.Flying = On;
-            var fc = FishingController.I;
-            if (fc != null) fc.GodMode = On;
-            if (!On)
-            {
-                clockIdx = 1;
-                if (WorldClock.I != null) WorldClock.I.speed = 1f;
-                if (hudCanvas != null) hudCanvas.enabled = true;
-            }
-            AudioHub.Play(AudioHub.Tick, 0.6f, On ? 1.5f : 0.8f);
+            var loop = GameLoop.I;
+            if (on && loop.State != RunState.Running) return;
+            loop.SetTool(on);
+            Open = on;
+            AudioHub.Play(AudioHub.Tick, 0.6f, on ? 1.5f : 0.8f);
         }
 
-        /// Puts the player on the shore of a place, facing its water.
-        public void Teleport(int index)
+        void UpdateBadge(GameLoop loop)
         {
-            var pc = PlayerController.I;
-            if (pc == null || index < 0 || index >= places.Count) return;
-            var pl = places[index];
-            Vector2 stand = pl.water;
-            Vector2 look = pl.water;
-            if (pl.radius > 0f)
-            {
-                // Try around the water, starting from the side facing the island's middle.
-                float a0 = Mathf.Atan2(-pl.water.y, -pl.water.x);
-                for (int k = 0; k < 24; k++)
-                {
-                    float a = a0 + (k % 2 == 0 ? 1 : -1) * (k / 2) * (Mathf.PI / 12f);
-                    var c = pl.water + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * pl.radius;
-                    float h = Island.Height(c.x, c.y);
-                    if (h > pl.level + 0.3f && Island.WaterAt(c.x, c.y, out _) == WaterZone.None) { stand = c; break; }
-                }
-            }
-            else
-            {
-                // Fixed spots: village dock end, lighthouse cliff, meadow.
-                if (index == 0) { stand = Island.Village + new Vector2(0.5f, -18f); look = Island.Village + new Vector2(0f, -80f); }
-                else if (index == 5) { stand = Island.Lighthouse + new Vector2(-14f, 12f); look = pl.water; }
-                else { stand = pl.water + new Vector2(-14f, -10f); look = pl.water; }
-            }
-            Vector3 pos = new Vector3(stand.x, Island.Height(stand.x, stand.y) + 0.3f, stand.y);
-            if (index == 0) pos.y = Mathf.Max(pos.y, 1.2f);
-            float yaw = Mathf.Atan2(look.x - stand.x, look.y - stand.y) * Mathf.Rad2Deg;
-            pc.Warp(pos, yaw, 8f);
-            AudioHub.Play(AudioHub.Whoosh, 0.5f, 1.2f);
+            string s = "";
+            void Add(bool yes, string what) { if (yes) s += (s.Length > 0 ? "  ·  " : "") + what; }
+            Add(Pc != null && Pc.Flying, "flying"); Add(Fc != null && Fc.GodMode, "can't lose"); Add(Fc != null && Fc.AutoFight, "auto fight");
+            Add(clockSpeed != 1f, clockSpeed == 0f ? "clock stopped" : $"clock x{clockSpeed:0}"); Add(SaveGame.Paused, "not saving");
+            bool show = s.Length > 0 && !Open && !hudOff && loop.State != RunState.Ready && loop.State != RunState.Cutscene;
+            if (badgeBox.activeSelf != show) badgeBox.SetActive(show);
+            if (show) badge.text = "TEST   " + s + "   (F1)";
         }
 
         // ------------------------------------------------------------------ UI
 
-        void BuildPanel()
+        const float W = 1640f, H = 904f, ColW = 304f;
+
+        void Build()
         {
             var canvasGo = new GameObject("GodMode Canvas", typeof(Canvas), typeof(CanvasScaler));
             canvasGo.transform.SetParent(transform, false);
@@ -192,29 +222,60 @@ namespace LanternCove
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
 
+            badgeBox = new GameObject("Badge", typeof(RectTransform)); badgeBox.transform.SetParent(canvasGo.transform, false);
+            var br = (RectTransform)badgeBox.transform; br.anchorMin = br.anchorMax = br.pivot = new Vector2(0f, 0f); br.anchoredPosition = new Vector2(30f, 24f); br.sizeDelta = new Vector2(700f, 34f);
+            badge = Label(br, titleFont, 20, Palette.Cream, Vector2.zero, new Vector2(700f, 34f), TextAnchor.MiddleLeft);
+            badge.gameObject.AddComponent<ThickOutline>().size = 2.5f;
+
             var root = new GameObject("Panel", typeof(RectTransform), typeof(CanvasGroup));
             root.transform.SetParent(canvasGo.transform, false);
-            var rt = (RectTransform)root.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(36f, -190f);
-            rt.sizeDelta = new Vector2(560f, 250f);
-            panel = root.GetComponent<CanvasGroup>();
-            panel.alpha = 0f;
-            panel.blocksRaycasts = false;
+            window = (RectTransform)root.transform;
+            window.anchorMin = window.anchorMax = window.pivot = new Vector2(0.5f, 0.5f);
+            window.sizeDelta = new Vector2(W, H);
+            panel = root.GetComponent<CanvasGroup>(); panel.alpha = 0f; panel.blocksRaycasts = false;
+            Img(window, UiArt.Bubble(26), Palette.Cream, Vector2.zero, new Vector2(W, H)).type = Image.Type.Sliced;
+            Label(window, titleFont, 38, Palette.Cocoa, new Vector2(34f, -18f), new Vector2(500f, 50f), TextAnchor.MiddleLeft).text = "Test menu";
+            status = Label(window, font, 19, Palette.Cocoa, new Vector2(270f, -18f), new Vector2(1330f, 54f), TextAnchor.UpperLeft);
 
-            var bg = Img(rt, UiArt.Bubble(26), Palette.Cream, Vector2.zero, new Vector2(560f, 250f));
-            bg.type = Image.Type.Sliced;
-            var ribbon = Img(rt, UiArt.Bubble(22), Palette.FishRay, new Vector2(20f, 22f), new Vector2(220f, 58f));
-            ribbon.type = Image.Type.Sliced;
-            var title = Label(ribbon.rectTransform, titleFont, 32, Palette.Cream, new Vector2(0f, 4f), new Vector2(220f, 50f), TextAnchor.MiddleCenter);
-            title.text = "GOD MODE";
-            var o = title.gameObject.AddComponent<ThickOutline>();
-            o.size = 3.5f;
-            o.shadowOffset = new Vector2(0f, -4f);
-            status = Label(rt, font, 18, Palette.Cocoa, new Vector2(24f, -42f), new Vector2(520f, 200f), TextAnchor.UpperLeft);
-            status.lineSpacing = 1.15f;
-            root.SetActive(false);
+            Column(0, "Go to",
+                ("Lantern Cove", () => GoIsle("cove"), null), ("Parrot Isle", () => GoIsle("jungle"), null), ("Snowdrift Isle", () => GoIsle("snow"), null),
+                ("The Smoking Rocks", GoRocks, null), ("The Stormy Seas", GoStorm, null), ("Dune Isle", () => GoIsle("sand"), null), ("The sand pit", GoPit, null), ("The Library", () => GoIsle("library"), null), ("Bubble Isle", () => GoIsle("bubble"), null), ("Under", () => GoIsle("deep"), null), ("The bubble horn", GoHorn, null));
+            Column(1, "Story: start from",
+                ("The very beginning", () => Story(0, 0, 0, "cove"), null), ("The fire dream", () => { Test(); GameLoop.I.SetTool(false); Chapter.I.PlayDream(); }, null),
+                ("The golden fish", () => Story(1, 0, 0, "cove"), null), ("Your first boat", () => Story(3, 1, 0, "cove"), null),
+                ("Parrot Isle", () => Story(3, 1, 1, "jungle"), null), ("Snowdrift Isle", () => Story(3, 3, 2, "snow", JungleKeys), null),
+                ("Into the Stormy Seas", () => { Story(3, 4, 3, "snow", JungleKeys, SnowKeys); GoStorm(); }, null), ("Dune Isle", () => Story(3, 4, 3, "sand", JungleKeys, SnowKeys), null),
+                ("Dune Worm, stage 1", () => Ray(0), null), ("Dune Worm, stage 2", () => Ray(1), null), ("Dune Worm, stage 3", () => Ray(2), null),
+                ("The Library", () => Story(3, 4, 4, "library", JungleKeys, SnowKeys, DuneKeys), null),
+                ("Bubble Isle, Fizz", () => Bub(), null), ("Bubble Whale", () => { Bub(WordKeys, SoapKeys, WhaleKeys); GoShore(); }, null));
+            Column(2, "Boat and gear",
+                ("+500 coins", () => { Test(); GameLoop.I.AddCoinsDebug(500); }, null), ("+5 of each material", () => { Test(); for (int i = 0; i < 5; i++) Tackle.I.Store(new List<FishSpecies>(Finds.All)); }, null),
+                ("No boat", () => Hull(0), () => Tackle.I.Tier(Tackle.Hull) == 0), ("The Tern", () => Hull(1), () => Tackle.I.Tier(Tackle.Hull) == 1), ("The Ice Tern", () => Hull(3), () => Tackle.I.Tier(Tackle.Hull) == 3), ("The Storm Tern", () => Hull(4), () => Tackle.I.Tier(Tackle.Hull) == 4),
+                ("Repair the boat", () => Boat.I?.Mend(), null), ("Best gear", () => Gear(true), null), ("First gear", () => Gear(false), null));
+            Column(3, "Fish and help",
+                ("Fly  (F2)", Fly, () => Pc != null && Pc.Flying), ("Can't lose", () => { Test(); Fc.GodMode = !Fc.GodMode; }, () => Fc != null && Fc.GodMode), ("Fights play themselves", () => { Test(); Fc.AutoFight = !Fc.AutoFight; }, () => Fc != null && Fc.AutoFight),
+                ("A fish you haven't met", NewFish, null), ("5 fire fish", FireFish, null), ("Sell everything", () => { Test(); GameLoop.I.SellBag(out _, out _, out _); }, null),
+                ("Hide the HUD", () => { hudOff = !hudOff; if (hudCanvas != null) hudCanvas.enabled = !hudOff; }, () => hudOff));
+            Column(4, "Day and weather",
+                ("Dawn", () => Hour(6f), null), ("Noon", () => Hour(12f), null), ("Dusk", () => Hour(19f), null), ("Night", () => Hour(23f), null),
+                ("Clear", () => Sky(WeatherKind.Clear), () => Weather.I.Current == WeatherKind.Clear), ("Rain", () => Sky(WeatherKind.Rain), () => Weather.I.Current == WeatherKind.Rain), ("Storm", () => Sky(WeatherKind.Storm), () => Weather.I.Current == WeatherKind.Storm), ("Fog", () => Sky(WeatherKind.Fog), () => Weather.I.Current == WeatherKind.Fog),
+                ("Stop the clock", () => Speed(0f), () => clockSpeed == 0f), ("Normal clock", () => Speed(1f), () => clockSpeed == 1f), ("Fast clock", () => Speed(60f), () => clockSpeed == 60f));
+            Label(window, font, 19, Palette.Cocoa, new Vector2(34f, -H + 46f), new Vector2(1400f, 30f), TextAnchor.MiddleLeft).text = "F1 or Esc closes.  Flying: WASD, Space up, Ctrl down, Shift fast, mouse wheel changes the speed.";
+            root.SetActive(false); badgeBox.SetActive(false);
+        }
+
+        void Column(int n, string title, params (string name, Action act, Func<bool> on)[] items)
+        {
+            float x = 34f + n * (ColW + 13f);
+            Label(window, titleFont, 25, Palette.Cocoa, new Vector2(x + 4f, -88f), new Vector2(ColW, 36f), TextAnchor.MiddleLeft).text = title;
+            for (int i = 0; i < items.Length; i++)
+            {
+                var bg = Img(window, UiArt.Bubble(16), Color.white, new Vector2(x, -130f - i * 54f), new Vector2(ColW, 47f)); bg.type = Image.Type.Sliced;
+                bg.rectTransform.pivot = new Vector2(0.5f, 0.5f); bg.rectTransform.anchoredPosition += new Vector2(ColW * 0.5f, -23.5f);
+                var t = Label(bg.rectTransform, titleFont, 21, Palette.Cocoa, new Vector2(16f, 0f), new Vector2(ColW - 32f, 45f), TextAnchor.MiddleLeft);
+                t.text = items[i].name;
+                buttons.Add(new Btn { rt = bg.rectTransform, bg = bg, text = t, act = items[i].act, on = items[i].on });
+            }
         }
 
         static Image Img(RectTransform parent, Sprite sprite, Color color, Vector2 pos, Vector2 size)

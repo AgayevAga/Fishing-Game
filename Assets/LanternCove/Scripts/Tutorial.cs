@@ -8,9 +8,9 @@ namespace LanternCove
     {
         public static Tutorial I { get; private set; }
 
-        public enum Step { Cast, Hook, Ring, MoreFish, Sell, Upgrade, Finish }
+        public enum Step { Cast, Hook, Ring, Pack, Sell, Lantern, Upgrade, Finish }
 
-        public static readonly string[] Titles = { "Cast", "Hook", "Reel Ring", "Fill the bag", "Sell", "Upgrade", "Off you go!" };
+        public static readonly string[] Titles = { "Cast", "Hook", "The fight", "Your bag", "Sell", "Your goal", "Build something", "Off you go!" };
 
         public bool Done { get; private set; }
         public Step Current { get; private set; }
@@ -19,7 +19,6 @@ namespace LanternCove
         /// Seconds since the current step began (the HUD pops the card on change).
         public float StepAge { get; private set; }
 
-        int fishAtStepStart;
         bool hooked;
 
         void Awake() { I = this; }
@@ -35,7 +34,7 @@ namespace LanternCove
                 loop.Caught += c => { if (Current == Step.Ring) Advance(); };
                 loop.Sold += (n, c) => { if (Current == Step.Sell) Advance(); };
             }
-            if (Progression.I != null) Progression.I.Bought += u => { if (Current == Step.Upgrade) Advance(); };
+            if (Tackle.I != null) Tackle.I.Built += (t, g) => { if (Current == Step.Upgrade) Advance(); };
         }
 
         public void LoadState(int step, bool done)
@@ -43,7 +42,6 @@ namespace LanternCove
             Done = done;
             Current = (Step)Mathf.Clamp(step, 0, Titles.Length - 1);
             StepAge = 0f;
-            fishAtStepStart = GameLoop.I != null ? GameLoop.I.FishCount : 0;
         }
 
         public string Text
@@ -52,15 +50,16 @@ namespace LanternCove
             {
                 switch (Current)
                 {
-                    case Step.Cast: return "Aim at the water and <b>hold left mouse</b> to charge. Let go to cast. Farther casts reach pricier fish.";
-                    case Step.Hook: return "A fish shadow swims up and nibbles. Wait for the <b>big splash and the \"!\"</b>, then click to hook it. Nibbles don't count.";
-                    case Step.Ring: return "<b>Reel Ring:</b> click while the spinning marker is inside the <color=#3E9E2E><b>green</b></color> zone. <color=#C98A00><b>Gold</b></color> = perfect. Avoid <color=#E0404F><b>red</b></color>. Misses strain the line!";
-                    case Step.MoreFish:
-                        int n = GameLoop.I != null ? GameLoop.I.FishCount - fishAtStepStart : 0;
-                        return $"Nice! Catch <b>2 more fish</b> ({Mathf.Clamp(n, 0, 2)}/2). They go in your bag (bottom right).";
-                    case Step.Sell: return "Take your catch to <b>Barnaby's fish stall</b> in the village and press <b>E</b> to sell.";
-                    case Step.Upgrade: return "Press <b>U</b> for the Tackle Tree. Buy your first upgrade while you're at the stall.";
-                    default: return "You're set! Level up to open new waters and upgrades. Requests (top left) pay extra. Glinting notes around the island... are worth reading.";
+                    case Step.Cast: return "Walk down to the <color=#B4442F>dock</color> and aim at the water. <color=#B4442F>Hold left mouse</color> to charge, let go to cast. There is no hurry here.";
+                    case Step.Hook: return "A fish swims up. When it <color=#B4442F>stops to look</color>, click once to twitch the float. Then keep still, and click at the <color=#B4442F>big splash and the \"!\"</color>.";
+                    case Step.Ring: return "<color=#B4442F>Hold left mouse</color> to reel. When the fish drags you to one side, <color=#B4442F>pull the mouse the other way</color> and keep pulling. When it dives or jumps, <color=#B4442F>let go</color>. If the line turns red, <color=#B4442F>let go</color> for a moment, or it snaps.";
+                    case Step.Pack:
+                        int n = GameLoop.I != null ? GameLoop.I.Bag.TotalCount : 0;
+                        return $"Barnaby needs three fish for tonight's supper. Your catch goes into the bag by itself. Every fish has a <color=#B4442F>shape</color>: when there is no room, lay it <color=#B4442F>beside the bag</color> and pack better (<color=#B4442F>B</color>). Catch <color=#B4442F>3 fish</color> ({Mathf.Clamp(n, 0, 3)}/3).";
+                    case Step.Sell: return "That makes three! Bring them to <color=#B4442F>Barnaby</color>, the walrus, in the village square. Press <color=#B4442F>E</color> to sell. He leaves you any fish somebody is waiting for.";
+                    case Step.Lantern: return "Your goal is on the <color=#B4442F>note</color>, top left. It always says what you are after, and why.";
+                    case Step.Upgrade: return "Driftwood, rope, glass and brass build things at any stall: a bigger bag, a better rod. There is no hurry: <color=#B4442F>keep the ones you like</color>.";
+                    default: return "That's all there is to it. Your <color=#B4442F>journal</color> (Tab) says where each fish bites. The neighbours like a chat and some need help.";
                 }
             }
         }
@@ -81,12 +80,15 @@ namespace LanternCove
                 case Step.Hook:
                     if (hooked) Advance();
                     break;
-                case Step.MoreFish:
-                    if (loop.FishCount - fishAtStepStart >= 2) Advance();
+                case Step.Pack:
+                    if (loop.Bag.Hand == null && loop.Bag.TotalCount >= 3) Advance();
+                    break;
+                case Step.Lantern:
+                    if (Tackle.I != null && Tackle.I.HasBoat || Chapter.I != null && Chapter.I.Now >= Chapter.Stage.Heard && StepAge > 2f) Advance();
                     break;
                 case Step.Upgrade:
-                    // Already rich enough to have bought something before this step? Still counts.
-                    if (Progression.I != null && Progression.I.Owned.Count > 0) Advance();
+                    // Already built something before this step? Still counts.
+                    if (Tackle.I != null && Tackle.I.BuiltCount > 0 && StepAge > 8f) Advance();
                     break;
                 case Step.Finish:
                     if (StepAge > 14f) Finish();
@@ -101,7 +103,6 @@ namespace LanternCove
             Current++;
             StepAge = 0f;
             hooked = false;
-            fishAtStepStart = GameLoop.I != null ? GameLoop.I.FishCount : 0;
             AudioHub.Play(AudioHub.Chime, 0.4f, 1.3f);
             SaveGame.Save();
         }

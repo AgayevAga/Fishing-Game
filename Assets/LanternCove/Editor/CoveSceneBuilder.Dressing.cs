@@ -25,12 +25,24 @@ namespace LanternCove.EditorTools
         static GameObject Prop(string mesh, System.Func<List<CozyMeshes.Part>> make, Vector3 at, float yaw, float scale = 1f, bool collide = false, bool detail = false, bool shadow = true)
         {
             var m = Msh("Prop_" + mesh, () => CozyMeshes.Combine(make()));
+            m = Finer("Prop_" + mesh) ?? m;
             var go = Shape(m, mesh, dressRoot, at, Vector3.one * scale, mVertex, new Vector3(0f, yaw, 0f), true);
             if (collide) go.AddComponent<BoxCollider>();
             if (detail) Detail(go);
             if (!shadow) NoShadow(go);
             return go;
         }
+
+        static Material mFlame;
+        /// A fire (Prop_Flame in ArtSource/props.py): it burns, see Fire.cs.
+        static void Flame(Transform parent, Vector3 at, Vector3 size, Vector3 lean = default)
+        {
+            if (mFlame == null) { mFlame = Mat("Flame", "LanternCove/CozyToon"); mFlame.CopyPropertiesFromMaterial(mVertex); mFlame.SetColor("_EmissionColor", new Color(0.62f, 0.3f, 0.06f)); UnityEditor.EditorUtility.SetDirty(mFlame); }
+            var go = Shape(ModelMeshes("Prop_Flame")[0], "Flame", parent, at, size, mFlame, lean); NoShadow(go); go.AddComponent<Fire>();
+        }
+
+        /// The modelled version of a small prop (ArtSource/props.py), if there is one.
+        static Mesh Finer(string name) => System.IO.File.Exists(ModelDir + name + ".fbx") ? ModelMeshes(name)[0] : null;
 
         /// A random point near `center` on the wanted ground, off the paths and away from other things.
         static readonly List<Vector2> dressPts = new List<Vector2>();
@@ -68,7 +80,7 @@ namespace LanternCove.EditorTools
             return false;
         }
 
-        static void BuildDressing(Transform world, List<Light> lanterns)
+        static void InitDressing(Transform world)
         {
             dressPts.Clear(); dressRad.Clear();
             dressRoot = new GameObject("Dressing").transform;
@@ -78,17 +90,24 @@ namespace LanternCove.EditorTools
             dBall = Msh("D_Ball", () => CozyMeshes.Blob(1, 0.08f, 7));
             dRing = Msh("D_Ring", () => CozyMeshes.Torus(0.5f, 0.07f, 22, 6));
             dCone = Msh("D_Cone", () => CozyMeshes.Lathe(new[] { new Vector2(0.5f, 0f), new Vector2(0.0001f, 1f) }, 12, true, false));
+        }
 
+        static void BuildDressing(Transform world, List<Light> lanterns)
+        {
+            InitDressing(world);
+            // keep the tree and the stalls clear of benches, boards and crates
+            foreach (var m in MarketSpots) { dressPts.Add(m); dressRad.Add(4f); }
             var v = Island.Village;
 
             // ---------------- the village: benches, a notice board, a laundry line, a drying rack, pots
-            foreach (var off in new[] { new Vector2(6.5f, 7f), new Vector2(-6f, 8f), new Vector2(4f, -9f) })
+            // benches between the stalls, facing the lantern tree
+            foreach (var off in new[] { new Vector2(5.5f, 7.5f), new Vector2(-5.5f, 7.8f), new Vector2(-6f, -6f) })
             {
                 var p = v + off;
                 if (Island.PathDistance(p.x, p.y) < 1.4f) continue;
                 Prop("Bench", Bench, Ground(p), YawTo(p, v), 1f, true);
             }
-            if (Spot(v + new Vector2(10f, -6f), 4f, LanternCove.Ground.Grass, 2f, out var nb, 1.5f) || Spot(v + new Vector2(10f, -6f), 4f, LanternCove.Ground.Sand, 2f, out nb, 1.5f))
+            if (Spot(v + new Vector2(17f, -8f), 4f, LanternCove.Ground.Grass, 2f, out var nb, 1.5f) || Spot(v + new Vector2(17f, -8f), 4f, LanternCove.Ground.Sand, 2f, out nb, 1.5f))
                 Prop("NoticeBoard", NoticeBoard, Ground(nb), YawTo(nb, v), 1f, true);
             Laundry(v + new Vector2(-21f, 13f), v + new Vector2(-14f, 21f));
             Laundry(v + new Vector2(22f, 10f), v + new Vector2(16f, 20f));
@@ -108,7 +127,7 @@ namespace LanternCove.EditorTools
             if (Spot(v + new Vector2(-30f, -6f), 12f, LanternCove.Ground.Sand, 4f, out var fire, 2f))
             {
                 var f = Prop("Campfire", Campfire, Ground(fire), R(0f, 360f), 1f, false);
-                NoShadow(Shape(dCone, "Flame", f.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.62f, 0.85f, 0.62f), mLantern));
+                Flame(f.transform, new Vector3(0f, 0.1f, 0f), new Vector3(0.75f, 0.95f, 0.75f));
                 NoShadow(Shape(dBall, "Embers", f.transform, new Vector3(0f, 0.1f, 0f), new Vector3(0.42f, 0.1f, 0.42f), mLantern));
                 var lg = new GameObject("FireLight").AddComponent<Light>();
                 lg.transform.SetParent(f.transform, false);
@@ -275,7 +294,7 @@ namespace LanternCove.EditorTools
                     var c = Island.PointAlong(path, d);
                     var dir = (Island.PointAlong(path, d + 0.6f) - Island.PointAlong(path, d - 0.6f)).normalized;
                     var side = new Vector2(dir.y, -dir.x);
-                    if ((c - Island.Village).magnitude < 22f) continue;     // the plaza has no kerbs
+                    if ((c - Island.Village).magnitude < (Island.VillageOnly ? 16f : 22f)) continue;     // the plaza has no kerbs
                     foreach (float sgn in new[] { -1f, 1f })
                     {
                         var e = c + side * sgn * (Island.RoadHalfWidth + 0.2f + R(-0.08f, 0.08f));
@@ -287,7 +306,7 @@ namespace LanternCove.EditorTools
                         parts.Add(P(dBall, local, new Vector3(0.3f, 0.15f, 0.26f) * s, Vary(Color.Lerp(Palette.Rock, Palette.Cream, 0.25f), 0.08f), new Vector3(0f, R(0f, 180f), 0f)));
                         if (parts.Count >= 70) Flush();
                     }
-                    if (d >= nextLamp)
+                    if (d >= nextLamp && !Island.VillageOnly)
                     {
                         nextLamp = d + R(34f, 44f);
                         var lp = c + side * lampSide * (Island.RoadHalfWidth + 0.9f);
@@ -347,6 +366,7 @@ namespace LanternCove.EditorTools
             return l;
         }
 
+        static int lines;
         static void Laundry(Vector2 a, Vector2 b)
         {
             float ha = Island.Height(a.x, a.y), hb = Island.Height(b.x, b.y);
@@ -366,6 +386,7 @@ namespace LanternCove.EditorTools
                 l.Add(P(dBox, new Vector3(x, 2.02f - h * 0.5f, 0f), new Vector3(w, h, 0.03f), cloth[(int)(R() * cloth.Length)], new Vector3(R(-6f, 6f), 0f, R(-3f, 3f))));
             }
             var m = CozyMeshes.Save(CozyMeshes.Combine(l), "Prop_Laundry_" + Mathf.RoundToInt(a.x) + "_" + Mathf.RoundToInt(a.y));
+            m = Finer(lines++ % 2 == 0 ? "Prop_LaundryA" : "Prop_LaundryB") ?? m;
             Shape(m, "Laundry", dressRoot, Ground(mid) + Vector3.up * ((hb + ha) * 0.5f - Island.Height(mid.x, mid.y)), Vector3.one, mVertex, new Vector3(0f, YawTo(a, b) - 90f, 0f), true);
             Reserve(mid, len * 0.5f + 1f);
         }
@@ -505,8 +526,8 @@ namespace LanternCove.EditorTools
             l.Add(P(dBall, new Vector3(0f, 1.3f, 0f), new Vector3(0.36f, 0.42f, 0.26f), new Color(0.42f, 0.55f, 0.75f)));
             l.Add(P(dBox, new Vector3(0f, 1.48f, 0f), new Vector3(1.1f, 0.22f, 0.22f), new Color(0.42f, 0.55f, 0.75f)));
             foreach (float x in new[] { -0.62f, 0.62f }) l.Add(P(dBall, new Vector3(x, 1.46f, 0f), new Vector3(0.1f, 0.14f, 0.1f), Palette.Oat));
-            l.Add(P(dBall, new Vector3(0f, 1.95f, 0f), Vector3.one * 0.25f, new Color(0.9f, 0.8f, 0.6f)));
-            foreach (float x in new[] { -0.08f, 0.08f }) l.Add(P(dBall, new Vector3(x, 1.98f, 0.22f), Vector3.one * 0.035f, Palette.Ink));
+            l.Add(P(dBall, new Vector3(0f, 1.95f, 0f), new Vector3(0.44f, 0.46f, 0.44f), new Color(0.9f, 0.8f, 0.6f)));
+            foreach (float x in new[] { -0.08f, 0.08f }) l.Add(P(dBall, new Vector3(x, 1.98f, 0.205f), Vector3.one * 0.05f, Palette.Ink));
             l.Add(P(dCyl, new Vector3(0f, 2.15f, 0f), new Vector3(0.62f, 0.04f, 0.62f), Palette.Oat));
             l.Add(P(dCone, new Vector3(0f, 2.15f, 0f), new Vector3(0.34f, 0.3f, 0.34f), Palette.Oat));
             l.Add(P(dRing, new Vector3(0f, 2.19f, 0f), new Vector3(0.36f, 0.6f, 0.36f), Palette.Roof));

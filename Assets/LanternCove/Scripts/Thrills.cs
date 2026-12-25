@@ -4,19 +4,14 @@ using UnityEngine;
 
 namespace LanternCove
 {
-    /// The small reasons to cast "just once more": a catch streak that multiplies coins, rare golden
-    /// fish, three stars per species with Barnaby's gifts at star milestones, a fish of the day that
-    /// sells for triple, and sunken chests.
+    /// Small nice surprises: two stars per species with Barnaby's gifts at star
+    /// milestones, a fish Barnaby fancies today, and sunken chests. Nothing here punishes a lost fish.
     public class Thrills : MonoBehaviour
     {
         public static Thrills I { get; private set; }
 
-        public const int StarCaught = 1, StarBig = 2, StarGolden = 4;
-        public const float DailyMult = 3f, GoldenMult = 4f;
-
-        public int Streak { get; private set; }
-        public int BestStreak { get; private set; }
-        public float StreakMult => 1f + Mathf.Min(10, Streak) * 0.1f;   // x1 .. x2
+        public const int StarCaught = 1, StarBig = 2;
+        public const float DailyMult = 1.5f, GoldenMult = 2f;
 
         /// Species name -> star bits.
         public readonly Dictionary<string, int> Stars = new Dictionary<string, int>();
@@ -24,7 +19,6 @@ namespace LanternCove
         public int GoldenLures { get; private set; }     // the next N real fish are golden
         public int ChestsOpened { get; private set; }
 
-        public event Action<int> StreakLost;                 // the streak that was lost
         public event Action<Gift> GiftGiven;
 
         /// A chest hooked from the bottom. Handled like the bottle: never goes in the bag.
@@ -38,52 +32,48 @@ namespace LanternCove
         {
             public int stars;
             public string name, desc;
-            public int coins, slots, lures;
-            public float golden, sell;
+            public int coins, finds, lures;
+            public float big;
         }
 
         public static readonly Gift[] Gifts =
         {
-            new Gift { stars = 5,  name = "Pocket money",       desc = "+150 coins",                          coins = 150 },
-            new Gift { stars = 10, name = "Lucky charm",        desc = "Golden fish +2%",                     golden = 0.02f },
-            new Gift { stars = 16, name = "Barnaby's good word",desc = "Every fish sells for 10% more",       sell = 0.1f },
-            new Gift { stars = 22, name = "Old Bell net",       desc = "Each bag slot holds 5 more fish",     slots = 5 },
-            new Gift { stars = 28, name = "Golden lures",       desc = "Your next 3 fish are golden",         lures = 3 },
-            new Gift { stars = 36, name = "Gilded hook",        desc = "Golden fish +2%, sells +10%",         golden = 0.02f, sell = 0.1f },
-            new Gift { stars = 44, name = "Pip's ribbon",       desc = "Bag slots hold 5 more, +600 coins",   slots = 5, coins = 600 },
-            new Gift { stars = 54, name = "Master of the Cove", desc = "+2,000 coins and a golden lure each", coins = 2000, lures = 5 },
+            new Gift { stars = 5,  name = "Pocket money",        desc = "+20 coins",                            coins = 20 },
+            new Gift { stars = 10, name = "Lucky charm",         desc = "Big fish bite a little more often",    big = 0.25f },
+            new Gift { stars = 16, name = "Barnaby's good word", desc = "+40 coins",                            coins = 40 },
+            new Gift { stars = 22, name = "Juniper's old net",        desc = "3 driftwood, rope, glass and brass",   finds = 3 },
+            new Gift { stars = 28, name = "Fen's spare change",  desc = "+50 coins",                            coins = 50 },
+            new Gift { stars = 34, name = "Barbed hook",         desc = "Big fish bite more often still",       big = 0.25f },
+            new Gift { stars = 40, name = "Nettie's ribbon",        desc = "2 of every find, and +60 coins",      finds = 2, coins = 60 },
+            new Gift { stars = 48, name = "Master of the Cove",  desc = "+150 coins",                           coins = 150 },
         };
 
-        public int ExtraStack { get { int n = 0; for (int i = 0; i < GiftsGiven; i++) n += Gifts[i].slots; return n; } }
-        public float GiftGolden { get { float n = 0f; for (int i = 0; i < GiftsGiven; i++) n += Gifts[i].golden; return n; } }
-        public float SellBonus { get { float n = 0f; for (int i = 0; i < GiftsGiven; i++) n += Gifts[i].sell; return n; } }
+        public float GiftBig { get { float n = 0f; for (int i = 0; i < GiftsGiven && i < Gifts.Length; i++) n += Gifts[i].big; return n; } }
         public Gift NextGift => GiftsGiven < Gifts.Length ? Gifts[GiftsGiven] : null;
 
-        public float GoldenChance => 0.03f + Mathf.Min(10, Streak) * 0.004f + GiftGolden;
-
-        public static int MaxStars { get { int n = 0; foreach (var f in FishTable.All) if (!f.junk) n += 3; return n; } }
-        public int StarTotal { get { int n = 0; foreach (var kv in Stars) n += Bits(kv.Value); return n; } }
+        public static int MaxStars { get { int n = 0; foreach (var f in FishTable.All) if (!f.junk) n += 2; return n; } }
+        public int StarTotal { get { int n = 0; foreach (var f in FishTable.All) n += Bits(StarsOf(f)); return n; } }
         public int StarsOf(FishSpecies f) => f != null && Stars.TryGetValue(f.name, out int b) ? b : 0;
-        static int Bits(int b) => (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1);
+        static int Bits(int b) => (b & 1) + ((b >> 1) & 1);
 
         // ------------------------------------------------------------- fish of the day
 
         int dailyDay = -1, dailyLevel = -1;
         FishSpecies daily;
 
-        /// One species a day sells for triple. It is always one the player can reach right now.
+        /// The fish Barnaby fancies today (he pays half again for it). Always one you can reach now.
         public FishSpecies Daily
         {
             get
             {
                 int day = WorldClock.I != null ? WorldClock.I.Day : 1;
-                int lvl = Progression.I != null ? Progression.I.Level : 1;
+                int lvl = Tackle.I != null ? Tackle.I.RodTier : 0;
                 if (day != dailyDay || lvl != dailyLevel || daily == null)
                 {
                     dailyDay = day; dailyLevel = lvl;
                     var pool = new List<FishSpecies>();
                     var open = Progression.OpenMask;
-                    foreach (var f in FishTable.All) if (!f.junk && (f.zones & open) != 0) pool.Add(f);
+                    foreach (var f in FishTable.All) if (FishTable.Askable(f) && (f.zones & open) != 0) pool.Add(f);
                     var r = new System.Random(day * 7919 + 13);
                     daily = pool.Count > 0 ? pool[r.Next(pool.Count)] : null;
                 }
@@ -101,25 +91,15 @@ namespace LanternCove
         void Start()
         {
             if (GameLoop.I != null) GameLoop.I.Caught += OnCaught;
-            if (FishingController.I != null) FishingController.I.Lost += OnLost;
-            if (Legends.I != null) Legends.I.Landed += _ => { Streak++; if (Streak > BestStreak) BestStreak = Streak; };
         }
 
         /// Coins multiplier for one catch, applied when it goes in the bag.
         public float CoinMult(FishSpecies f, bool golden)
         {
-            float m = StreakMult * (1f + SellBonus);
+            float m = 1f;
             if (golden) m *= GoldenMult;
             if (f != null && f == Daily) m *= DailyMult;
             return m;
-        }
-
-        public void AddGoldenLure() => GoldenLures++;
-
-        public bool RollGolden()
-        {
-            if (GoldenLures > 0) { GoldenLures--; return true; }
-            return UnityEngine.Random.value < GoldenChance;
         }
 
         /// A junk bite sometimes turns out to be a chest instead; very rarely any bite does.
@@ -133,30 +113,14 @@ namespace LanternCove
         void OnCaught(CatchInfo c)
         {
             if (c.fish.junk) return;
-            Streak++;
-            if (Streak > BestStreak) BestStreak = Streak;
             int had = StarsOf(c.fish);
-            int bits = had | StarCaught | (c.tier >= 1 ? StarBig : 0) | (c.golden ? StarGolden : 0);
+            int bits = had | StarCaught | (c.tier >= 1 ? StarBig : 0);
             if (bits != had)
             {
                 Stars[c.fish.name] = bits;
-                int gained = Bits(bits) - Bits(had);
-                if (had != 0) FishingController.I?.Notify($"+{gained} star{(gained > 1 ? "s" : "")} for the {c.fish.name}!", true);
                 AudioHub.Play(AudioHub.Ding, 0.6f, 1.25f);
                 CheckGifts();
             }
-            if (Streak == 5 || Streak == 10 || Streak == 20)
-                FishingController.I?.Notify($"{Streak} in a row! Coins x{StreakMult:0.0}", true);
-        }
-
-        void OnLost()
-        {
-            if (Streak >= 3)
-            {
-                StreakLost?.Invoke(Streak);
-                FishingController.I?.Notify($"Streak of {Streak} lost.", false);
-            }
-            Streak = 0;
         }
 
         void CheckGifts()
@@ -166,8 +130,7 @@ namespace LanternCove
                 var g = NextGift;
                 GiftsGiven++;
                 if (g.coins > 0) GameLoop.I?.AddBonus(g.coins);
-                GoldenLures += g.lures;
-                if (g.slots > 0) Progression.I?.ApplyBag();
+                if (g.finds > 0 && Tackle.I != null) { var l = new List<FishSpecies>(); for (int k = 0; k < g.finds; k++) l.AddRange(Finds.All); Tackle.I.Store(l); }
                 GiftGiven?.Invoke(g);
                 FishingController.I?.Notify($"Barnaby's gift: {g.name}! {g.desc}", true);
                 AudioHub.Play(AudioHub.Coin, 0.9f);
@@ -186,39 +149,34 @@ namespace LanternCove
             AudioHub.Play(AudioHub.Coin, 1f, 0.9f);
             if (r < 0.2f)
             {
-                GoldenLures += 1;
-                FishingController.I?.Notify("A golden lure! Your next fish will be golden.", true);
+                long c = GameLoop.I != null ? GameLoop.I.AddBonus(18 + lvl) : 0;
+                FishingController.I?.Notify($"A purse with {Num.Short(c)} coins in it.", true);
             }
             else if (r < 0.32f)
             {
-                int c = 220 + lvl * 60;
-                GameLoop.I?.AddBonus(c);
-                FishingController.I?.Notify($"Treasure! {c} old coins.", true);
+                long c = GameLoop.I != null ? GameLoop.I.AddBonus(30 + lvl * 2) : 0;
+                FishingController.I?.Notify($"Treasure! {Num.Short(c)} old coins.", true);
             }
             else
             {
-                int c = UnityEngine.Random.Range(35, 80) + lvl * 15;
-                GameLoop.I?.AddBonus(c);
-                FishingController.I?.Notify($"The chest held {c} coins.", true);
+                long c = GameLoop.I != null ? GameLoop.I.AddBonus(UnityEngine.Random.Range(6, 13) + lvl) : 0;
+                FishingController.I?.Notify($"The chest held {Num.Short(c)} coins.", true);
             }
-            Progression.I?.AddXp(10);
         }
 
-        public void LoadState(List<string> names, List<int> bits, int gifts, int lures, int best)
+        public void LoadState(List<string> names, List<int> bits, int gifts, int lures)
         {
             Stars.Clear();
             if (names != null && bits != null)
                 for (int i = 0; i < names.Count && i < bits.Count; i++) Stars[names[i]] = bits[i];
             GiftsGiven = Mathf.Clamp(gifts, 0, Gifts.Length);
             GoldenLures = Mathf.Max(0, lures);
-            BestStreak = Mathf.Max(0, best);
-            Streak = 0;
         }
 
-        public void Capture(List<string> names, List<int> bits, out int gifts, out int lures, out int best)
+        public void Capture(List<string> names, List<int> bits, out int gifts, out int lures)
         {
             foreach (var kv in Stars) { names.Add(kv.Key); bits.Add(kv.Value); }
-            gifts = GiftsGiven; lures = GoldenLures; best = BestStreak;
+            gifts = GiftsGiven; lures = GoldenLures;
         }
     }
 }

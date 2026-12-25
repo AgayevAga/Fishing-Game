@@ -1,0 +1,5 @@
+{"sigma":0.065,"mercy":1,"rare_room":true,
+"str":{"Prism Spirit":0.85,"Void Lanternfish":0.85,"Abyssal Leviathan":0.9,"Sun Emperor":0.88,"Ancient Koi":0.88,"Ironjaw Sturgeon":0.85,"Kraken Squidling":0.85},
+"rods":[{"name":"Twig","cost":0,"luck":1,"pull":1},{"name":"Bamboo","cost":150,"luck":1.3,"pull":1.1},{"name":"Willow","cost":600,"luck":1.7,"pull":1.2,"arc":0.05},{"name":"Coral","cost":1800,"luck":2.2,"pull":1.35,"strain":1,"arc":0.08},{"name":"Moonsteel","cost":4500,"luck":2.9,"pull":1.5,"strain":1,"arc":0.12},{"name":"Starlight","cost":10000,"luck":3.8,"pull":1.7,"strain":2,"arc":0.15}],
+"baits":[{"name":"Worms","cost":10,"pack":10,"luck":1.15},{"name":"Shrimp","cost":30,"pack":10,"luck":1.35},{"name":"Grubs","cost":80,"pack":10,"luck":1.7},{"name":"Squid","cost":200,"pack":10,"luck":2.2},{"name":"Star","cost":600,"pack":10,"luck":3}],
+"bags":[{"name":"Sack","cost":0,"slots":6,"stack":6},{"name":"Basket","cost":300,"slots":7,"stack":8},{"name":"Creel","cost":1000,"slots":8,"stack":10},{"name":"Crate","cost":3000,"slots":10,"stack":12}]}

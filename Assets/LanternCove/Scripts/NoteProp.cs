@@ -55,7 +55,7 @@ namespace LanternCove
             else if (!inRange && Focused == this) Focused = null;
 
             var fc = FishingController.I;
-            if (Focused == this && Act.Interact && (fc == null || fc.State == FishState.Idle))
+            if (Focused == this && Hand.Use(Hand.Thing.Note) && (fc == null || fc.State == FishState.Idle))
                 Story.I?.Discover(note, true);
         }
 

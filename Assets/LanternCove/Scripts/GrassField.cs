@@ -102,20 +102,25 @@ namespace LanternCove
                 float meadow = Island.Fbm(x * 0.02f + 3f, z * 0.02f);
                 if (R() > Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.35f, 0.6f, meadow))) continue;
 
+                bool soapy = Island.VillageOnly && Isles.At(x, z).climate == Climate.Bubble;
+                if (Island.VillageOnly && Isles.At(x, z).sunk && R() < 0.35f) continue;
+                if (soapy && R() < 0.6f) continue;           // foam, with a tuft here and there
                 Mesh mesh;
                 float flowerNoise = Island.Fbm(x * 0.07f + 40f, z * 0.07f - 9f);
-                if (flowers != null && flowers.Length > 0 && flowerNoise > 0.64f && R() < 0.45f)
+                bool jungle = Island.VillageOnly && Isles.At(x, z).climate == Climate.Jungle;
+                if (!jungle && flowers != null && flowers.Length > 0 && flowerNoise > (soapy ? 0.45f : 0.64f) && R() < 0.45f)
                     mesh = flowers[Mathf.FloorToInt(Island.Fbm(x * 0.03f - 20f, z * 0.03f) * 997f) % flowers.Length];
                 else
                 {
                     Color c = Island.ColorAt(x, z, h, ny);
                     float lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                    if (jungle) lum *= 0.82f;
                     float dark = Lum(Palette.GrassDark), mid = Lum(Palette.Grass), light = Lum(Palette.GrassLight);
                     Mesh[] set = Mathf.Abs(lum - dark) < Mathf.Abs(lum - mid) ? grassDark : Mathf.Abs(lum - mid) < Mathf.Abs(lum - light) ? grassMid : grassLight;
                     if (set == null || set.Length == 0) continue;
                     mesh = set[rng.Next(set.Length)];
                 }
-                float s = 1.0f + R() * 0.8f;
+                float s = (1.0f + R() * 0.8f) * (jungle ? 1.35f : 1f);
                 var m = Matrix4x4.TRS(new Vector3(x, h - 0.04f, z), Quaternion.Euler(0f, R() * 360f, 0f), Vector3.one * s);
                 if (!cell.batches.TryGetValue(mesh, out var list)) cell.batches[mesh] = list = new List<Matrix4x4>();
                 list.Add(m);

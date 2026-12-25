@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f85f67deff76bb281a94e41abc30a4bb, type: 3}
+  m_Name: UiPictures
+  m_EditorClassIdentifier: Assembly-CSharp::LanternCove.UiPictures
+  all:
+  - {fileID: 21300000, guid: 9e9fd15bcf66bdf85882ff7cfe021438, type: 3}
+  - {fileID: 21300000, guid: fd359c9dc92217d87be82f3beb68e393, type: 3}
+  - {fileID: 21300000, guid: 6f9079d3705430d4487873f2abcfc53b, type: 3}
+  - {fileID: 21300000, guid: ded7afaacefcb9eaebd6d3981910bf44, type: 3}
+  - {fileID: 21300000, guid: bf83964d30bb0ab9e8f53ee4bbd03d5a, type: 3}
+  - {fileID: 21300000, guid: 936485c511229d97997bbe2220320e8c, type: 3}
+  - {fileID: 21300000, guid: e367263698bd56dc5a550b4b6adcbef4, type: 3}
+  - {fileID: 21300000, guid: 986f41087a82fa9c983988dd9bb02a36, type: 3}
+  - {fileID: 21300000, guid: 1520000e86b8ff9d083f5f4f779caacb, type: 3}
+  - {fileID: 21300000, guid: c2b28f27917a2d97da01c05875ba2cb6, type: 3}
+  - {fileID: 21300000, guid: d3217ef33d09f22dbb3e7b6cb76f3146, type: 3}
+  - {fileID: 21300000, guid: 7bf14b5f7d4b1777fa650e77fb0d65d3, type: 3}
+  - {fileID: 21300000, guid: 5c704f76a630dd1d39cd3c33a53ed072, type: 3}
+  - {fileID: 21300000, guid: 3e1984f301cb21cda81cf3ae697a8abf, type: 3}
+  - {fileID: 21300000, guid: dcad216e6c7a1abbbb1e3fd725370471, type: 3}
+  - {fileID: 21300000, guid: 5093a4867dfe7629a928347e5e56b1c6, type: 3}
+  - {fileID: 21300000, guid: 94e8d835a76d18004a536ddc75bc9650, type: 3}
+  - {fileID: 21300000, guid: b1085a672b030ace885a4a13dd3e8156, type: 3}
+  - {fileID: 21300000, guid: 572f9aa3c51c5943fb9a2984940eae30, type: 3}
+  - {fileID: 21300000, guid: 84c40d8d422d6d43ba52ab1d814bc5fa, type: 3}
+  - {fileID: 21300000, guid: 53b54f3bf4575f8f7b1c79379d851b24, type: 3}
+  - {fileID: 21300000, guid: 27bf0a5564fb418fc85a8b3035cdb34b, type: 3}
+  - {fileID: 21300000, guid: af9152449cbef74f49a32fd60db0e7e1, type: 3}
+  - {fileID: 21300000, guid: da38716fe63242d41a6cdf536c8f2f44, type: 3}
+  - {fileID: 21300000, guid: b0943b4fcb58cdd958682b7aaa75e817, type: 3}
+  - {fileID: 21300000, guid: e1112be05fc71e2668470f9b6bf971a6, type: 3}
+  - {fileID: 21300000, guid: bc6355d6923df786b8a6b06917111dab, type: 3}

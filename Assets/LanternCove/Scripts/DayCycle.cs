@@ -44,8 +44,12 @@ namespace LanternCove
         /// 0 by day, 1 at night: how much the lanterns glow.
         public float NightGlow { get; private set; }
         public static DayCycle I { get; private set; }
-        /// Extra fog density set by the story (the island thickens as the Long Night nears).
+        /// Extra fog density set by the story.
         public static float ExtraFog;
+        /// 0..1: flying sand all round (RayBoss).
+        public static float SandStorm;
+        /// The fire dream: smoky, ember-red fog.
+        public static bool Dreaming;
 
         void Awake()
         {
@@ -131,6 +135,18 @@ namespace LanternCove
             return t * t * (3f - 2f * t);
         }
 
+        static readonly Color DeepFog = new Color(0.13f, 0.38f, 0.56f);
+
+        /// Out at sea a haze closes in, so the next island is only a rumour until you are close.
+        static float SeaFog(Weather w)
+        {
+            var cam = Camera.main;
+            if (cam == null || Dreaming) return 0f;
+            Vector3 p = cam.transform.position; var s = Isles.At(p);
+            float sea = Mathf.InverseLerp(s.radius - 6f, s.radius + 45f, Isles.Away(s, p.x, p.z));
+            return Mathf.Lerp(0.0022f, 0.0062f, sea) + (w != null ? w.Belt * 0.004f : 0f);
+        }
+
         void Update()
         {
             float hour = WorldClock.I != null ? WorldClock.I.Hour : 12f;
@@ -171,15 +187,51 @@ namespace LanternCove
                 look.cloud = Color.Lerp(look.cloud, look.cloud * 0.62f, storm);
             }
 
+            // Each island has its own air: green and thick in the jungle, pale and cold in the snow.
+            float jungleW = 0f, snowW = 0f;
+            if (Island.VillageOnly && PlayerController.I != null) { var at = PlayerController.I.transform.position; jungleW = Isles.Blend(Climate.Jungle, at); snowW = Isles.Blend(Climate.Snow, at); }
+            if (jungleW + snowW > 0f)
+            {
+                float lit = Mathf.Lerp(0.3f, 1f, 1f - nightW);
+                Color tint = jungleW > 0f ? new Color(0.62f, 0.86f, 0.62f) * lit : new Color(0.84f, 0.91f, 1f) * lit;
+                float k = Mathf.Max(jungleW * 0.3f, snowW * 0.42f);
+                look.fog = Color.Lerp(look.fog, tint, k); look.horizon = Color.Lerp(look.horizon, tint, k); look.mid = Color.Lerp(look.mid, tint, k * 0.5f);
+                look.waterHorizon = Color.Lerp(look.waterHorizon, tint, k); look.ambEq = Color.Lerp(look.ambEq, tint, k * 0.6f);
+                look.shallow = Color.Lerp(look.shallow, (jungleW > 0f ? new Color(0.25f, 0.78f, 0.6f) : new Color(0.55f, 0.8f, 0.92f)) * lit, k);
+                look.lightIntensity *= 1f - 0.12f * snowW;                  // snow is bright enough by itself
+            }
+
+            // Bubble Isle: the air is a little pink, the shallows a little minty.
+            float foamW = Island.VillageOnly && PlayerController.I != null ? Isles.Blend(Climate.Bubble, PlayerController.I.transform.position) : 0f;
+            if (foamW > 0f)
+            {
+                float lit = Mathf.Lerp(0.32f, 1f, 1f - nightW), k = foamW * 0.34f; Color tint = new Color(1f, 0.84f, 0.95f) * lit;
+                look.fog = Color.Lerp(look.fog, tint, k); look.horizon = Color.Lerp(look.horizon, tint, k); look.mid = Color.Lerp(look.mid, new Color(0.84f, 0.84f, 1f) * lit, k * 0.7f);
+                look.waterHorizon = Color.Lerp(look.waterHorizon, tint, k); look.shallow = Color.Lerp(look.shallow, new Color(0.55f, 0.93f, 0.88f) * lit, k * 1.4f);
+            }
+
+            // On the sea floor it is always the same blue, a little lighter while the sun is up somewhere far above.
+            float underW = w != null ? w.Under : 0f;
+            if (underW > 0f)
+            {
+                float lit = Mathf.Lerp(0.62f, 1f, 1f - nightW); Color blue = DeepFog * lit;
+                look.fog = Color.Lerp(look.fog, blue, underW); look.horizon = Color.Lerp(look.horizon, blue, underW); look.mid = Color.Lerp(look.mid, blue, underW); look.top = Color.Lerp(look.top, blue, underW);
+                look.ambSky = Color.Lerp(look.ambSky, new Color(0.42f, 0.66f, 0.86f) * lit, underW); look.ambEq = Color.Lerp(look.ambEq, new Color(0.36f, 0.5f, 0.72f) * lit, underW); look.ambGround = Color.Lerp(look.ambGround, new Color(0.24f, 0.28f, 0.44f) * lit, underW);
+                look.light = Color.Lerp(look.light, new Color(0.72f, 0.95f, 1f), underW); look.lightIntensity = Mathf.Lerp(look.lightIntensity, 0.95f * lit, underW);
+                look.shallow = Color.Lerp(look.shallow, new Color(0.24f, 0.66f, 0.72f) * lit, underW); look.deep = Color.Lerp(look.deep, new Color(0.1f, 0.3f, 0.5f) * lit, underW); look.waterHorizon = Color.Lerp(look.waterHorizon, blue, underW);
+                Shader.SetGlobalColor("_LC_DeepFog", blue); Shader.SetGlobalFloat("_LC_DeepLit", lit);
+            }
+
             // Light: the sun by day, the moon by night, dimmed through the horizon crossing.
             bool useSun = e > -0.06f;
             Vector3 lightDir = useSun ? sunDir : moonDir;
             float horizonFade = useSun ? S(-0.06f, 0.08f, e) : S(-0.06f, -0.2f, e);
+            if (underW > 0.5f) { lightDir = new Vector3(0.3f, 0.92f, -0.26f).normalized; horizonFade = 1f; }
             if (sun != null)
             {
                 sun.transform.rotation = Quaternion.LookRotation(-lightDir);
                 sun.color = Color.Lerp(look.light, Color.white, flash);
-                sun.intensity = look.lightIntensity * horizonFade + flash * 2.2f;
+                sun.intensity = look.lightIntensity * horizonFade * (1f - 0.45f * (w != null ? w.Belt : 0f)) + flash * 2.2f;
                 sun.shadowStrength = Mathf.Lerp(1f, 0.35f, cloud);
             }
 
@@ -187,7 +239,21 @@ namespace LanternCove
             RenderSettings.ambientEquatorColor = look.ambEq;
             RenderSettings.ambientGroundColor = look.ambGround;
             RenderSettings.fogColor = Color.Lerp(Color.Lerp(look.fog, Color.Lerp(look.horizon, look.fog, 0.5f), fogW), new Color(0.36f, 0.4f, 0.5f), Mathf.Clamp01(ExtraFog * 18f) * 0.5f);
-            RenderSettings.fogDensity = baseFogDensity + fogW * 0.024f + rain * 0.004f + ExtraFog;
+            if (w != null && w.Deadly > 0f) RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.13f, 0.15f, 0.2f), w.Deadly * 0.8f);
+            RenderSettings.fogDensity = baseFogDensity + (w != null ? w.Deadly * 0.012f : 0f) + fogW * 0.024f + rain * 0.004f + storm * snowW * 0.012f + SeaFog(w) + ExtraFog;
+            if (underW > 0f) { RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, look.fog, underW); RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, 0.0135f, underW); }
+            if (SandStorm > 0f)
+            {
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.86f, 0.64f, 0.38f), SandStorm);
+                RenderSettings.fogDensity += SandStorm * 0.085f;
+            }
+            if (Dreaming)
+            {
+                // night in Besbu, lit only by the fires
+                RenderSettings.fogColor = new Color(0.32f, 0.1f, 0.05f); RenderSettings.fogDensity = 0.028f;
+                RenderSettings.ambientSkyColor = new Color(0.32f, 0.14f, 0.14f); RenderSettings.ambientEquatorColor = new Color(0.36f, 0.15f, 0.08f); RenderSettings.ambientGroundColor = new Color(0.08f, 0.04f, 0.04f);
+                if (sun != null) { sun.intensity = 0.25f; sun.color = new Color(1f, 0.45f, 0.25f); }
+            }
 
             if (sky != null)
             {
@@ -206,8 +272,10 @@ namespace LanternCove
             for (int i = 0; i < clouds.Length; i++)
                 if (clouds[i] != null && clouds[i].gameObject.activeSelf != (i < show)) clouds[i].gameObject.SetActive(i < show);
 
+            float black = w != null ? w.Deadly : 0f;
             if (waterInst != null)
             {
+                look.shallow = Color.Lerp(look.shallow, new Color(0.05f, 0.1f, 0.14f), black * 0.9f); look.deep = Color.Lerp(look.deep, new Color(0.015f, 0.03f, 0.06f), black * 0.95f); look.waterHorizon = Color.Lerp(look.waterHorizon, new Color(0.08f, 0.1f, 0.15f), black * 0.85f);
                 waterInst.SetColor("_ShallowColor", look.shallow);
                 waterInst.SetColor("_DeepColor", look.deep);
                 waterInst.SetColor("_HorizonColor", look.waterHorizon);
@@ -216,11 +284,13 @@ namespace LanternCove
 
             // Waves grow with the wind and storms (shared with floating objects through Waves).
             float windNow = w != null ? w.WindNow : 0.3f;
+            float belt = w != null ? w.Belt * storm : 0f;
+            Waves.Swell = 2.6f * belt + 1.7f * (w != null ? w.Deadly : 0f);
             Waves.Amplitude = baseWave * (0.7f + windNow * 1.3f + storm * 1.6f);
             Waves.PushGlobals();
 
             // Lanterns and windows: on through the evening and night, a little in storms.
-            float glow = Mathf.Max(S(0.2f, -0.05f, e), storm * 0.5f, rain * 0.25f);
+            float glow = Mathf.Max(S(0.2f, -0.05f, e), storm * 0.5f, rain * 0.25f); if (underW > 0.5f) glow = Mathf.Max(glow, 0.72f);
             NightGlow = glow;
             if (lanterns != null)
                 foreach (var l in lanterns)

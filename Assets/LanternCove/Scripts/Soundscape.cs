@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace LanternCove
 {
-    /// Music and living ambience, all synthesized at startup (no audio files).
+    /// Music and living ambience. Lantern Cove's two tunes are synthesized at startup; the other islands
+    /// have their own day and night music (Audio/*.ogg, made by ArtSource/music.py).
     /// Day: a cosy pentatonic pluck tune. Night: the same island in a minor key, a music box that
     /// is slightly out of tune. The higher the angler level, the flatter the night box gets: the
     /// island's mood follows the story without saying a word. Birds by day, crickets by night,
@@ -14,12 +15,20 @@ namespace LanternCove
         [Range(0f, 1f)] public float musicVolume = 0.32f;
         [Range(0f, 1f)] public float natureVolume = 0.5f;
 
-        /// 0 = normal, 1 = the Long Night (music gone, only the drone).
+        /// 0 = normal, 1 = a dream (music gone, only the drone).
         public float Dread { get; set; }
+        /// 1: the island's tune is silent under a film score (Cutscene.Score).
+        public float Duck { get; set; }
+
+        [System.Serializable] public class IsleMusic { public Climate climate; public AudioClip day, night, air; }
+        public IsleMusic[] islands = new IsleMusic[0];
+        AudioSource[,] isleSrc;
+        float[] isleMix;
 
         static AudioClip dayTune, nightTune, wind, crickets, drone, chirp;
         AudioSource day, night, windSrc, cricketSrc, droneSrc, birdSrc;
         float birdTimer = 3f, dayMix = 1f;
+        AudioSource stormSrc; float stormMix; bool stormTried;
 
         const int Rate = 44100;
 
@@ -34,6 +43,7 @@ namespace LanternCove
             droneSrc = Loop(drone);
             birdSrc = gameObject.AddComponent<AudioSource>();
             birdSrc.playOnAwake = false;
+            isleSrc = new AudioSource[islands.Length, 3]; isleMix = new float[islands.Length];
             night.volume = 0f; cricketSrc.volume = 0f; droneSrc.volume = 0f;
         }
 
@@ -56,20 +66,43 @@ namespace LanternCove
             bool twilight = clock != null && (clock.Band == TimeBand.Dusk || clock.Band == TimeBand.Dawn);
             float targetDay = isNight ? 0f : twilight ? 0.5f : 1f;
             dayMix = Mathf.MoveTowards(dayMix, targetDay, dt * 0.08f);   // slow crossfade
-            bool wet = w != null && (w.Current == WeatherKind.Rain || w.Current == WeatherKind.Storm);
-            bool storm = w != null && w.Current == WeatherKind.Storm;
+            bool wet = w != null && (w.Here == WeatherKind.Rain || w.Here == WeatherKind.Storm);
+            bool storm = w != null && w.Here == WeatherKind.Storm;
             int level = Progression.I != null ? Progression.I.Level : 1;
 
-            float music = musicVolume * (1f - Dread) * (wet ? 0.7f : 1f);
-            day.volume = Mathf.MoveTowards(day.volume, music * dayMix, dt * 0.2f);
-            night.volume = Mathf.MoveTowards(night.volume, music * (1f - dayMix) * 1.1f, dt * 0.2f);
+            // the storm has music of its own: it swells as the sky closes, loudest out in the Stormy Seas
+            if (stormSrc == null && !stormTried) { stormTried = true; var sc = Resources.Load<AudioClip>("Score/storm"); if (sc != null) stormSrc = Loop(sc); }
+            float gale = w != null && !BossMusic.Playing ? Mathf.Max(w.Belt, w.Here == WeatherKind.Storm ? w.Storm * 0.92f : 0f) : 0f; stormMix = Mathf.MoveTowards(stormMix, Mathf.SmoothStep(0f, 1f, gale), dt * 0.35f);
+            if (stormSrc != null)
+            {
+                stormSrc.volume = Mathf.Min(1f, musicVolume * 3f) * stormMix * (1f - Dread) * (1f - Duck);
+                if (stormMix <= 0f) { if (stormSrc.isPlaying) stormSrc.Stop(); } else if (!stormSrc.isPlaying) stormSrc.Play();
+            }
+            float music = musicVolume * (1f - Dread) * (1f - Duck) * (wet ? 0.7f : 1f) * (1f - stormMix);
+            // every island its own tune, fading with the distance; out at sea the cove's tune comes back
+            Vector3 at = PlayerController.I != null ? PlayerController.I.transform.position : Vector3.zero;
+            float home = 1f, snowy = 0f, wild = 0f;
+            for (int i = 0; i < islands.Length; i++)
+            {
+                var m = islands[i];
+                float k = Isles.Blend(m.climate, at);
+                isleMix[i] = Mathf.MoveTowards(isleMix[i], k, dt * 0.25f);
+                home -= isleMix[i];
+                if (m.climate == Climate.Snow) snowy = isleMix[i]; else if (m.climate == Climate.Jungle) wild = isleMix[i];
+                IsleTrack(i, 0, m.day, music * 1.15f * isleMix[i] * dayMix, dt);
+                IsleTrack(i, 1, m.night, music * 1.2f * isleMix[i] * (1f - dayMix), dt);
+                IsleTrack(i, 2, m.air, natureVolume * (wet ? 0.3f : 0.6f) * isleMix[i] * (1f - Dread), dt);
+            }
+            home = Mathf.Clamp01(home);
+            day.volume = Mathf.MoveTowards(day.volume, music * dayMix * home, dt * 0.2f);
+            night.volume = Mathf.MoveTowards(night.volume, music * (1f - dayMix) * 1.1f * home, dt * 0.2f);
             // The night music box goes a little flatter with every level: something is winding down.
             night.pitch = 1f - Mathf.Clamp01((level - 1) / 9f) * 0.035f - Dread * 0.06f;
 
             float h = PlayerController.I != null ? PlayerController.I.transform.position.y : 0f;
-            float windT = natureVolume * (0.18f + Mathf.Clamp01(h / 30f) * 0.35f + (storm ? 0.45f : wet ? 0.15f : 0f) + Dread * 0.3f);
+            float windT = natureVolume * (0.18f + Mathf.Clamp01(h / 30f) * 0.35f + (storm ? 0.2f : wet ? 0.15f : 0f) + snowy * 0.2f + Dread * 0.3f);
             windSrc.volume = Mathf.MoveTowards(windSrc.volume, windT, dt * 0.3f);
-            cricketSrc.volume = Mathf.MoveTowards(cricketSrc.volume, natureVolume * (1f - dayMix) * (wet ? 0.2f : 0.55f) * (1f - Dread), dt * 0.2f);
+            cricketSrc.volume = Mathf.MoveTowards(cricketSrc.volume, natureVolume * (1f - dayMix) * (wet ? 0.2f : 0.55f) * (1f - Dread) * (1f - snowy) * (1f - wild * 0.6f), dt * 0.2f);
             droneSrc.volume = Mathf.MoveTowards(droneSrc.volume, 0.5f * Dread + (isNight ? 0.05f * Mathf.Clamp01((level - 5) / 5f) : 0f), dt * 0.25f);
 
             // Birds sing in fair daylight.
@@ -77,13 +110,26 @@ namespace LanternCove
             if (birdTimer <= 0f)
             {
                 birdTimer = Random.Range(3.5f, 11f);
-                if (dayMix > 0.6f && !wet && Dread < 0.1f)
+                if (dayMix > 0.6f && !wet && Dread < 0.1f && home > 0.5f)
                 {
                     birdSrc.pitch = Random.Range(0.85f, 1.25f);
                     birdSrc.panStereo = Random.Range(-0.8f, 0.8f);
                     birdSrc.PlayOneShot(chirp, natureVolume * Random.Range(0.25f, 0.5f));
                 }
             }
+        }
+
+        /// A track that only exists while it can be heard.
+        void IsleTrack(int i, int k, AudioClip clip, float want, float dt)
+        {
+            var s = isleSrc[i, k];
+            if (s == null)
+            {
+                if (want <= 0.001f || clip == null) return;
+                s = isleSrc[i, k] = Loop(clip);
+            }
+            s.volume = Mathf.MoveTowards(s.volume, want, dt * 0.2f);
+            if (s.volume <= 0.001f && want <= 0.001f) { if (s.isPlaying) s.Pause(); } else if (!s.isPlaying) s.Play();
         }
 
         // ------------------------------------------------------------------ synthesis

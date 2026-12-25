@@ -27,7 +27,7 @@ namespace LanternCove
             new Def
             {
                 id = "whiskers", name = "Old Whiskers", zone = WaterZone.Pond, times = TimeMask.Night, level = 3,
-                place = "Willow Pond", when = "at night", coins = 450, xp = 140,
+                place = "Willow Pond", when = "at night", coins = 60, xp = 140,
                 phases = new[] { FightStyle.Steady, FightStyle.Darter, FightStyle.Surger },
                 rumor = "Something whiskered and older than the village lives in Willow Pond. It only comes up at night.",
                 landed = "Old Whiskers! It has three rusted hooks in its lip. Yours is the fourth.",
@@ -36,7 +36,7 @@ namespace LanternCove
             new Def
             {
                 id = "rustfin", name = "Rustfin", zone = WaterZone.River, times = TimeMask.Dawn | TimeMask.Dusk, level = 4,
-                place = "Whispering River", when = "at dawn or dusk", coins = 650, xp = 170,
+                place = "Whispering River", when = "at dawn or dusk", coins = 75, xp = 170,
                 phases = new[] { FightStyle.Drifter, FightStyle.Eel, FightStyle.Twin },
                 rumor = "A copper-red fish swims up the river when the sun is low. The old ones say it carries the river's luck.",
                 landed = "Rustfin! Its scales are the colour of old pennies, and warm.",
@@ -45,7 +45,7 @@ namespace LanternCove
             new Def
             {
                 id = "gale", name = "The Gale King", zone = WaterZone.OpenSea, weather = WeatherMask.Rain | WeatherMask.Storm, level = 6,
-                place = "the Open Sea", when = "in rain or storm", coins = 1000, xp = 230,
+                place = "the Open Sea", when = "in rain or storm", coins = 90, xp = 230,
                 phases = new[] { FightStyle.Surger, FightStyle.Darter, FightStyle.Surger },
                 rumor = "Sailors see a fin as tall as a mast when it storms. They call it the Gale King. They don't fish for it.",
                 landed = "The Gale King! Its fin is torn like an old sail. The storm seems to ease.",
@@ -54,7 +54,7 @@ namespace LanternCove
             new Def
             {
                 id = "moonmaw", name = "Moonmaw", zone = WaterZone.Lake, times = TimeMask.Night, weather = WeatherMask.Fog | WeatherMask.Cloudy | WeatherMask.Clear, level = 7,
-                place = "Misty Lake", when = "at night", coins = 1500, xp = 300,
+                place = "Misty Lake", when = "at night", coins = 110, xp = 300,
                 phases = new[] { FightStyle.Ghost, FightStyle.Twin, FightStyle.Ghost },
                 rumor = "Something pale opens its mouth under Misty Lake at night, wide as a rowing boat. Don't let it see your lantern.",
                 landed = "Moonmaw. Its eyes are milky, and it is looking at you. You let it breathe a moment.",
@@ -63,13 +63,25 @@ namespace LanternCove
             new Def
             {
                 id = "bell", name = "The Bellringer", zone = WaterZone.Deeps, times = TimeMask.Night | TimeMask.Dusk, level = 9,
-                place = "the Deeps by the lighthouse", when = "after dusk", coins = 2400, xp = 420,
+                place = "the Deeps by the lighthouse", when = "after dusk", coins = 150, xp = 420,
                 phases = new[] { FightStyle.Lure, FightStyle.Eel, FightStyle.Ghost },
                 rumor = "When it's dark, you can hear a bell ringing under the Deeps. The Bell family had one just like it.",
                 landed = "The Bellringer. A small brass bell is caught in its jaw. It has a name scratched on it: BELL.",
                 species = new FishSpecies { name = "The Bellringer", strength = 1f, size = 1.5f, color = new Color(0.2f, 0.18f, 0.26f), accent = new Color(0.86f, 0.68f, 0.3f) },
             },
         };
+
+        static Legends()
+        {
+            if (!Island.VillageOnly) return;
+            void At(int i, WaterZone z, string place, string rumor) { All[i].zone = z; All[i].place = place; All[i].rumor = rumor; }
+            At(0, WaterZone.Jungle, "Parrot Sound", "Something whiskered and older than the temple lives off Parrot Isle. It only comes up at night.");
+            At(1, WaterZone.Harbor, "the harbor", "A copper-red fish swims into the harbor when the sun is low. The old ones say it carries the village's luck.");
+            At(2, WaterZone.Harbor, "the harbor", All[2].rumor);
+            At(3, WaterZone.Jungle, "Parrot Sound", "Something pale opens its mouth off Parrot Isle on foggy nights, wide as a rowing boat. Don't let it see your lantern.");
+            All[3].when = "on foggy or cloudy nights"; All[3].weather = WeatherMask.Fog | WeatherMask.Cloudy;
+            At(4, WaterZone.Frost, "the Frost Sea", "When it's dark you can hear a bell ringing under the ice. Halvar says it is older than the island.");
+        }
 
         public readonly HashSet<string> Caught = new HashSet<string>();
         public Def Active { get; private set; }
@@ -120,12 +132,11 @@ namespace LanternCove
         bool Conditions(Def d)
         {
             var prog = Progression.I;
-            if (prog == null || prog.Level < d.level || !Progression.Open(d.zone)) return false;
+            if (prog == null || !Progression.Open(d.zone) || (Island.VillageOnly && Isles.Here.water != d.zone)) return false;
             if (restDay.TryGetValue(d.id, out int back) && Today < back) return false;
             var c = WorldClock.I; var w = Weather.I;
             if (c != null && (d.times & c.BandMask) == 0) return false;
             if (w != null && (d.weather & w.CurrentMask) == 0) return false;
-            if (LongNight.I != null && LongNight.I.Blocking) return false;
             return true;
         }
 
@@ -153,7 +164,6 @@ namespace LanternCove
                         Active = pick;
                         SpotPos = p;
                         Rose?.Invoke(pick);
-                        FishingController.I?.Notify($"Something huge stirs in {pick.place}...", true);
                         AudioHub.Play(AudioHub.Toll, 0.35f, 1.3f);
                     }
                 }
@@ -199,19 +209,18 @@ namespace LanternCove
         public void OnLanded(Def d, Vector3 at)
         {
             bool first = Caught.Add(d.id);
-            int coins = first ? d.coins : d.coins / 3;
+            long coins = first ? d.coins : d.coins / 3;
             restDay[d.id] = Today + 1;
             Active = null;
             quiet = 240f;
-            GameLoop.I?.AddBonus(coins);
-            Progression.I?.AddXp(first ? d.xp : d.xp / 4);
+            coins = GameLoop.I != null ? GameLoop.I.AddBonus(coins) : coins;
             FxLibrary.Festival();
             FxLibrary.Sparkle(at, 2.5f);
             AudioHub.Play(AudioHub.Toll, 0.6f, 1.1f);
             AudioHub.Play(AudioHub.Chime, 1f, 0.9f);
             AudioHub.Play(AudioHub.Coin, 1f, 0.8f);
             PlayerController.Shake(0.6f);
-            FishingController.I?.Notify(first ? $"LEGEND! {d.landed}  +{coins} coins" : $"{d.name} again! +{coins} coins", true);
+            FishingController.I?.Notify(first ? $"LEGEND! {d.landed}  +{Num.Short(coins)} coins" : $"{d.name} again! +{Num.Short(coins)} coins", true);
             Landed?.Invoke(d);
             SaveGame.Save();
         }

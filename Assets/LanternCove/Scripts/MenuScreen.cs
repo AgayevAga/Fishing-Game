@@ -23,11 +23,11 @@ namespace LanternCove
         Font font, titleFont;
         Canvas canvas, promptCanvas;
         CanvasGroup group;
-        RectTransform column, list, bobber, logoRow, resumePill;
+        RectTransform column, list, bobber, logoRow;
         Text title, ribbonText, summary, foot, fpsText;
         Image wash, dim, ribbon;
         Camera menuCam;
-        float shown, camT, fpsTimer, fpsFrames, resumeShown;
+        float shown, camT, fpsTimer, fpsFrames;
         int escFrame = -1;
 
         enum Page { Main, Settings, ConfirmNew }
@@ -99,13 +99,13 @@ namespace LanternCove
                     Add("Keep fishing", () => loop.SetPaused(false));
                     Add("Settings", () => Go(Page.Settings));
                     Add("Save & title screen", () => loop.Restart());
-                    Add("Quit game", Quit);
+                    if (!Web) Add("Quit game", Quit);
                     break;
                 case Page.Main:
                     if (hasSave) Add("Continue", () => loop.StartRun());
                     Add("New game", () => { if (hasSave) Go(Page.ConfirmNew); else loop.StartRun(); });
                     Add("Settings", () => Go(Page.Settings));
-                    Add("Quit", Quit);
+                    if (!Web) Add("Quit", Quit);
                     break;
                 case Page.Settings:
                     Slider("Master volume", KMaster, 0.9f);
@@ -114,7 +114,8 @@ namespace LanternCove
                     Slider("Mouse sensitivity", KSens, 0.318f);
                     Add("VSync", () => Toggle(KVsync, 1f), () => OnOff(KVsync, 1f), true);
                     Add("Show FPS", () => Toggle(KFps, 0f), () => OnOff(KFps, 0f), true);
-                    Add("Display", () => Screen.fullScreen = !Screen.fullScreen, () => Screen.fullScreen ? "Fullscreen" : "Windowed", true);
+                    // web portals give their own fullscreen button; games must not add one
+                    if (!Web) Add("Display", () => Screen.fullScreen = !Screen.fullScreen, () => Screen.fullScreen ? "Fullscreen" : "Windowed", true);
                     Add("Back", () => Go(Page.Main));
                     break;
                 case Page.ConfirmNew:
@@ -130,6 +131,8 @@ namespace LanternCove
                 y += it.rt.sizeDelta.y + (page == Page.Settings ? 9f : 12f);
             }
         }
+
+        static bool Web => Application.platform == RuntimePlatform.WebGLPlayer;
 
         void Go(Page p) { page = p; Rebuild(); }
 
@@ -153,13 +156,13 @@ namespace LanternCove
             var it = new Item { act = act, value = value, get = get, set = set };
             float w = row ? 700f : 460f, h = row ? 58f : (page == Page.Settings ? 64f : 80f);
             it.rt = Rect(list, label, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(w, h));
-            it.bg = Img(it.rt, "Panel", UiArt.Bubble(28), UiSkin.Sea, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            it.bg = Img(it.rt, "Panel", UiArt.Bubble(28), UiSkin.Sand, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             Stretch(it.bg.rectTransform); it.bg.type = Image.Type.Sliced;
             it.frame = Img(it.bg.rectTransform, "Rim", UiArt.Frame(21), new Color(1f, 1f, 1f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             Stretch(it.frame.rectTransform); it.frame.type = Image.Type.Sliced;
             it.icon = Img(it.rt, "Bobber", UiArt.Bobber(), Color.white, new Vector2(0f, 0.5f), new Vector2(42f, 2f), new Vector2(row ? 40f : 48f, row ? 40f : 48f));
             it.icon.preserveAspect = true;
-            it.text = Label(it.rt, titleFont, row ? 28 : 40, Foam, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(row ? 70f : 76f, 3f), new Vector2(row ? 300f : 380f, h));
+            it.text = Label(it.rt, titleFont, row ? 28 : 40, Ink, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(row ? 70f : 76f, 3f), new Vector2(row ? 300f : 380f, h));
             it.text.text = label;
             if (get != null)
             {
@@ -173,7 +176,7 @@ namespace LanternCove
             }
             if (value != null)
             {
-                it.valueText = Label(it.rt, font, 24, Foam, TextAnchor.MiddleRight, new Vector2(1f, 0.5f), new Vector2(-30f, 2f), new Vector2(200f, 40f));
+                it.valueText = Label(it.rt, font, 24, Ink, TextAnchor.MiddleRight, new Vector2(1f, 0.5f), new Vector2(-30f, 2f), new Vector2(200f, 40f));
                 it.valueText.rectTransform.pivot = new Vector2(1f, 0.5f);
             }
             items.Add(it);
@@ -203,7 +206,7 @@ namespace LanternCove
             bob.preserveAspect = true;
             bobber = bob.rectTransform;
 
-            ribbon = Img(column, "Ribbon", UiArt.Bubble(24), UiSkin.Bobber, new Vector2(0f, 0.5f), new Vector2(6f, 150f), new Vector2(380f, 58f));
+            ribbon = Img(column, "Ribbon", UiArt.Ribbon(62f) ?? UiArt.Bubble(24), UiSkin.Deep, new Vector2(0f, 0.5f), new Vector2(6f, 158f), new Vector2(446f, 62f));
             ribbon.type = Image.Type.Sliced; ribbon.rectTransform.pivot = new Vector2(0f, 0.5f);
             var rr = Img(ribbon.rectTransform, "Rim", UiArt.Frame(18), new Color(1f, 1f, 1f, 0.45f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             Stretch(rr.rectTransform); rr.type = Image.Type.Sliced;
@@ -218,24 +221,14 @@ namespace LanternCove
             footPill.type = Image.Type.Sliced; footPill.rectTransform.pivot = new Vector2(0f, 0f);
             foot = Label(footPill.rectTransform, font, 19, Foam, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), new Vector2(1180f, 40f));
             foot.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            foot.text = "<b>WASD</b> move    <b>Shift</b> run    <b>Space</b> jump    <b>Left click</b> cast    <b>Right click</b> reel    <b>E</b> talk    <b>Tab</b> journal    <b>U</b> tackle";
+            foot.text = "<color=#FFD75A>WASD</color> move    <color=#FFD75A>Shift</color> run    <color=#FFD75A>Space</color> jump    <color=#FFD75A>Left click</color> cast    <color=#FFD75A>Right click</color> reel    <color=#FFD75A>E</color> talk    <color=#FFD75A>Tab</color> journal    <color=#FFD75A>U</color> shops    <color=#FFD75A>P</color> pause";
             var ver = Label(root, font, 17, new Color(1f, 1f, 1f, 0.55f), TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 40f), new Vector2(300f, 30f));
             ver.rectTransform.pivot = new Vector2(1f, 0f);
             ver.text = "v" + Application.version;
 
-            // always-on layer: the resume prompt and the FPS readout
+            // always-on layer: the FPS readout
             promptCanvas = NewCanvas("Menu Prompt Canvas", 190);
             var proot = (RectTransform)promptCanvas.transform;
-            var pill = Img(proot, "Resume", UiArt.Bubble(28), UiSkin.Sun, new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(470f, 84f));
-            pill.type = Image.Type.Sliced;
-            var prim = Img(pill.rectTransform, "Rim", UiArt.Frame(21), new Color(1f, 1f, 1f, 0.55f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            Stretch(prim.rectTransform); prim.type = Image.Type.Sliced;
-            var pb = Img(pill.rectTransform, "Bobber", UiArt.Bobber(), Color.white, new Vector2(0f, 0.5f), new Vector2(50f, 3f), new Vector2(52f, 52f));
-            pb.preserveAspect = true;
-            var pt = Label(pill.rectTransform, titleFont, 36, Ink, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(88f, 3f), new Vector2(380f, 60f));
-            pt.text = "Click to keep fishing";
-            resumePill = pill.rectTransform;
-            resumePill.gameObject.SetActive(false);
             fpsText = Label(proot, font, 20, Foam, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(14f, -6f), new Vector2(200f, 30f));
             fpsText.rectTransform.pivot = new Vector2(0f, 1f);
             var fo = fpsText.gameObject.AddComponent<ThickOutline>(); fo.color = Ink; fo.size = 2.5f; fo.shadowAlpha = 0f;
@@ -285,7 +278,7 @@ namespace LanternCove
             bobber.localEulerAngles = new Vector3(0f, 0f, Mathf.Sin(t * 1.3f) * 6f);
             ribbon.gameObject.SetActive(!settings && !confirm);
             ribbonText.text = paused ? "TAKING A BREATHER" : "A COZY FISHING TALE";
-            summary.text = confirm ? "Your journal, coins, tackle and level will be erased.\nThis can't be undone."
+            summary.text = confirm ? "Your journal, coins and tackle will be erased.\nThis can't be undone."
                 : settings ? "Changes are saved as you make them."
                 : Summary(loop);
             summary.rectTransform.anchoredPosition = new Vector2(8f, settings || confirm ? 150f : 92f);
@@ -297,11 +290,6 @@ namespace LanternCove
 
         void UpdatePrompt(GameLoop loop, float dt, float t)
         {
-            bool want = loop.State == RunState.Running && loop.AwaitingClick;
-            resumeShown = Mathf.MoveTowards(resumeShown, want ? 1f : 0f, dt * 6f);
-            resumePill.gameObject.SetActive(resumeShown > 0.01f);
-            resumePill.localScale = Vector3.one * (Mathf.Lerp(0.85f, 1f, resumeShown) + 0.03f * Mathf.Sin(t * 4f));
-
             if (fpsText.gameObject.activeSelf)
             {
                 fpsFrames++; fpsTimer += dt;
@@ -312,8 +300,8 @@ namespace LanternCove
         static string Summary(GameLoop loop)
         {
             if (Progression.I == null || (!loop.HasSave && loop.State == RunState.Ready))
-                return "The lanterns are going out, one by one. Barnaby needs a fisher.";
-            return $"Level {Progression.I.Level}   ·   {loop.Discovered.Count} of {FishTable.All.Length} fish   ·   {loop.Coins:N0} coins";
+                return "Catch a golden fish. See what's out there.";
+            return $"{Isles.Visited.Count} of {Isles.All.Length} islands   ·   " + $"{loop.Discovered.Count} of {FishTable.All.Length} fish   ·   {Num.Short(loop.Coins)} coins";
         }
 
         void Navigate(float dt)
@@ -358,9 +346,9 @@ namespace LanternCove
                 var it = items[i];
                 it.hover = Mathf.MoveTowards(it.hover, i == focus ? 1f : 0f, dt * 8f);
                 float h = Mathf.SmoothStep(0f, 1f, it.hover);
-                it.bg.color = Color.Lerp(UiSkin.Sea, UiSkin.Sun, h);
+                it.bg.color = Color.Lerp(UiSkin.Sand, UiSkin.Sun, h);
                 it.frame.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.45f, 0.7f, h));
-                it.text.color = Color.Lerp(Foam, Ink, h);
+                it.text.color = Ink;   // Harbor: plum ink on sand, and on the yellow focus
                 it.rt.localScale = Vector3.one * Mathf.Lerp(1f, 1.05f, h);
                 it.text.rectTransform.anchoredPosition = new Vector2((it.get != null || it.value != null ? 70f : 76f) + 6f * h, 3f);
                 it.icon.color = new Color(1f, 1f, 1f, h);
@@ -371,7 +359,7 @@ namespace LanternCove
                     it.fill.rectTransform.sizeDelta = new Vector2(Mathf.Max(18f, 220f * v), 18f);
                     it.knob.anchoredPosition = new Vector2(220f * v, 5f);
                 }
-                if (it.valueText != null) { it.valueText.text = it.value(); it.valueText.color = Color.Lerp(Foam, Ink, h); }
+                if (it.valueText != null) { it.valueText.text = it.value(); it.valueText.color = Ink; }
             }
         }
 

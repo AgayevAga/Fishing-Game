@@ -1,143 +1,92 @@
-# Lantern Cove: story bible
+# Lantern Cove: the story
 
-The look stays cute. The story underneath is as dark as we can make it, told mostly by
-implication. It is never the main thing: notes, bottles and Barnaby's lines pace themselves
-with the player's level, and nothing blocks fishing.
+This is the user's story (2026-12-21). It replaces everything written before. In-game text lives in
+**The story is told only by villagers, talking fish and cutscenes**: no narrator lines, story cards or paper notes
+(user, 2026-12-21). `Scripts/StoryData.cs` (Barnaby; the paper notes are hidden), `Scripts/Villager.cs` (neighbours), `Scripts/Chapter.cs`
+(the dream, the golden fish, the boat) and `Scripts/Chapter.Quests.cs` (islands 2 to 4). Keep them in step with this file.
 
-In-game text lives in `Scripts/StoryData.cs`. Keep this file and that one in step.
+## Backstory
 
-## The rule that drives everything
+The hero's family lived on the island **Besbu**. They were so poor that his dad sold him and his mom.
+He grew up far away and remembers only one word from home: **"BESBU"**. He loves fishing; he got
+that from his family.
 
-**She takes whoever took the most from her.** On each Long Night the island's best fisher
-walks into the Well carrying a lit lantern. So the player's progression *is* the threat:
-every level, every record, every full bag makes Barnaby sadder. Wren's last letter says it
-outright at level 7: "STOP BEING SO GOOD AT IT." The player can't stop, and that's the point.
+## Opening
 
-## What is true (island 1)
+The first time he stands still, he falls asleep and dreams: everything is on fire, his mom is forced
+away from him, and she says "BESBU". Then he wakes up.
 
-- **The Hungry Winter, year 0.** Nobody had caught a fish in nine days, and the Bell baby died.
-  Odile Marrow, the lighthouse keeper, climbed to the crater lake on the mountain (the
-  villagers call it *the Well*) and asked the water for help. Something answered.
-- **The pact.** The sea will never be empty. In return, every Long Night (midwinter) one
-  islander walks into the Well carrying a lit lantern "so She can find them". A lantern burns
-  over every door, one for each person given. *She comes herself for the ones that go out.*
-- **Years 1–28.** The first lot fell on Tomas Bell, aged 9 (the marker at Willow Pond). After
-  him the island drew lots every year. Families tried to leave, but the fog always brings
-  boats back to the dock.
-- **Year 28.** Too few people were left to draw lots, so Barnaby proposed "inviting help"
-  and wrote the FISHER WANTED notice himself.
-- **Year 29.** Barnaby's own name was drawn. He hid in the net shed. His daughter **Pip**
-  (7) took his lantern off its hook and walked up the mountain alone in his place. Odile's
-  log for that year only says she "will not write what happened". Barnaby has kept Pip's
-  lantern polished, and her plate set, ever since.
-- **Year 30.** Odile, too old for the lighthouse stairs, carried her own light up. Barnaby
-  "keeps the count" now: the last twelve tallies on the stone are in his neat hand.
-- **Years 30–41.** A stranger every year. Each is welcomed and fed, given a lantern with
-  their name already painted on it, praised for every fish, and walked up the mountain on
-  the Long Night. **Wren** was number 41, last winter.
-- **The coins.** The tide returns what the given had in their pockets. Barnaby pays the new
-  fisher with it, "a coin at a time". Every coin the player has earned came from the dead.
-- **The player** is hire number 42. Their lantern was painted before they arrived.
-- **Ending of island 1 (level 10).** Barnaby breaks: the Long Night is *tonight*. He tells the
-  player to take Pip's little boat from the north cove when the fog comes in, not to light
-  their lantern, and not to look back. The last bottle, from inside the Well, is in Wren's slow
-  handwriting: *"pip says this isn't the only island she is under."*
+**Show it, don't tell it** (user, 2026-12-21): no card or narrator says "you remember one word". The dream shows it almost
+without words, and only Mom says "Besbu". It comes back as a flash when Lulu begs him to stay, and in the library.
 
-## The Long Night (playable, `Scripts/LongNight.cs`)
+## Why he sails (user, 2026-12-21)
 
-It triggers after Barnaby's level-10 talk, at the next dusk, or at once if the player tells him
-they're ready (a time-lapse sunset). Fog rolls in, the bell tolls three times, fishing stops
-("Nothing bites on the Long Night"), the music drains away to a drone, and every lantern in the
-village is lit. At the stall, Barnaby holds the player's unlit lantern and they choose:
+The player must always know why. From the first dream on he asks everybody "what is Besbu?"; every island answers
+"not me, but maybe somebody over there", and every task has a reason the player is told first. Goals never name
+a place nobody has told him about yet (the goal note, compass, sea chart and workbench say "???").
 
-| Choice | What happens | What it cost | Barnaby, a year later |
-|---|---|---|---|
-| **The Fog**: take Pip's boat | Row into fog, lighthouse always ahead. A second little boat rows alongside, humming the night tune; Pip: "Keep rowing. She's under the next one too." Then the other boat is empty, and your lantern is lit. You never lit it. | Someone else walked up in your place. | "The fog brought you back. It brings everyone back... Do you know who walked up, the night you left?" |
-| **The Well**: carry your lantern up | Every villager stands round the Well holding a lantern, not looking. Barnaby's hand on your shoulder. The water is warm, lights far down like a town. "It doesn't hurt. That's the worst part." Pip takes your hand: "Are you the new one? There's always a new one." | You. Maybe. | Greets you as a *new fisher*, then: "No. I know you. I watched you walk in... Why are you still wet? It's been a year." |
-| **The Unlit Lantern**: stay in the dark | Knocking from under the floorboards; warm lake water under the door; every lantern in the village goes out one by one. Morning: every door open. Barnaby sets out two plates. The nets have never been so full. | She went where the light was: the whole Bell family. | "The Bells' house is empty. All of them... Their lanterns were lit. Yours wasn't." |
+- **Intro** (new game): he steps off the mailboat with a rod and a bundle, doesn't know where he is from, and Barnaby
+  asks for 3 fish for the village's supper (nine of them, three small fish).
+- **First fish bites, the second never comes**: he sits still ~10 s over the float and falls asleep: the fire dream.
+  Fen heard him shout: "What's Besbu?" Nobody knows. Ask Barnaby.
+- **Supper scene**: Barnaby doesn't know either, but old Sol on Parrot Isle might. No boat, no wood. The twins: the
+  golden fish grants one wish. The golden fish knows he wants Besbu and a boat; he wishes for the village anyway,
+  and the village builds the boat: "Now go and find your Besbu. Ask for Sol."
+- **Parrot Isle**: Bram doesn't know: ask Sol. Sol doesn't know, but Halvar on Snowdrift writes down every word;
+  ice all round it, so Bram's iron nose; the three strange fish keep the wood, rope and brass the current brings.
+- **Snowdrift**: Sigrid: Halvar's books are frozen shut. Yuki: the fires went out; five fire fish light them. The
+  book thaws: Besbu is in it, copied from a book in the old library past the sand people. Sigrid shows the storm, gives Storm Tern materials.
+- **Dune Isle**: Tarik knows the old library, but nobody sails on without water: the worm drank the oasis. After the fight he
+  points the way to the library.
 
-After the chapter card ("Ending N of 3. The next island is coming."), the player wakes a year
-later and the island goes on. **Island 2 must accept all three endings as canon-compatible**:
-the player arrives at island 2 either by boat through the fog, out of the Well, or after
-leaving a village they emptied. Never confirm whether the player is alive.
+## The chain of islands
 
-## The island changes as you level (`Scripts/IslandMood.cs`)
+1. **Lantern Cove** (built). The village is poor. The twins, Nettie and Nib, tell him about the golden
+   fish in the cove. He catches it and wishes for the village: food or money (the player chooses). As
+   thanks, the villagers build him a boat, and Barnaby gives him a compass. The village has a map table.
 
-Never announced. A lantern for each person given hangs under the eaves, and more appear with
-every level (40% of the hooks at level 1, all of them at 10). From level 4 chimneys go cold one
-house at a time. From level 5 the fog never fully lifts, and at night a warm light breathes
-under the middle of Misty Lake, stronger each level. The night music box goes a little flatter
-with every level (`Soundscape.cs`). After the player puts 10 species in the Trophy Tank, a pale
-fish nobody caught appears in it and always turns to face them.
+2. **Parrot Isle (jungle)** (built). Catch three fish: one blind, one deaf, one silent. Each gives 3
+   materials for the ice upgrade. A villager (Lulu) is scared of the stormy seas and begs him not to go.
+3. **Snowdrift Isle (snow)** (built). The villagers are cold. He brings 5 fire fish from a fire islet.
+   To catch them he needs a rod-line upgrade sold on the snow isle. People there tell of the stormy
+   seas, which need a storm upgrade to cross.
+4. **Dune Isle** (island built: oasis village with Zahra and Tarik, the dry well, the sand pit; quest built; big, two places). An oasis is dried up by a Dune Worm in the sand pit. He needs
+   a Weighted Anchor-Line, sold there. Then the **Library islet** (built, `Chapter.cs`): no librarian (user, 2026-12-23: "no bruno, player reads books and sleeps"). He reads until he falls asleep
+   and the flashback comes. Claude's addition, to be confirmed: he wakes up on an old map that shows Besbu, seven islands along.
 
-## Legends as story (`Scripts/Legends.cs`)
+5. **Bubble Isle** (built 2026-12-23, retold more plainly 2026-12-24 after the user's playtest). A side story only: **nothing here belongs to the main story**, it just opens the way to the next island.
+   Suds: the only way on is down, in one of Fizz's big bubbles. Fizz and Marina are sisters: Marina wanted to visit home for a week, Fizz told her not to bother coming back and blew her a bubble while cross.
+   It wobbled, Marina got there, and Fizz was too ashamed to answer her for nine years (shown as a flashback on the beach). Three golden bubbles hold Marina's messages. Fizz's paws shake, so Blip hopes for fresh soap
+   (three Soap Breams, about every other bite at the latest while they are needed), and the Bubble Whale (a boss, three stages) has the only breath long enough. She is only met from the end of the dock and always floats in deep water; the big bubble rides out over the bay beside her and goes under far from the shore. You take Fizz's answer down. Every voice in a bubble is named, and the goal note says plainly what to do.
+6. **Under** (built 2026-12-23, no story of its own). A village in an air bubble on the sea floor, reached by bubble only. Marina buys fish and keeps two cups out, Otto minds the door, Finn captains a sunk ship.
+   Going back up to Fizz closes the side story: Marina won't let anybody use her cup.
 
-The five legendary fish carry small story beats in their rumours and catch lines:
-- **Old Whiskers** (Willow Pond): three rusted hooks in its lip, yours is the fourth. Earlier strangers fished here.
-- **Rustfin** (river): "carries the river's luck". Its warm scales are a hint the island pays out to keep you.
-- **The Gale King** (open sea, storms): the storm eases when it is landed.
-- **Moonmaw** (Misty Lake, night): milky eyes that look back at you. The first face of the Mother Below.
-- **The Bellringer** (Deeps): a brass bell in its jaw scratched BELL: the family of Tomas Bell, the first child given (Odile's log, the Willow Pond marker).
+## Mechanics the story asks for
 
-## Who is who
+- Winds and waves at sea; fog so the next island can't be seen (built).
+- Compass (built). The map: a **map table** in the village with a sea chart up to the stormy waters (built; not a HUD minimap).
+- The stormy sea between Snowdrift and Dune Isle: always a storm, huge waves; the Storm Tern (hull step 4) holds her course (built).
+- Nobody gives compass directions (2026-12-23): people drop a clue in passing ("keep the morning sun on your nose"), the player works it out. Outside the good sea lies the black, deadly sea.
+- Cutscenes with subtitles at key moments (built: `Cutscene.cs`).
+- Falling asleep when idle: the eyes close, the fire dream is a real 3D scene (`DreamSet.cs`, staged far off the map), wake-up sounds and a blink (built).
+- More detail and easter eggs (seven built: `EasterEgg.cs`).
+- **No bait.** Only a better rod (more chance) and a stronger line (built).
+- An interactive tutorial.
 
-| Who | Truth | How the player meets them |
-|---|---|---|
-| Barnaby (walrus) | Kind, grieving, completely complicit. He loves the player and will still walk them up. | Stall, talks that darken by level, greetings by mood (cheerful → tired → haunted → guilty) |
-| Pip (walrus pup, 7) | Given in year 29 in her father's place. Not gone: "down there", with the others. | Her drawing; the ledger's baby tooth; Barnaby's letter; the last bottle |
-| Wren | Hire 41. Letters home sealed in bottles, going from delight to terror. | Four bottles (harbor, river, lake, deeps) plus the one from below |
-| Odile Marrow | Made the pact. Kept the count 30 years, then walked in herself. | Keeper's log at the lighthouse |
-| Tomas Bell (9) | The first one given. | Marker at Willow Pond, the first entry in Odile's log |
-| *She* / the Lady / the Mother Below | Huge, hungry, patient. Pays generously. Never seen directly. | Pip's drawing (too many arms, each holding a lantern), the pact stone |
+## What Claude made up (only where the user said to)
 
-## Note list (island 1)
-
-| Lv | Id | Where | Beat |
-|---|---|---|---|
-| 1 | poster | Board by the stall | "No family preferred." Twelve older notices under it |
-| 2 | wren1 | Bottle, Lantern Harbor | Happy first week; the lantern custom; shut houses |
-| 2 | drawing | Windmill Meadow | Pip's drawing of the Lady |
-| 3 | tomas | Willow Pond marker | "He went swimming" / "NO HE DIDN'T. WE WALKED HIM UP." |
-| 3 | wren2 | Bottle, river | Lantern with Wren's name over the door; Barnaby crying |
-| 4 | ledger | Under the bridge | Coins come from the dead; Pip's tooth |
-| 5 | pact | Stone at the Well | The terms; 41 tallies, the last 12 in Barnaby's hand |
-| 5 | wren3 | Bottle, Misty Lake | The escape attempt; the lighthouse always ahead; relit lantern |
-| 6 | odile | Lighthouse Point | Origin of the pact; year 29 left unwritten |
-| 7 | wren4 | Bottle, the Deeps | Long Night; how She chooses; "STOP BEING SO GOOD AT IT." |
-| 8 | letter | By the falls | Barnaby to Pip: it was his name; she went alone |
-| 9 | lantern | Behind the stall | The player's own lantern, painted before they came. LONG NIGHT 42. |
-| 10 | below | Bottle, Misty Lake | From inside: warm, lanterns, Pip; She is under every island |
-| 10 | (event) | The Long Night | Three endings, see above |
-
-## Threads to pick up on later islands
-
-Every island should follow the same shape: a cosy surface, a pact underneath, and someone
-kind who is complicit.
-
-- **She is under all of them.** Each island has its own pact and its own price. The price
-  isn't always people: memories, names, a season, the island's children's voices.
-- **The fog and the lighthouse.** Nobody escapes Lantern Cove, so how does Pip's boat get
-  out? Maybe it doesn't, and island 2 is somewhere you *arrive* after the Long Night.
-  Keep this ambiguous until island 2 decides it.
-- **Is the player still alive?** Never confirm it. Seed doubt: the player's lantern on
-  Lantern Cove keeps burning (Barnaby keeps it lit), and NPCs on later islands can see the
-  light on the horizon.
-- **The coins.** Later merchants pay in coins from other islands' drowned. A collector NPC
-  can recognise them ("this one was my brother's").
-- **Pip** should be heard again: messages in bottles on other islands, written in a child's
-  hand, getting less childlike each time.
-- **Barnaby's fate.** On a later island, a bottle in Barnaby's hand: the Long Night came and
-  the fisher was gone, so he carried the lantern himself. Or he didn't. Decide later, but
-  plant it.
-- **The level cap is the clock.** Each island's level cap is its Long Night. Mastering an
-  island should always feel like a trap closing.
-
-## Tone rules
-
-- Show, don't explain. Never name what She is. Never show her.
-- Horror lives in small domestic details: a plate still set, crusts eaten, a baby tooth on a
-  string, a name painted too neatly.
-- Barnaby is never a villain. The player should want to forgive him and be unable to.
-- No gore. Darkness comes from implication, guilt and children.
-- Fishing stays joyful. The story makes the joy feel complicit; it never makes fishing
-  unpleasant.
+- The twins' lines, the wish choice (food or coins) and the boat-gift scene.
+- Sol knows the three fish. The blind one needs noise (twitch four times), the deaf one stillness, the silent one bites
+  without a sound. They pay 3 driftwood, 3 rope and 3 brass, and are let go.
+- The Dune Worm is a boss like the worm in the Dune films (user's wish): it never speaks, never floats, and can only be
+  caught when its tiredness bar is full. Three stages: under the sand, leaping, the sandstorm.
+- Yuki asks for the fire fish; the "smoking rocks" are the fire islet. Tarik tells of the Dune Worm, which drank the oasis:
+  beaten, it spouts the water back and digs away, and the oasis fills again.
+- The secrets: other boot, ninth banana, tiny snowman, Lulu's uncle's hat, sandcastle library, rubber duck, marshmallow.
+- 2026-12-21, all scenes remade as films: the opening (Barnaby counts eleven fish, Juniper waters the soup, the twins whisper of a
+  secret, a glint of gold), the wish and the feast (Nib's quiet line: "...supper. My wish came true."), the boat with eyes shut,
+  Lulu's plea, the fires on Snowdrift, the Dune Worm's entrance, the oasis filling, the library, first sight of each island, the wreck.
+- The fire dream: Mom alone between burning houses, two masked figures take her to a boat, she reaches back for you. "BESBU!"
+- 2026-12-23, Bubble Isle: Suds's welcome
+  (the bubbles fly east, nobody ever flew after them), the four who live there, the horn, and all eight fish.
+- 2026-12-23, the island tongue: see `Language.md`. "Besbu" has no meaning in it: that is for the story to say.

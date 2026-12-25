@@ -9,8 +9,8 @@ namespace LanternCove
     /// Bubble sprites are white-based so Image.color tints them; the ink stays dark under any tint.
     public static class UiArt
     {
-        public static readonly Color Ink = new Color(0.06f, 0.17f, 0.24f);
-        static readonly Color ShadowInk = new Color(0.04f, 0.13f, 0.2f);
+        public static readonly Color Ink = new Color(0.18f, 0.133f, 0.2f);          // #2E2233, the world's ink (Design/UI.md)
+        static readonly Color ShadowInk = new Color(0.13f, 0.09f, 0.15f);
 
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
 
@@ -47,13 +47,17 @@ namespace LanternCove
             return c;
         }
 
-        static float Cover(float d) => Mathf.Clamp01(0.5f - d);
+        /// Supersampling: every UI sprite is drawn at SS times its layout size (with mipmaps), so it
+        /// stays sharp on 1440p/4K screens. Shapes are still described in layout pixels.
+        const int SS = 2;
+
+        static float Cover(float d) => Mathf.Clamp01(0.5f - d * SS);
 
         static Texture2D NewTex(int w, int h, string name)
         {
-            return new Texture2D(w, h, TextureFormat.RGBA32, false)
+            return new Texture2D(w, h, TextureFormat.RGBA32, true)
             {
-                name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
+                name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2, hideFlags = HideFlags.DontSave,
             };
         }
 
@@ -61,38 +65,77 @@ namespace LanternCove
 
         static int PanelRadius(int r) => Mathf.Clamp(Mathf.RoundToInt(r * 0.75f), 10, 26);
 
+        /// A nine-sliced Blender piece. The name starts with "glass" so the skin tints it and text reads its colour.
+        static Sprite Paper(string id, int bx, int by, float ppu, string prefix = "glass")
+        {
+            string key = prefix + id + Mathf.RoundToInt(ppu);
+            if (cache.TryGetValue(key, out var sp) && sp != null) return sp;
+            var src = UiPictures.Find(id);
+            if (src == null) return null;
+            sp = Sprite.Create(src.texture, src.rect, new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect, new Vector4(bx, by, bx, by));
+            sp.name = key;
+            cache[key] = sp;
+            return sp;
+        }
+
+        /// The piece of paper that suits a panel of this size: a torn sheet, a strip, or a small tag.
+        public static Sprite Sheet(Vector2 size, int radius)
+        {
+            float small = Mathf.Min(size.x, size.y);
+            Sprite sp = small < 30f ? null
+                : size.y > 170f && size.x > 300f ? Paper("PlainPanelPaper", 40, 40, 100f)
+                : Paper("PlainPillPaper", 30, 26, small < 64f ? 170f : 100f);
+            return sp != null ? sp : Bubble(radius, 5, 7, 0);
+        }
+
+        /// A folded ribbon, drawn for this height. Its tails stick out RibbonTail * height on each side.
+        public const float RibbonTail = 0.53f;
+        public static Sprite Ribbon(float height) => Paper("PlainRibbonBlue", 112, 0, 10200f / height);
+
+        /// A square to keep a fish in. Plain ones take a tint, the others are already paper-coloured.
+        public static Sprite Slot(bool plain) => plain ? Paper("PlainSlotPaper", 30, 30, 170f) : Paper("SlotPaper", 30, 30, 170f, "slot");
+
+        public static Sprite KeyCap(float height) => Paper("KeyCap", 58, 58, 17000f / height, "key");
+        public static Sprite Pin() => UiPictures.Find("IconPin") ?? Disc();
+        public static Sprite Lantern() => UiPictures.Find("IconLantern") ?? Sun();
+        public static Sprite Bag() => UiPictures.Find("IconBag") ?? Jar();
+        public static Sprite Shack() => UiPictures.Find("IconShack") ?? Star();
+        public static Sprite Book() => UiPictures.Find("IconBook") ?? Disc();
+
         /// "Tide & Tackle" panel: a chunky rounded slab with a dark rim, a soft top-lit gradient and a
         /// baked drop shadow. Grey-based so the skin tints it (sea teal, bobber coral, kelp...). The
         /// aqua inner rim is a separate overlay (Frame) so it can be lighter than the tint.
         public static Sprite Bubble(int r, int b = 5, int l = 7, int s = 6, bool gloss = true)
         {
+            if (s > 0) { var paper = Paper("PlainPillPaper", 30, 26, 100f); if (paper != null) return paper; }   // s == 0: bar fills
             int rr = PanelRadius(r);
             string key = $"glass{rr}";
             if (cache.TryGetValue(key, out var sp) && sp != null) return sp;
             const int pad = 9;
             int w = 2 * (rr + pad) + 4, h = w;
-            var tex = NewTex(w, h, key);
-            var px = new Color[w * h];
+            int tw = w * SS, th = h * SS;
+            var tex = NewTex(tw, th, key);
+            var px = new Color[tw * th];
             var c = new Vector2(w * 0.5f, h * 0.5f + 2f);
             var half = new Vector2(w * 0.5f - pad, h * 0.5f - pad);
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+            for (int y = 0; y < th; y++)
+            for (int x = 0; x < tw; x++)
             {
-                var p = new Vector2(x + 0.5f, y + 0.5f);
+                var p = new Vector2((x + 0.5f) / SS, (y + 0.5f) / SS);
                 float d = RoundRect(p, c, half, rr);
                 float ds = RoundRect(p + new Vector2(0f, 4f), c, half, rr);
                 float v = Mathf.InverseLerp(c.y - half.y, c.y + half.y, p.y);
                 float tone = Mathf.Lerp(0.84f, 1f, Mathf.SmoothStep(0f, 1f, v));
-                float rim = Mathf.Clamp01(-d - 2.4f + 0.5f);              // 2.4 px dark rim
-                float g = Mathf.Lerp(0.42f, tone, rim);
+                float rim = Mathf.Clamp01((-d - 2.4f) * SS + 0.5f);              // 2.4 px dark rim
+                float g = Mathf.Lerp(0.2f, tone, rim);                    // dark rim reads as ink under the sand tint
                 Color body = new Color(g, g, g, Cover(d));
                 Color shadow = new Color(ShadowInk.r, ShadowInk.g, ShadowInk.b, 0.38f * Mathf.Pow(Mathf.Clamp01(1f - ds / (pad - 1f)), 1.6f) * (ds > 0f ? 1f : 0f));
-                px[y * w + x] = Over(body, shadow);
+                px[y * tw + x] = Over(body, shadow);
             }
             tex.SetPixels(px);
-            tex.Apply();
-            int side = rr + pad + 1;
-            sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(side, side, side, side));
+            tex.Apply(true);
+            int side = (rr + pad + 1) * SS;
+            sp = Sprite.Create(tex, new Rect(0, 0, tw, th), new Vector2(0.5f, 0.5f), 100f * SS, 0, SpriteMeshType.FullRect, new Vector4(side, side, side, side));
             sp.name = key;
             cache[key] = sp;
             return sp;
@@ -101,28 +144,30 @@ namespace LanternCove
         /// The light inner rim drawn over a panel (same geometry as Bubble), plus a soft top sheen.
         public static Sprite Frame(int rr)
         {
+            if (rr < 0 || UiPictures.I != null) return Icon("noframe", 4, p => Color.clear);   // paper needs no rim
             string key = $"frame{rr}";
             if (cache.TryGetValue(key, out var sp) && sp != null) return sp;
             const int pad = 9;
             int w = 2 * (rr + pad) + 4, h = w;
-            var tex = NewTex(w, h, key);
-            var px = new Color[w * h];
+            int tw = w * SS, th = h * SS;
+            var tex = NewTex(tw, th, key);
+            var px = new Color[tw * th];
             var c = new Vector2(w * 0.5f, h * 0.5f + 2f);
             var half = new Vector2(w * 0.5f - pad, h * 0.5f - pad);
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+            for (int y = 0; y < th; y++)
+            for (int x = 0; x < tw; x++)
             {
-                var p = new Vector2(x + 0.5f, y + 0.5f);
+                var p = new Vector2((x + 0.5f) / SS, (y + 0.5f) / SS);
                 float d = RoundRect(p, c, half, rr);
-                float line = Mathf.Clamp01(1.2f - Mathf.Abs(d + 4.6f));
+                float line = Mathf.Clamp01((1.2f - Mathf.Abs(d + 4.6f)) * SS - (SS - 1) * 0.5f);
                 // brighter along the top edge, fading down the sides
                 float v = Mathf.InverseLerp(c.y - half.y, c.y + half.y, p.y);
-                px[y * w + x] = new Color(1f, 1f, 1f, line * Mathf.Lerp(0.35f, 1f, v));
+                px[y * tw + x] = new Color(1f, 1f, 1f, line * Mathf.Lerp(0.35f, 1f, v));
             }
             tex.SetPixels(px);
-            tex.Apply();
-            int side = rr + pad + 1;
-            sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(side, side, side, side));
+            tex.Apply(true);
+            int side = (rr + pad + 1) * SS;
+            sp = Sprite.Create(tex, new Rect(0, 0, tw, th), new Vector2(0.5f, 0.5f), 100f * SS, 0, SpriteMeshType.FullRect, new Vector4(side, side, side, side));
             sp.name = key;
             cache[key] = sp;
             return sp;
@@ -138,7 +183,7 @@ namespace LanternCove
         });
 
         /// A chunky five-point star (species stars, gifts).
-        public static Sprite Star() => Icon("star", 64, p =>
+        public static Sprite Star() => UiPictures.Find("IconStar") ?? Icon("star", 64, p =>
         {
             var c = new Vector2(32, 33);
             float Shape(Vector2 q)
@@ -150,6 +195,19 @@ namespace LanternCove
                 return (d.magnitude - r) * 0.8f;
             }
             return Sticker(p, Shape, 3.5f, q => q.y > 38 ? Color.Lerp(Palette.Lantern, Color.white, 0.35f) : Palette.Lantern, 3f);
+        });
+
+        /// A chunky arrow pointing right (tint it).
+        public static Sprite Arrow() => Icon("arrow", 96, p =>
+        {
+            float Shape(Vector2 q)
+            {
+                q -= new Vector2(48f, 50f);
+                float shaft = Mathf.Max(Mathf.Abs(q.y) - 11f, Mathf.Max(-34f - q.x, q.x - 6f));
+                float head = Mathf.Max(0f - q.x, (q.x - 34f) * 0.7071f + Mathf.Abs(q.y) * 0.7071f);
+                return Mathf.Min(shaft, head) - 5f;
+            }
+            return Sticker(p, Shape, 4.5f, q => Color.white, 4f);
         });
 
         /// A small ornament diamond (banner flourishes).
@@ -165,25 +223,26 @@ namespace LanternCove
             string key = $"track{r}_{b}";
             if (cache.TryGetValue(key, out var sp) && sp != null) return sp;
             int w = 2 * r + 6, h = 2 * r + 6;
-            var tex = NewTex(w, h, key);
-            var px = new Color[w * h];
+            int tw = w * SS, th = h * SS;
+            var tex = NewTex(tw, th, key);
+            var px = new Color[tw * th];
             var c = new Vector2(w * 0.5f, h * 0.5f);
             var half = new Vector2((w - 2) * 0.5f, (h - 2) * 0.5f);
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+            for (int y = 0; y < th; y++)
+            for (int x = 0; x < tw; x++)
             {
-                var p = new Vector2(x + 0.5f, y + 0.5f);
+                var p = new Vector2((x + 0.5f) / SS, (y + 0.5f) / SS);
                 float d = RoundRect(p, c, half, r);
                 float dTop = RoundRect(p, c - new Vector2(0f, 4f), half, r);
                 float tone = dTop < -b ? 1f : 0.8f;
-                Color col = Color.Lerp(Ink, new Color(tone, tone, tone), Mathf.Clamp01(-d - b + 0.5f));
+                Color col = Color.Lerp(Ink, new Color(tone, tone, tone), Mathf.Clamp01((-d - b) * SS + 0.5f));
                 col.a = Cover(d);
-                px[y * w + x] = col;
+                px[y * tw + x] = col;
             }
             tex.SetPixels(px);
-            tex.Apply();
-            int side = r + 2;
-            sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(side, side, side, side));
+            tex.Apply(true);
+            int side = (r + 2) * SS;
+            sp = Sprite.Create(tex, new Rect(0, 0, tw, th), new Vector2(0.5f, 0.5f), 100f * SS, 0, SpriteMeshType.FullRect, new Vector4(side, side, side, side));
             sp.name = key;
             cache[key] = sp;
             return sp;
@@ -196,14 +255,15 @@ namespace LanternCove
         static Sprite Icon(string key, int size, Shade shade)
         {
             if (cache.TryGetValue(key, out var sp) && sp != null) return sp;
-            var tex = NewTex(size, size, key);
-            var px = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-                px[y * size + x] = shade(new Vector2(x + 0.5f, y + 0.5f));
+            int ts = size * SS;
+            var tex = NewTex(ts, ts, key);
+            var px = new Color[ts * ts];
+            for (int y = 0; y < ts; y++)
+            for (int x = 0; x < ts; x++)
+                px[y * ts + x] = shade(new Vector2((x + 0.5f) / SS, (y + 0.5f) / SS));
             tex.SetPixels(px);
-            tex.Apply();
-            sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            tex.Apply(true);
+            sp = Sprite.Create(tex, new Rect(0, 0, ts, ts), new Vector2(0.5f, 0.5f), 100f * SS);
             sp.name = key;
             cache[key] = sp;
             return sp;
@@ -213,14 +273,14 @@ namespace LanternCove
         static Color Sticker(Vector2 p, System.Func<Vector2, float> sdf, float border, System.Func<Vector2, Color> fill, float shadowOffset = 5f)
         {
             float d = sdf(p);
-            Color body = Color.Lerp(Ink, fill(p), Mathf.Clamp01(-d - border * 0.8f + 0.5f));
+            Color body = Color.Lerp(Ink, fill(p), Mathf.Clamp01((-d - border * 0.8f) * SS + 0.5f));
             body.a = Cover(d);
             Color sh = ShadowInk; sh.a = 0.3f * Cover(sdf(p + new Vector2(0f, shadowOffset * 0.8f)));
             return Over(body, sh);
         }
 
         /// A fishing bobber: red cap, white belly, a little stem.
-        public static Sprite Bobber() => Icon("bobber", 128, p =>
+        public static Sprite Bobber() => UiPictures.Find("IconBobber") ?? Icon("bobber", 128, p =>
         {
             var c = new Vector2(64, 56);
             float Shape(Vector2 q) => Mathf.Min(Circle(q, c, 34f), Capsule(q, c + new Vector2(0, 30), c + new Vector2(0, 52), 6f));
@@ -234,7 +294,7 @@ namespace LanternCove
             });
         });
 
-        public static Sprite Coin() => Icon("coin", 128, p =>
+        public static Sprite Coin() => UiPictures.Find("IconCoin") ?? Icon("coin", 128, p =>
         {
             var c = new Vector2(64, 68);
             Color gold = Palette.Lantern, deep = new Color(0.9f, 0.6f, 0.16f);
@@ -252,7 +312,7 @@ namespace LanternCove
             });
         });
 
-        public static Sprite Sun() => Icon("sun", 128, p =>
+        public static Sprite Sun() => UiPictures.Find("IconSun") ?? Icon("sun", 128, p =>
         {
             var c = new Vector2(64, 66);
             float Shape(Vector2 q)
@@ -298,7 +358,7 @@ namespace LanternCove
         });
 
         /// Sleepy crescent moon with a nightcap-free smile.
-        public static Sprite Moon() => Icon("moon", 128, p =>
+        public static Sprite Moon() => UiPictures.Find("IconMoon") ?? Icon("moon", 128, p =>
         {
             var c = new Vector2(62, 66);
             float Shape(Vector2 q) => Mathf.Max(Circle(q, c, 40f), -Circle(q, c + new Vector2(24, 16), 32f));
@@ -332,13 +392,13 @@ namespace LanternCove
             return col;
         }
 
-        public static Sprite Cloud() => Icon("cloud", 128, p =>
+        public static Sprite Cloud() => UiPictures.Find("IconCloud") ?? Icon("cloud", 128, p =>
         {
             var o = new Vector2(64, 62);
             return Sticker(p, q => CloudShape(q, o), 5f, q => CloudFill(q, o, new Color(0.95f, 0.96f, 1f), true));
         });
 
-        public static Sprite Rain() => Icon("rain", 128, p =>
+        public static Sprite Rain() => UiPictures.Find("IconRain") ?? Icon("rain", 128, p =>
         {
             var o = new Vector2(64, 76);
             float Shape(Vector2 q)
@@ -354,7 +414,7 @@ namespace LanternCove
             return Sticker(p, Shape, 5f, q => q.y < 48 ? new Color(0.55f, 0.8f, 1f) : CloudFill(q, o, new Color(0.84f, 0.88f, 0.95f), true));
         });
 
-        public static Sprite Storm() => Icon("storm", 128, p =>
+        public static Sprite Storm() => UiPictures.Find("IconStorm") ?? Icon("storm", 128, p =>
         {
             var o = new Vector2(64, 78);
             float Bolt(Vector2 q)
@@ -368,7 +428,7 @@ namespace LanternCove
             return Sticker(p, Shape, 5f, q => Bolt(q) < 0f && q.y < 58 ? Palette.Lantern : CloudFill(q, o, new Color(0.62f, 0.64f, 0.78f), false));
         });
 
-        public static Sprite Fog() => Icon("fog", 128, p =>
+        public static Sprite Fog() => UiPictures.Find("IconFog") ?? Icon("fog", 128, p =>
         {
             float Shape(Vector2 q)
             {
@@ -421,6 +481,100 @@ namespace LanternCove
         });
 
         /// A big soft disc with an ink rim (centre of the ring).
+        /// The coin jar beside the bag tray (Design/UI.md): sea-glass jar, dock-wood lid, gold coins inside.
+        public static Sprite Jar() => UiPictures.Find("IconJar") ?? Icon("jar", 128, p =>
+        {
+            float Body(Vector2 q) => RoundRect(q, new Vector2(64, 54), new Vector2(40, 42), 16f);
+            float Lid(Vector2 q) => RoundRect(q, new Vector2(64, 104), new Vector2(32, 10), 5f);
+            float Shape(Vector2 q) => Mathf.Min(Body(q), Lid(q));
+            return Sticker(p, Shape, 4.5f, q =>
+            {
+                if (Lid(q) < 0f) return q.y > 106f ? new Color(0.9f, 0.68f, 0.45f) : new Color(0.83f, 0.6f, 0.37f);
+                if (q.y < 60f)
+                {
+                    // coins: gold, with darker rims every few px and a sparkle
+                    Color gold = new Color(1f, 0.79f, 0.24f);
+                    float band = Mathf.Repeat(q.y + (q.x * 0.15f), 11f);
+                    Color col = band < 2.2f ? new Color(0.89f, 0.6f, 0.16f) : gold;
+                    if (Circle(q, new Vector2(48, 44), 4f) < 0f) col = Color.Lerp(col, Color.white, 0.8f);
+                    return col;
+                }
+                Color glass = new Color(0.73f, 0.94f, 0.91f);
+                if (Ellipse(q, new Vector2(40, 74), new Vector2(5, 14)) < 0f) glass = Color.Lerp(glass, Color.white, 0.75f);   // shine
+                return glass;
+            }, 4f);
+        });
+
+        // ------------------------------------------------------------------ rare catch reveal
+
+        /// Soft light rays fanning out from the centre (white; tint it). Spin two of them.
+        public static Sprite Rays() => Icon("rays", 256, p =>
+        {
+            var d = p - new Vector2(128, 128);
+            float r = d.magnitude / 128f;
+            float a = Mathf.Atan2(d.y, d.x);
+            float ray = Mathf.Pow(Mathf.Abs(Mathf.Cos(a * 7f)), 10f);           // 14 sharp rays
+            float ray2 = 0.45f * Mathf.Pow(Mathf.Abs(Mathf.Cos(a * 7f + 1.5708f)), 22f);   // thin ones between
+            float fade = Mathf.Clamp01(1f - r) * Mathf.Clamp01(r * 6f);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01((ray + ray2) * fade * fade * 1.6f));
+        });
+
+        /// A big soft glow disc (white; tint it).
+        public static Sprite Glow() => Icon("glow", 128, p =>
+        {
+            float r = (p - new Vector2(64, 64)).magnitude / 64f;
+            float a = Mathf.Clamp01(1f - r);
+            return new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
+        });
+
+        /// A thin bright ring for shockwaves (white; tint it).
+        public static Sprite ShockRing() => Icon("shockring", 256, p =>
+        {
+            float r = (p - new Vector2(128, 128)).magnitude;
+            float band = Mathf.Clamp01(1f - Mathf.Abs(r - 112f) / 12f);
+            return new Color(1f, 1f, 1f, band * band);
+        });
+
+        /// A four-point twinkle (white; tint it).
+        public static Sprite Twinkle() => Icon("twinkle", 64, p =>
+        {
+            var d = p - new Vector2(32, 32);
+            float ax = Mathf.Abs(d.x), ay = Mathf.Abs(d.y);
+            float star = Mathf.Clamp01(1f - (Mathf.Sqrt(ax) * Mathf.Sqrt(ay)) / 3.2f) * Mathf.Clamp01(1f - d.magnitude / 31f);
+            float core = Mathf.Clamp01(1f - d.magnitude / 9f);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01(star * 1.4f + core));
+        });
+
+        /// A fishing rod with a reel: white body so the shop can tint it by tier.
+        public static Sprite RodIcon() => UiPictures.Find("IconRod") ?? Icon("rod", 128, p =>
+        {
+            float Pole(Vector2 q) => Capsule(q, new Vector2(26, 18), new Vector2(110, 112), 5f);
+            float Grip(Vector2 q) => Capsule(q, new Vector2(24, 16), new Vector2(46, 40), 8.5f);
+            float Reel(Vector2 q) => Circle(q, new Vector2(58, 40), 13f);
+            float Shape(Vector2 q) => Mathf.Min(Pole(q), Mathf.Min(Grip(q), Reel(q)));
+            return Sticker(p, Shape, 4f, q =>
+            {
+                if (Reel(q) < 0f) return Circle(q, new Vector2(58, 40), 5f) < 0f ? new Color(0.55f, 0.55f, 0.58f) : new Color(0.86f, 0.86f, 0.9f);
+                if (Grip(q) < 0f) return new Color(0.72f, 0.5f, 0.32f);
+                return Color.white;
+            }, 4f);
+        });
+
+        /// A round bait lure with a hook (white; tint it).
+        public static Sprite BaitIcon() => UiPictures.Find("IconBait") ?? Icon("bait", 128, p =>
+        {
+            float Ball(Vector2 q) => Ellipse(q, new Vector2(58, 70), new Vector2(34, 30));
+            float Tail(Vector2 q) => Capsule(q, new Vector2(88, 74), new Vector2(110, 90), 7f);
+            float Hook(Vector2 q) => Mathf.Min(Mathf.Abs(Circle(q, new Vector2(50, 30), 14f)) - 3.5f + (q.y > 30f && q.x > 50f ? 99f : 0f), Capsule(q, new Vector2(64, 30), new Vector2(60, 42), 3.5f));
+            float Shape(Vector2 q) => Mathf.Min(Ball(q), Mathf.Min(Tail(q), Hook(q)));
+            return Sticker(p, Shape, 4f, q =>
+            {
+                if (Hook(q) < 0f && Ball(q) > 0f) return new Color(0.7f, 0.72f, 0.78f);
+                if (Circle(q, new Vector2(44, 80), 7f) < 0f) return Circle(q, new Vector2(44, 80), 3.5f) < 0f ? UiArt.Ink : Color.white;
+                return Ellipse(q, new Vector2(52, 88), new Vector2(14, 7)) < 0f ? Color.white : new Color(0.92f, 0.92f, 0.92f);
+            }, 4f);
+        });
+
         public static Sprite Disc() => Icon("disc", 128, p => Sticker(p, q => Circle(q, new Vector2(64, 66), 56f), 4f, q => Color.white, 4f));
 
         public static Sprite Dot() => Icon("dot", 32, p =>
@@ -486,14 +640,19 @@ namespace LanternCove
     /// the sea theme, so every screen follows it even when game code recolours things.
     public static class UiSkin
     {
-        public static readonly Color Sea = new Color(0.11f, 0.42f, 0.53f, 0.95f);
-        public static readonly Color SeaLight = new Color(0.17f, 0.53f, 0.64f, 0.97f);
-        public static readonly Color Deep = new Color(0.06f, 0.24f, 0.32f, 0.95f);
-        public static readonly Color Aqua = new Color(0.62f, 0.93f, 0.97f);
-        public static readonly Color Foam = new Color(0.96f, 1f, 1f);
-        public static readonly Color Sun = new Color(1f, 0.84f, 0.3f);
-        public static readonly Color Bobber = new Color(1f, 0.38f, 0.32f);
+        // "Harbor" palette, see Assets/LanternCove/Design/UI.md. Every colour is from the world.
+        static Color H(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
+        public static readonly Color Sand = H("#F9E7C6");        // card face: notebook paper
+        public static readonly Color SandDeep = H("#F3DDB0");    // nested card
+        public static readonly Color Sunk = H("#EAD7A6");        // wells, tracks
+        public static readonly Color Deep = H("#2B86D3");        // the rare dark panel: sea blue
+        public static readonly Color Aqua = H("#A9F2EA");
+        public static readonly Color Foam = H("#FFF6E6");        // text on blue
+        public static readonly Color Sun = H("#FFC93C");
+        public static readonly Color Bobber = H("#FF7F6E");      // coral roof
         public static readonly Color Kelp = new Color(0.47f, 0.86f, 0.42f);
+        public static readonly Color Sea = Sand;                 // old names, kept for callers
+        public static readonly Color SeaLight = SandDeep;
 
         static bool Accent(Color c, out float h, out float s, out float v)
         {
@@ -513,7 +672,7 @@ namespace LanternCove
                 o.a = c.a;
                 return o;
             }
-            o = v < 0.35f ? Deep : nested ? SeaLight : Sea;
+            o = v < 0.35f ? Deep : nested ? SandDeep : Sand;
             o.a *= c.a;
             return o;
         }
@@ -522,8 +681,8 @@ namespace LanternCove
         {
             if (panelIn.a < 0.02f) return Color.clear;
             bool accent = Accent(panelIn, out _, out _, out float v);
-            Color o = accent ? Color.white : Aqua;
-            o.a = (accent ? 0.45f : v < 0.35f ? 0.3f : 0.5f) * panelIn.a;
+            Color o = Color.white;
+            o.a = (accent ? 0.45f : v < 0.35f ? 0.3f : 0.65f) * panelIn.a;
             return o;
         }
 
@@ -535,7 +694,7 @@ namespace LanternCove
                 var o = Reddish(h) ? Bobber : Color.HSVToRGB(h, Mathf.Min(1f, s * 1.05f), Mathf.Max(v, 0.85f));
                 o.a = c.a; return o;
             }
-            var w = Deep; w.a = c.a * (v > 0.6f ? 0.85f : 0.95f); return w;
+            var w = v > 0.95f ? Sand : Sunk; w.a = c.a; return w;
         }
 
         /// Text colour on the new panels. Body text (dark or light) becomes foam white, or navy ink
@@ -543,13 +702,19 @@ namespace LanternCove
         public static Color Text(Color c, bool onBright)
         {
             Color.RGBToHSV(c, out float h, out float s, out float v);
-            if (s > 0.35f && v > 0.55f && !onBright)
+            if (s > 0.35f && v > 0.55f)
             {
-                var o = Reddish(h) ? Sun : Color.Lerp(c, Color.white, 0.3f);
+                // accents stay coloured: lighter on blue, deeper on sand so they keep contrast
+                var o = !onBright ? (Reddish(h) ? Sun : Color.Lerp(c, Color.white, 0.3f))
+                                  : Color.HSVToRGB(h, Mathf.Max(s, 0.6f), Reddish(h) ? 0.78f : 0.6f);
                 o.a = c.a; return o;
             }
             var f = onBright ? UiArt.Ink : Foam; f.a = c.a; return f;
         }
+
+        public static float Luma(Color c) => 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
+
+        public static bool Neutral(Color panel) { Color.RGBToHSV(panel, out _, out float s, out _); return s < 0.35f; }
 
         public static bool Bright(Color panel) => panel.a > 0.3f && (0.3f * panel.r + 0.59f * panel.g + 0.11f * panel.b) > 0.62f;
     }
@@ -580,12 +745,19 @@ namespace LanternCove
         }
     }
 
+    /// Marks a label that sits on the world, not on paper: it keeps its own colour and ink outline
+    /// even when a card passes behind it.
+    public class OnWorld : MonoBehaviour { }
+
     /// Re-applies UiSkin to a Text whenever game code sets a new colour or text, including inline
     /// <color=#...> tags, and picks ink or foam by how bright the panel behind it is.
     public class TextSkin : MonoBehaviour
     {
         Text txt;
         Image panel;
+        readonly List<Image> panels = new List<Image>();
+        int searches, stagger;
+        bool onIcon;   // panel searches tried; frame offset that spreads them out
         Color lastOut;
         string lastText, lastSource, lastMapped;
         bool done, lastBright, outlined;
@@ -594,22 +766,57 @@ namespace LanternCove
         void Awake()
         {
             txt = GetComponent<Text>();
-            for (var t = transform.parent; t != null && panel == null; t = t.parent)
+            stagger = Random.Range(0, 60);
+            // text drawn straight on an icon (a level disc, a burst badge) keeps its own colours
+            var pimg = transform.parent != null ? transform.parent.GetComponent<Image>() : null;
+            onIcon = pimg != null && pimg.sprite != null && !pimg.sprite.name.StartsWith("glass") && !pimg.sprite.name.StartsWith("track");
+            for (var t = transform.parent; t != null; t = t.parent)
             {
                 var img = t.GetComponent<Image>();
-                if (img != null && img.sprite != null && img.sprite.name.StartsWith("glass")) panel = img;
+                if (img != null && img.sprite != null && img.sprite.name.StartsWith("glass")) panels.Add(img);
             }
             Apply();
         }
 
         void LateUpdate() { Apply(); }
 
+        /// Text that is a sibling of its card (not a child) still needs to know what it sits on:
+        /// collect the glass panels on the same canvas whose rect covers the text's centre, smallest first.
+        void FindPanelUnder()
+        {
+            var canvas = txt.canvas != null ? txt.canvas.rootCanvas : null;
+            if (canvas == null) return;
+            var cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            Vector2 centre = RectTransformUtility.WorldToScreenPoint(cam, txt.rectTransform.TransformPoint(txt.rectTransform.rect.center));
+            var hits = new List<Image>();
+            foreach (var img in canvas.GetComponentsInChildren<Image>())
+                if (img.sprite != null && img.sprite.name.StartsWith("glass") && !img.transform.IsChildOf(transform)
+                    && RectTransformUtility.RectangleContainsScreenPoint(img.rectTransform, centre, cam)) hits.Add(img);
+            hits.Sort((a, b) => (a.rectTransform.rect.width * a.rectTransform.rect.height).CompareTo(b.rectTransform.rect.width * b.rectTransform.rect.height));
+            panels.AddRange(hits);
+        }
+
         void Apply()
         {
-            if (txt == null) return;
+            if (txt == null || onIcon) return;
+            // the panel that decides the text colour is the nearest one you can actually see:
+            // faint highlight strips (row tints) are skipped in favour of the card under them
+            panel = null;
+            // retry once a second (panels may be hidden on the title screen), then every 5 s: free-floating titles have no card
+            if (panels.Count == 0 && Time.frameCount % (searches < 40 ? 60 : 300) == stagger) { searches++; FindPanelUnder(); }
+            foreach (var pi in panels) if (pi != null && pi.color.a > 0.3f) { panel = pi; break; }
             if (!outlined && !done) outlined = GetComponent<ThickOutline>() != null;
             if (!outlined && Time.frameCount % 30 == 0) outlined = GetComponent<ThickOutline>() != null;
-            // outlined titles keep foam white on any panel; ink is only for plain body text
+            // outlined titles keep cream-with-ink on coloured ribbons; on a plain sand card the
+            // outline is dropped and the text turns ink, or it would be white on cream (Design/UI.md)
+            // ...and on a very light accent (sunny yellow) too: white on yellow does not read
+            bool onSand = panel != null && UiSkin.Bright(panel.color) && (UiSkin.Neutral(panel.color) || UiSkin.Luma(panel.color) > 0.75f);
+            if (outlined && onSand)
+            {
+                var ol = GetComponent<ThickOutline>();
+                if (ol != null && ol.enabled) { ol.enabled = false; txt.SetVerticesDirty(); }
+                outlined = false;
+            }
             bool bright = panel != null && !outlined && UiSkin.Bright(panel.color);
             var c = txt.color;
             if (!done || c != lastOut || bright != lastBright)

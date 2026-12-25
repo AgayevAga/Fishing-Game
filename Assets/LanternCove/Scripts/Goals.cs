@@ -13,15 +13,17 @@ namespace LanternCove
         public WeatherKind weather;
         public float sizeCm;
         public int tier;          // 0 normal, 1 big, 2 huge
-        public int coins;         // including the size bonus
+        public long coins;        // including the size bonus
         public bool isNew, isRecord, hotSpot, golden;
-        public bool stored;       // went into the bag (false for junk or a full bag)
+        public bool stored;       // false for the boot
+        public Inventory.Went went;   // bag, fish box, or still in the hand
+        public string look = "";  // "spotted", "striped" or plain
 
         public static string TierName(int t) => t == 2 ? "HUGE!" : t == 1 ? "Big!" : "";
     }
 
     /// Things to chase while free-roaming: bubbling hot spots that wander around the island's waters,
-    /// and a board of three small requests with coin rewards.
+    /// and a board of three small requests with a few coins each.
     public class Goals : MonoBehaviour
     {
         public static Goals I { get; private set; }
@@ -50,16 +52,22 @@ namespace LanternCove
             public string text;
             public int reward, need, have;
             public Color tint;
+            public FishSpecies fish;         // when it asks for one kind
             public Func<CatchInfo, bool> match;
             public string kind;
             public float doneAge = -1f;       // >= 0 once finished: the HUD shows "Done!" then it is replaced
             public bool Done => have >= need;
         }
 
+        /// Small random errands. Off: the lanterns (Lanterns) are the one thing to do.
+        public static bool RequestsOn = false;
+
         public readonly Request[] Requests = new Request[3];
         public event Action<Request> RequestDone;
 
-        static readonly WaterZone[] SpotZones = { WaterZone.Harbor, WaterZone.Lagoon, WaterZone.Pond, WaterZone.River, WaterZone.Lake, WaterZone.Deeps, WaterZone.OpenSea };
+        static readonly WaterZone[] SpotZones = Island.VillageOnly
+            ? new[] { WaterZone.Harbor, WaterZone.Jungle, WaterZone.Frost, WaterZone.Dune, WaterZone.Bubble, WaterZone.Deep }
+            : new[] { WaterZone.Harbor, WaterZone.Lagoon, WaterZone.Pond, WaterZone.River, WaterZone.Lake, WaterZone.Deeps, WaterZone.OpenSea };
 
         void Awake()
         {
@@ -74,7 +82,7 @@ namespace LanternCove
         void Start()
         {
             for (int i = 0; i < SpotCount; i++) SpawnSpot();
-            for (int i = 0; i < Requests.Length; i++) Requests[i] = MakeRequest();
+            if (RequestsOn) for (int i = 0; i < Requests.Length; i++) Requests[i] = MakeRequest();
             if (GameLoop.I != null) GameLoop.I.Caught += OnCaught;
         }
 
@@ -94,10 +102,11 @@ namespace LanternCove
             for (int i = Spots.Count - 1; i >= 0; i--)
             {
                 var s = Spots[i];
-                if (now > s.expiresAtHours || s.bitesLeft <= 0) { Retire(s); Spots.RemoveAt(i); SpawnSpot(); continue; }
+                if (now > s.expiresAtHours || s.bitesLeft <= 0 || (Island.VillageOnly && s.zone != Isles.Here.water)) { Retire(s); Spots.RemoveAt(i); SpawnSpot(); continue; }
                 Animate(s, dt);
             }
 
+            if (Spots.Count < SpotCount) SpawnSpot();
             for (int i = 0; i < Requests.Length; i++)
             {
                 var r = Requests[i];
@@ -128,12 +137,7 @@ namespace LanternCove
 
         void SpawnSpot()
         {
-            var used = new HashSet<WaterZone>();
-            foreach (var s in Spots) used.Add(s.zone);
-            var pool = new List<WaterZone>();
-            foreach (var z in SpotZones) if (!used.Contains(z) && Progression.Open(z)) pool.Add(z);
-            if (pool.Count == 0) foreach (var z in SpotZones) if (Progression.Open(z)) pool.Add(z);
-
+            var pool = Island.VillageOnly ? new List<WaterZone> { Isles.Here.water } : new List<WaterZone>(SpotZones);
             for (int attempt = 0; attempt < 6; attempt++)
             {
                 var zone = pool[UnityEngine.Random.Range(0, pool.Count)];
@@ -154,6 +158,18 @@ namespace LanternCove
         public static bool FindWater(WaterZone zone, out Vector3 pos)
         {
             Vector2 c; float r;
+            if (Island.VillageOnly)
+            {
+                var isle = Isles.Of(zone);
+                if (isle == null) { pos = default; return false; }
+                // within a cast of the dock or the shore, all round the front of the island
+                float turn = UnityEngine.Random.Range(-1.9f, 1.9f); if (UnityEngine.Random.value < 0.4f) turn *= 0.2f;
+                var o = isle.outward; float ca = Mathf.Cos(turn), sa = Mathf.Sin(turn);
+                var dir = new Vector2(o.x * ca - o.y * sa, o.x * sa + o.y * ca);
+                float shore = isle.radius; while (shore > 10f && Island.Inland(isle.centre.x + dir.x * shore, isle.centre.y + dir.y * shore) < 0f) shore -= 1f;
+                c = isle.centre + dir * (shore + (Mathf.Abs(turn) < 0.4f ? 24f : 15f)); r = 7f;
+            }
+            else
             switch (zone)
             {
                 case WaterZone.Harbor: c = Island.Village + new Vector2(0f, -32f); r = 20f; break;
@@ -188,10 +204,10 @@ namespace LanternCove
             var main = ps.main;
             main.loop = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.3f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.35f);     // they bob on the water, they don't fly off
             main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.34f);
             main.startColor = new ParticleSystem.MinMaxGradient(Color.white, Palette.WaterLight);
-            main.gravityModifier = -0.05f;
+            main.gravityModifier = 0f;
             main.maxParticles = 120;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var em = ps.emission; em.rateOverTime = 26f;
@@ -224,7 +240,7 @@ namespace LanternCove
             if (s.glintTimer <= 0f)
             {
                 s.glintTimer = UnityEngine.Random.Range(1.2f, 2.4f);
-                FxLibrary.Sparkle(new Vector3(s.pos.x, lvl + 0.4f, s.pos.z), 0.35f);
+                FxLibrary.Sparkle(new Vector3(s.pos.x, lvl + 0.15f, s.pos.z), 0.35f);
             }
         }
 
@@ -278,17 +294,17 @@ namespace LanternCove
                     var loop = GameLoop.I;
                     foreach (var f in FishTable.All)
                     {
-                        if (f.junk || (f.zones & Progression.OpenMask) == 0) continue;
+                        if (!FishTable.Askable(f) || (f.zones & Progression.OpenMask) == 0) continue;
                         int n = 0;
                         if (loop != null) loop.CaughtCount.TryGetValue(f.name, out n);
                         if (n < 3) options.Add(f);
                     }
-                    if (options.Count == 0) foreach (var f in FishTable.All) if (!f.junk && (f.zones & Progression.OpenMask) != 0) options.Add(f);
+                    if (options.Count == 0) foreach (var f in FishTable.All) if (FishTable.Askable(f) && (f.zones & Progression.OpenMask) != 0) options.Add(f);
                     var fish = options[UnityEngine.Random.Range(0, options.Count)];
                     return new Request
                     {
-                        kind = "fish:" + fish.name, text = $"Catch a {fish.name}", need = 1, tint = fish.color,
-                        reward = 15 + fish.value, match = c => c.fish == fish,
+                        kind = "fish:" + fish.name, text = $"Catch a {fish.name}", need = 1, tint = fish.color, fish = fish,
+                        reward = 5 + fish.Price, match = c => c.fish == fish,
                     };
                 }
                 case 2:
@@ -300,7 +316,7 @@ namespace LanternCove
                     return new Request
                     {
                         kind = "zone", text = $"Catch {need} fish in {Island.ZoneName(z)}", need = need, tint = Palette.WaterShallow,
-                        reward = 12 * need, match = c => !c.fish.junk && c.zone == z,
+                        reward = 4 * need, match = c => !c.fish.junk && c.zone == z,
                     };
                 }
                 case 3:
@@ -310,7 +326,7 @@ namespace LanternCove
                     return new Request
                     {
                         kind = "time", text = $"Catch a fish {when}", need = 1, tint = band == TimeBand.Night ? Palette.SkyDusk : Palette.HorizonDusk,
-                        reward = 30, match = c => !c.fish.junk && c.band == band,
+                        reward = 10, match = c => !c.fish.junk && c.band == band,
                     };
                 }
                 case 4:
@@ -319,7 +335,7 @@ namespace LanternCove
                     return new Request
                     {
                         kind = "weather", text = fog ? "Catch a fish in the fog" : "Catch a fish in the rain", need = 1, tint = Palette.WaterDeep,
-                        reward = 35,
+                        reward = 12,
                         match = c => !c.fish.junk && (fog ? c.weather == WeatherKind.Fog : c.weather == WeatherKind.Rain || c.weather == WeatherKind.Storm),
                     };
                 }
@@ -327,13 +343,13 @@ namespace LanternCove
                     return new Request
                     {
                         kind = "big", text = "Land a big one", need = 1, tint = Palette.Roof,
-                        reward = 40, match = c => c.tier >= 1,
+                        reward = 12, match = c => c.tier >= 1,
                     };
                 default:
                     return new Request
                     {
                         kind = "hot", text = "Catch 2 fish at hot spots", need = 2, tint = Palette.Lantern,
-                        reward = 30, match = c => !c.fish.junk && c.hotSpot,
+                        reward = 10, match = c => !c.fish.junk && c.hotSpot,
                     };
             }
         }

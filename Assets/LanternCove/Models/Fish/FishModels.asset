@@ -1,0 +1,246 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 732989e68ff0a7649882cff5f3877c4b, type: 3}
+  m_Name: FishModels
+  m_EditorClassIdentifier: Assembly-CSharp::LanternCove.FishModels
+  all:
+  - id: AnchorGrouper
+    body: {fileID: -8849490050967510893, guid: 172534b0d8be1789a8cebab42ab50568, type: 3}
+    tail: {fileID: -1812550259947586770, guid: 172534b0d8be1789a8cebab42ab50568, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.47000003}
+    art: {fileID: 21300000, guid: 704b5f66eceeb53c5ad5c381aa8fbde2, type: 3}
+  - id: BananaGuppy
+    body: {fileID: 3600386691768070773, guid: e4f126b232c3b75fda4d2d15692000cb, type: 3}
+    tail: {fileID: 6976551229754947028, guid: e4f126b232c3b75fda4d2d15692000cb, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.39}
+    art: {fileID: 21300000, guid: cfa053b21dee894078e371a6eee55efb, type: 3}
+  - id: BlindCavefish
+    body: {fileID: 8775939958430003663, guid: 0f11a65774f952ca2952b38f7d52a000, type: 3}
+    tail: {fileID: -5604154206770320200, guid: 0f11a65774f952ca2952b38f7d52a000, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.45}
+    art: {fileID: 21300000, guid: 42a5500c2f9150dd0acdfd3dda84b91d, type: 3}
+  - id: Brass
+    body: {fileID: -6534447822449990237, guid: 57821587df10af662b4bb833d4580d0e, type: 3}
+    tail: {fileID: 0}
+    glow: {fileID: 0}
+    tailPivot: {x: 0, y: 0, z: 0}
+    art: {fileID: 21300000, guid: dc292de8d59489fecb31c31e43351198, type: 3}
+  - id: BubbleWhale
+    body: {fileID: -2165909321157733372, guid: 1825dd61518641eef9e542c08cd4ab53, type: 3}
+    tail: {fileID: -8416489996492338129, guid: 1825dd61518641eef9e542c08cd4ab53, type: 3}
+    glow: {fileID: -2758174095629427450, guid: 1825dd61518641eef9e542c08cd4ab53, type: 3}
+    tailPivot: {x: -0, y: 0, z: -0.64}
+    art: {fileID: 21300000, guid: bf6099ff36d1a85bb9b8b7223709edec, type: 3}
+  - id: ButtonSprat
+    body: {fileID: -8439624701338528413, guid: 3c141979f3dfba08c9c92749b384bf09, type: 3}
+    tail: {fileID: 7461075304302081018, guid: 3c141979f3dfba08c9c92749b384bf09, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.47000003}
+    art: {fileID: 21300000, guid: af42545e20b8479fcb23d5305d482b2f, type: 3}
+  - id: CamelCarp
+    body: {fileID: 7945504239123992699, guid: 18080e2ae63361ea29b26f605f441d25, type: 3}
+    tail: {fileID: 4762487575160954401, guid: 18080e2ae63361ea29b26f605f441d25, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.47000003}
+    art: {fileID: 21300000, guid: b61090cf5e28e47eda9517e5c3558234, type: 3}
+  - id: CoralClownfin
+    body: {fileID: 4848499865517625570, guid: 1f40e1735afa03009b3c7058407a2bd4, type: 3}
+    tail: {fileID: 794905319833133708, guid: 1f40e1735afa03009b3c7058407a2bd4, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.41000003}
+    art: {fileID: 21300000, guid: d2acfb8e0b48d457085628ef741a8070, type: 3}
+  - id: CrystalTrout
+    body: {fileID: 3373392943221837267, guid: 3c73f06864647afa4b11f95352cf567e, type: 3}
+    tail: {fileID: -8101356098984160635, guid: 3c73f06864647afa4b11f95352cf567e, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.53000003}
+    art: {fileID: 21300000, guid: c80eb813581e3153e80ac62fbb53e237, type: 3}
+  - id: DeafDrumfish
+    body: {fileID: 1738613814249681306, guid: 6a22394f912f10be098fa1c5a09e4348, type: 3}
+    tail: {fileID: -8604111862237811843, guid: 6a22394f912f10be098fa1c5a09e4348, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.47000003}
+    art: {fileID: 21300000, guid: b660e97f7dbe45461886e30bf0a4eb1b, type: 3}
+  - id: Driftwood
+    body: {fileID: -5332719528136428790, guid: 2ab033110951077a8a90239ce270cada, type: 3}
+    tail: {fileID: 0}
+    glow: {fileID: 0}
+    tailPivot: {x: 0, y: 0, z: 0}
+    art: {fileID: 21300000, guid: 12cff4394bd90bebdacd41fb880bf9cb, type: 3}
+  - id: DuneWorm
+    body: {fileID: 4197385238403270836, guid: d3070a4444bd86415910534f58952c6c, type: 3}
+    tail: {fileID: 0}
+    glow: {fileID: 0}
+    tailPivot: {x: 0, y: 0, z: 0}
+    art: {fileID: 21300000, guid: 58a663a57cf2d3bde9fe01906075b6e8, type: 3}
+  - id: FireFish
+    body: {fileID: 1293312670948232019, guid: 036a407bb281c2ce78d8d419e5655013, type: 3}
+    tail: {fileID: 8156876314821730674, guid: 036a407bb281c2ce78d8d419e5655013, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.45}
+    art: {fileID: 21300000, guid: 39b863666a0e37cf587c62defba4421d, type: 3}
+  - id: FizzMinnow
+    body: {fileID: 4286999841511598703, guid: 4a85f09c055d6148ba1baeaa33d79dd4, type: 3}
+    tail: {fileID: 6859677111684174199, guid: 4a85f09c055d6148ba1baeaa33d79dd4, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.49}
+    art: {fileID: 21300000, guid: d89f749f3c283cc1391fe12eb28b978d, type: 3}
+  - id: FrostfinChar
+    body: {fileID: 349505343773219172, guid: b39e12bc1553b2a188b0b5bf0b28a00b, type: 3}
+    tail: {fileID: 3472179668899293748, guid: b39e12bc1553b2a188b0b5bf0b28a00b, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.53000003}
+    art: {fileID: 21300000, guid: 62aef0649184c1625bc7fec1b56c6cf2, type: 3}
+  - id: GreatWhale
+    body: {fileID: 6222388349587266992, guid: ebc997d8b2ac4e2579c247252bc04881, type: 3}
+    tail: {fileID: 3797261150009751822, guid: ebc997d8b2ac4e2579c247252bc04881, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.66}
+    art: {fileID: 21300000, guid: d8c0c1e37dcbd63649aaf4984030dbfe, type: 3}
+  - id: MessageBottle
+    body: {fileID: -8957630678570802148, guid: 45d8421f75906f7a1a067f3d433f1d13, type: 3}
+    tail: {fileID: 0}
+    glow: {fileID: 0}
+    tailPivot: {x: 0, y: 0, z: 0}
+    art: {fileID: 21300000, guid: d7da655e728cab92194fd84bacffab32, type: 3}
+  - id: MudLoach
+    body: {fileID: 5574784685795402856, guid: 6faabd299da4b2f81b2b2a11b7480427, type: 3}
+    tail: {fileID: -824454095313579360, guid: 6faabd299da4b2f81b2b2a11b7480427, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0.03, z: -0.78}
+    art: {fileID: 21300000, guid: 5d21e3d47bb24e17f8341862f2a5eb59, type: 3}
+  - id: OldBoot
+    body: {fileID: 2382301524098107039, guid: fdc138d3434eb28eab4f81cee16dd0a9, type: 3}
+    tail: {fileID: 0}
+    glow: {fileID: 0}
+    tailPivot: {x: 0, y: 0, z: 0}
+    art: {fileID: 21300000, guid: 7fa5ba826c572487abed1f459a999f33, type: 3}
+  - id: PebblePerch
+    body: {fileID: -1664169376035441605, guid: 2fc3ec1f4a4acc02cb0ec838f5d499c1, type: 3}
+    tail: {fileID: 645776449780617634, guid: 2fc3ec1f4a4acc02cb0ec838f5d499c1, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.49}
+    art: {fileID: 21300000, guid: 36e2642655ab3d55e9a73074fb87c08d, type: 3}
+  - id: RainbowWrasse
+    body: {fileID: 3355201209725976945, guid: 89216a9d1c338a0c6b1c45e0bdcdbe8f, type: 3}
+    tail: {fileID: 7342130948768847295, guid: 89216a9d1c338a0c6b1c45e0bdcdbe8f, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.57}
+    art: {fileID: 21300000, guid: 52e401028a3e5c6388c7f52beebc7032, type: 3}
+  - id: RibbonOarfish
+    body: {fileID: 1469043290350616488, guid: b9c3b11e957f55e82bdeed797a64b982, type: 3}
+    tail: {fileID: 681934041918785008, guid: b9c3b11e957f55e82bdeed797a64b982, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: -0.14, z: -0.93}
+    art: {fileID: 21300000, guid: 9f67a0b0297a065d28b3abcf70e0f2e9, type: 3}
+  - id: Rope
+    body: {fileID: 3840146784067909648, guid: 2276b442eaa20b309bc169a5235fec79, type: 3}
+    tail: {fileID: 0}
+    glow: {fileID: 0}
+    tailPivot: {x: 0, y: 0, z: 0}
+    art: {fileID: 21300000, guid: ecdfdd05c579aba629fd253700a38023, type: 3}
+  - id: RubyPiranha
+    body: {fileID: -4723955532706475426, guid: bf5522bcbcaa5c90e9625527a8b5e7de, type: 3}
+    tail: {fileID: -7342613854471813351, guid: bf5522bcbcaa5c90e9625527a8b5e7de, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.43}
+    art: {fileID: 21300000, guid: efdf9115d23da5cbaade12f3d10fc290, type: 3}
+  - id: RustCarp
+    body: {fileID: -413093596944867450, guid: cf6ac8f50ece65dbfac03001eee48e1b, type: 3}
+    tail: {fileID: 8769712368132505725, guid: cf6ac8f50ece65dbfac03001eee48e1b, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.49}
+    art: {fileID: 21300000, guid: b42d6b75b4ba9d6c1861209299733661, type: 3}
+  - id: SandDab
+    body: {fileID: -6561747558427643275, guid: 8133015a35f2ce10a8d1ac3e6108c9d6, type: 3}
+    tail: {fileID: -918068006287220940, guid: 8133015a35f2ce10a8d1ac3e6108c9d6, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.47000003}
+    art: {fileID: 21300000, guid: ac0762d111fb723a8b638e9c6ef0a84b, type: 3}
+  - id: ScarabTang
+    body: {fileID: -9049260096525184321, guid: e46f0394c8ed6c923b2b15a9f5d04431, type: 3}
+    tail: {fileID: 4866215881857546224, guid: e46f0394c8ed6c923b2b15a9f5d04431, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.41000003}
+    art: {fileID: 21300000, guid: d99940a9bf265440dbfc69c86b417886, type: 3}
+  - id: ScorpionPerch
+    body: {fileID: 923934641272247121, guid: ffb080ddc6c9522c1be62f5d52fafe6e, type: 3}
+    tail: {fileID: 6639495001236758784, guid: ffb080ddc6c9522c1be62f5d52fafe6e, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.45}
+    art: {fileID: 21300000, guid: a40a1f6d5d25c89feb38f53c74d1d239, type: 3}
+  - id: SeaBream
+    body: {fileID: -4810337406061086359, guid: 00d72dcbbb95adeacbab3d4f501b7a83, type: 3}
+    tail: {fileID: 4758959125055847529, guid: 00d72dcbbb95adeacbab3d4f501b7a83, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.45}
+    art: {fileID: 21300000, guid: 1762cc905a297c289a34fbd60313f5c0, type: 3}
+  - id: SeaGlass
+    body: {fileID: 337747134149456749, guid: e92e3c8e27044aa6b8ee9308b9cfeb06, type: 3}
+    tail: {fileID: 0}
+    glow: {fileID: 0}
+    tailPivot: {x: 0, y: 0, z: 0}
+    art: {fileID: 21300000, guid: 202848d8994ea3333a70576d75ffed5a, type: 3}
+  - id: SilentMoth
+    body: {fileID: -91120091522739741, guid: 4f7152b70022d0596b558c3ddae55c84, type: 3}
+    tail: {fileID: 6137001257388116016, guid: 4f7152b70022d0596b558c3ddae55c84, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.47000003}
+    art: {fileID: 21300000, guid: 89c0588c7a5f4035a8acd7c676521479, type: 3}
+  - id: SlipperSole
+    body: {fileID: 5244634779853239340, guid: bc85c5016aa82913b9645415a2c9913a, type: 3}
+    tail: {fileID: 7278683954614175498, guid: bc85c5016aa82913b9645415a2c9913a, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.58}
+    art: {fileID: 21300000, guid: 58e1ac6c9fd664618922d0b38cc44bdd, type: 3}
+  - id: SnowballSmelt
+    body: {fileID: 3047121943287338464, guid: 3564a243fe12d9014b4972bc1542a94d, type: 3}
+    tail: {fileID: 2235723653246507791, guid: 3564a243fe12d9014b4972bc1542a94d, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.55}
+    art: {fileID: 21300000, guid: bca044795b06dedff9e819dc8a32353a, type: 3}
+  - id: SoapBream
+    body: {fileID: -8048379755069402016, guid: c832031105c27809786167836581dde9, type: 3}
+    tail: {fileID: -7128659960228407080, guid: c832031105c27809786167836581dde9, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.45}
+    art: {fileID: 21300000, guid: dc8c4c18ef3a5089a8737f1d12ec2bcc, type: 3}
+  - id: SodaSwordtail
+    body: {fileID: 771483756146295985, guid: 244616e027c2d27aeb4d76f2c266e095, type: 3}
+    tail: {fileID: -3236431331807395493, guid: 244616e027c2d27aeb4d76f2c266e095, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.43}
+    art: {fileID: 21300000, guid: ad5f79b6501b83edfa08d16bbc3948ce, type: 3}
+  - id: SunkenChest
+    body: {fileID: 4558775347285088244, guid: d0a9be7d59f0a5fd8b01ad6222d21b81, type: 3}
+    tail: {fileID: 0}
+    glow: {fileID: 0}
+    tailPivot: {x: 0, y: 0, z: 0}
+    art: {fileID: 21300000, guid: 24d801995441acd6c9bf98c6a67672bf, type: 3}
+  - id: SunnyMinnow
+    body: {fileID: -8112645487094870854, guid: bc7e1039994782c94b8e18a6b3008cbf, type: 3}
+    tail: {fileID: 3348591373411380247, guid: bc7e1039994782c94b8e18a6b3008cbf, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.49}
+    art: {fileID: 21300000, guid: 1df9046e067d51bd5868768f452bbb83, type: 3}
+  - id: WoollyCod
+    body: {fileID: 8973427234120129772, guid: 86a9bd0790e1704f9a70c44f6b087c50, type: 3}
+    tail: {fileID: 7867279852786784520, guid: 86a9bd0790e1704f9a70c44f6b087c50, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.53000003}
+    art: {fileID: 21300000, guid: 4a79574c504312fe3bf589cdab913843, type: 3}
+  skin: {fileID: 2100000, guid: e0ab97b7fc5789dadb25b440b6b17ef6, type: 2}
+  glow: {fileID: 2100000, guid: 72c1f3c4332aaa7e8ae7e1d1e5904abc, type: 2}
+  outline: {fileID: 2100000, guid: bf50d08008f002d828b07fbf71aa3703, type: 2}

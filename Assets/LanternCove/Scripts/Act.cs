@@ -55,6 +55,19 @@ namespace LanternCove
         public static bool Tree =>
             (K != null && K.uKey.wasPressedThisFrame) || (G != null && G.buttonNorth.wasPressedThisFrame);
 
+        public static bool Bag =>
+            (K != null && (K.bKey.wasPressedThisFrame || K.iKey.wasPressedThisFrame)) || (G != null && G.leftShoulder.wasPressedThisFrame);
+
+        // packing the bag
+        public static bool Turn =>
+            (K != null && K.rKey.wasPressedThisFrame) || (G != null && G.rightShoulder.wasPressedThisFrame);
+
+        public static bool LetGo =>
+            (K != null && K.xKey.wasPressedThisFrame) || (G != null && G.buttonNorth.wasPressedThisFrame);
+
+        public static bool Back =>
+            G != null && G.buttonEast.wasPressedThisFrame;
+
         public static bool Notes =>
             (K != null && K.nKey.wasPressedThisFrame) || (G != null && G.dpad.up.wasPressedThisFrame);
 

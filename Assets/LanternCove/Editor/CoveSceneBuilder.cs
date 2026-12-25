@@ -27,7 +27,7 @@ namespace LanternCove.EditorTools
         static int detailLayer;
 
         static Material mTerrain, mVertex, mVertexWind, mGrass, mCloud, mWater, mWood, mWoodAlt, mWoodDark, mWall, mRoof, mRoofDark,
-            mStone, mCream, mCoral, mYellow, mFur, mEye, mWhite, mLantern, mWindow, mFish, mOutline,
+            mStone, mCream, mCoral, mRod, mRodWrap, mRodTip, mYellow, mFur, mEye, mWhite, mLantern, mWindow, mFish, mOutline,
             mLeaf, mOutlineFoliage, mPetalPinkTS, mPetalYellowTS, mPetalLilacTS, mPuff, mRope, mFar, mFall, mAwningA, mAwningB, mWallBlue, mWallMint, mRoofBlue;
 
         static Mesh shBall, shBallLow, shCube, shCyl, shPlank, shPost, shRope, shBarrel, shLily, shRodLathe, shTower,
@@ -92,19 +92,25 @@ namespace LanternCove.EditorTools
             terrain.waterMaterial = mWater;
 
             var lanterns = new List<Light>();
-            Vector3 spawn = BuildVillage(world, lanterns, out float spawnYaw);
-            BuildLighthouse(world, lanterns);
-            BuildWindmill(world, Island.Windmill, -150f);
-            BuildBridge(world, lanterns);
-            BuildWaterfall(world);
-            BuildPondDeck(world, lanterns);
-            BuildDressing(world, lanterns);
-            BuildVegetation(world);
-            BuildRocks(world);
-            BuildLilyPads(world);
-            BuildFloaters(world);
+            if (Island.VillageOnly) terrain.step = 1.25f;
+            Vector3 spawn; float spawnYaw;
+            if (Island.VillageOnly) spawn = BuildSmallVillage(world, lanterns, out spawnYaw);
+            else
+            {
+                spawn = BuildVillage(world, lanterns, out spawnYaw);
+                BuildLighthouse(world, lanterns);
+                BuildWindmill(world, Island.Windmill, -150f);
+                BuildBridge(world, lanterns);
+                BuildWaterfall(world);
+                BuildPondDeck(world, lanterns);
+                BuildDressing(world, lanterns);
+                BuildVegetation(world);
+                BuildRocks(world);
+                BuildFloaters(world);
+            }
+            if (!Island.VillageOnly) BuildLilyPads(world);
             var cloudRoot = BuildClouds(world);
-            BuildFarIslands(world);
+            if (!Island.VillageOnly) BuildFarIslands(world);      // real islands now
             BuildLife(world);
 
             // ---------------- player: first-person body, camera, rod viewmodel
@@ -177,6 +183,7 @@ namespace LanternCove.EditorTools
             fc.bobber = bobber;
             fc.line = line;
             fc.fishMaterial = mFish;
+            fc.fishModels = AssetDatabase.LoadAssetAtPath<FishModels>(FishLibraryBuilder.AssetPath);
             fc.outlineMaterial = mOutline;
 
             var day = game.AddComponent<DayCycle>();
@@ -189,7 +196,8 @@ namespace LanternCove.EditorTools
             day.cloudRoot = cloudRoot;
             day.baseFogDensity = 0.0028f;
 
-            new GameObject("Audio").AddComponent<AudioHub>();
+            if (Island.VillageOnly) BuildFisher(world, game);
+            var audio = new GameObject("Audio"); audio.AddComponent<AudioHub>(); BuildMusic(audio);
 
             var fx = new GameObject("FX").AddComponent<FxLibrary>();
             fx.particleMaterial = MatParticle("FxDot", MakeTexture("DotTex", false), true);
@@ -199,6 +207,7 @@ namespace LanternCove.EditorTools
 
             var hud = new GameObject("HUD").AddComponent<HudView>();
             hud.uiCamera = cam;
+            hud.pictures = AssetDatabase.LoadAssetAtPath<UiPictures>(UiKitBuilder.AssetPath);
             hud.font = AssetDatabase.LoadAssetAtPath<Font>(Root + "/Fonts/Nunito-ExtraBold.ttf");
             hud.titleFont = AssetDatabase.LoadAssetAtPath<Font>(Root + "/Fonts/LilitaOne-Regular.ttf");
             var god = new GameObject("GodMode").AddComponent<GodMode>();
@@ -277,16 +286,13 @@ namespace LanternCove.EditorTools
 
             BuildStall(village, plaza + new Vector2(-12f, -8f), YawTo(plaza + new Vector2(-12f, -8f), plaza));
 
-            // Lantern posts ringing the plaza, a well in the middle.
-            for (int i = 0; i < 5; i++)
-            {
-                float a = (i / 5f) * Mathf.PI * 2f + 0.5f;
-                var p = plaza + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 10.5f;
-                lanterns.Add(LanternPost(village, Ground(p)));
-            }
+            // The village square: the lantern tree in the middle, quiet stalls round it.
+            BuildSquare(village, plaza, lanterns);
+
+            // The old well moves to the north edge of the square, between two cottages.
             var well = new GameObject("Well").transform;
             well.SetParent(village, false);
-            well.position = Ground(plaza);
+            well.position = Ground(plaza + new Vector2(5.5f, 15.5f));
             Shape(Msh("WellRing", () => CozyMeshes.RoundedCylinder(1.1f, 0.9f, 0.12f, 24)), "Ring", well, new Vector3(0f, 0.4f, 0f), Vector3.one, mStone, default, true);
             Shape(shCyl, "Water", well, new Vector3(0f, 0.75f, 0f), new Vector3(1.8f, 0.05f, 1.8f), mWater);
             foreach (float s in new[] { -1f, 1f })
@@ -300,7 +306,11 @@ namespace LanternCove.EditorTools
             for (int i = 0; i < 8; i++)
             {
                 var p = plaza + Random2() * 15f;
-                if ((p - plaza).magnitude < 4f) continue;
+                if ((p - plaza).magnitude < 5.5f) continue;
+                bool onMarket = false;
+                foreach (var m in MarketSpots) if ((p - m).magnitude < 3.6f) onMarket = true;
+                if (onMarket) continue;
+                if ((p - new Vector2(v.x + 2.5f, v.y - 10.5f)).magnitude < 5f) continue;   // keep the spawn view clear
                 if (R() < 0.5f)
                 {
                     var pot = Shape(Msh("Pot", () => CozyMeshes.RoundedCylinder(0.22f, 0.32f, 0.05f, 18, -0.02f)), "Pot", village, Ground(p) + Vector3.up * 0.15f, Vector3.one * 1.3f, mCoral, default, true);
@@ -315,9 +325,9 @@ namespace LanternCove.EditorTools
                 }
             }
 
-            // Spawn: at the land end of the dock, looking out to sea.
-            spawnYaw = 180f;
-            return Ground(v.x + 0.4f, startZ + 4f) + Vector3.up * 0.1f;
+            // Spawn: on the village square, looking at the lantern tree; the dock is behind you.
+            spawnYaw = -14f;
+            return Ground(v.x + 2.5f, v.y - 10.5f) + Vector3.up * 0.1f;
         }
 
         static void BuildDock(Transform parent, Vector3 start, float length, List<Light> lanterns)
@@ -366,6 +376,7 @@ namespace LanternCove.EditorTools
 
         static Light LanternPost(Transform parent, Vector3 basePos)
         {
+            if (Island.VillageOnly) return LampPost(parent, basePos);
             var post = new GameObject("LanternPost").transform;
             post.SetParent(parent, false);
             post.localPosition = basePos;
@@ -1326,11 +1337,11 @@ namespace LanternCove.EditorTools
             for (int i = 0; i < 22; i++)
             {
                 var p = Island.Pond + Random2() * (Island.PondRadius - 3f);
-                if ((p - Island.Pond).magnitude < 5f) continue;
+                if ((p - Island.Pond).magnitude < Island.PondRadius * 0.33f) continue;
                 Pad(new Vector3(p.x, Island.PondLevel + 0.03f, p.y));
             }
             int river = 0;
-            for (int tries = 0; tries < 3000 && river < 14; tries++)
+            for (int tries = 0; !Island.VillageOnly && tries < 3000 && river < 14; tries++)
             {
                 var p = new Vector2(R(100f, 250f), R(70f, 130f));
                 float d = Island.DistToPolyline(p, Island.River, out float along);
@@ -1387,7 +1398,7 @@ namespace LanternCove.EditorTools
             var clouds = new GameObject("Clouds").transform;
             clouds.SetParent(world, false);
             var variants = new Mesh[3];
-            var puff = CozyMeshes.Blob(2, 0f, 0, 0.7f);
+            var puff = CozyMeshes.Blob(1, 0f, 0, 0.7f);
             for (int k = 0; k < variants.Length; k++)
             {
                 var parts = new List<CozyMeshes.Part>();
@@ -1446,11 +1457,11 @@ namespace LanternCove.EditorTools
                 for (int k = 0; k < 4; k++) homes.Add(c + Random2() * 15f);
             foreach (var h in homes)
             {
-                if (Island.Height(h.x, h.y) < 0.8f) continue;
+                if (Island.Height(h.x, h.y) < 0.8f || Island.WaterAt(h.x, h.y, out _) != WaterZone.None) continue;
                 var bf = new GameObject("Butterfly").transform;
                 bf.SetParent(life, false);
                 bf.position = Ground(h) + Vector3.up * 0.8f;
-                Shape(shBall, "Body", bf, Vector3.zero, new Vector3(0.05f, 0.05f, 0.18f), mWoodDark);
+                Shape(shBallLow, "Body", bf, Vector3.zero, new Vector3(0.05f, 0.05f, 0.18f), mWoodDark);
                 var mat = wingMats[rng.Next(wingMats.Length)];
                 var wl = new GameObject("WingL").transform; wl.SetParent(bf, false);
                 var wr = new GameObject("WingR").transform; wr.SetParent(bf, false);
@@ -1469,9 +1480,9 @@ namespace LanternCove.EditorTools
                 var gull = new GameObject("Gull").transform;
                 gull.SetParent(life, false);
                 gull.position = new Vector3(c.x, 18f, c.y);
-                Shape(shBall, "Body", gull, Vector3.zero, new Vector3(0.22f, 0.2f, 0.55f), mWhite, default, true);
-                Shape(shBall, "Head", gull, new Vector3(0f, 0.08f, 0.27f), Vector3.one * 0.18f, mWhite, default, true);
-                Shape(shBall, "Beak", gull, new Vector3(0f, 0.06f, 0.39f), new Vector3(0.05f, 0.04f, 0.1f), mYellow);
+                Shape(shBallLow, "Body", gull, Vector3.zero, new Vector3(0.22f, 0.2f, 0.55f), mWhite, default, true);
+                Shape(shBallLow, "Head", gull, new Vector3(0f, 0.08f, 0.27f), Vector3.one * 0.18f, mWhite, default, true);
+                Shape(shBallLow, "Beak", gull, new Vector3(0f, 0.06f, 0.39f), new Vector3(0.05f, 0.04f, 0.1f), mYellow);
                 var wl = new GameObject("WingL").transform; wl.SetParent(gull, false); wl.localPosition = new Vector3(-0.08f, 0.05f, 0f);
                 var wr = new GameObject("WingR").transform; wr.SetParent(gull, false); wr.localPosition = new Vector3(0.08f, 0.05f, 0f);
                 Shape(shCube, "W", wl, new Vector3(-0.45f, 0f, 0f), new Vector3(0.9f, 0.04f, 0.28f), mWhite, default, true);
@@ -1484,8 +1495,7 @@ namespace LanternCove.EditorTools
             }
 
             var jf = life.gameObject.AddComponent<JumpingFish>();
-            jf.fishMaterial = mFish;
-            jf.outlineMaterial = mOutline;
+            jf.fishModels = AssetDatabase.LoadAssetAtPath<FishModels>(FishLibraryBuilder.AssetPath);
         }
 
         // ======================================================================= first-person viewmodel
@@ -1498,39 +1508,24 @@ namespace LanternCove.EditorTools
             rodPivot.localPosition = new Vector3(0.33f, -0.36f, 0.55f);
             rodPivot.localEulerAngles = new Vector3(-24f, 0f, 0f);
 
-            var parts = new List<GameObject>();
-            parts.Add(Shape(Msh("RodHandle", () => CozyMeshes.RoundedCylinder(0.028f, 0.24f, 0.015f, 12)), "Handle", rodPivot, new Vector3(0f, 0f, 0.02f), Vector3.one, mWood, new Vector3(90f, 0f, 0f), true));
-            parts.Add(Shape(shCyl, "Grip", rodPivot, new Vector3(0f, 0f, 0.1f), new Vector3(0.075f, 0.05f, 0.075f), mWoodDark, new Vector3(90f, 0f, 0f), true));
-            var reel = Shape(shBall, "Reel", rodPivot, new Vector3(0f, -0.07f, 0.05f), new Vector3(0.06f, 0.09f, 0.09f), mCoral, default, true);
-            parts.Add(reel);
             crank = new GameObject("Crank").transform;
             crank.SetParent(rodPivot, false);
-            crank.localPosition = new Vector3(0.045f, -0.07f, 0.05f);
-            parts.Add(Shape(shCube, "Arm", crank, new Vector3(0.01f, 0.03f, 0f), new Vector3(0.012f, 0.06f, 0.012f), mWoodDark));
-            parts.Add(Shape(shBall, "Knob", crank, new Vector3(0.022f, 0.06f, 0f), Vector3.one * 0.022f, mYellow));
-            parts.Add(Shape(shRodLathe, "Rod", rodPivot, new Vector3(0f, 0f, 0.15f), new Vector3(0.75f, 0.55f, 0.75f), mCoral, new Vector3(90f, 0f, 0f), true));
+            crank.localPosition = new Vector3(0.04f, -0.078f, 0.066f);
+            // the paws, the raincoat sleeves, the rod and the reel (ArtSource/rod.py); RodRig finds the parts by name
+            foreach (var m in ModelMeshes("RodView"))
+            {
+                string n = m.name.Substring(m.name.IndexOf('_') + 1);
+                var part = new GameObject(n);
+                part.transform.SetParent(n == "CrankArm" ? crank : rodPivot, false);
+                part.AddComponent<MeshFilter>().sharedMesh = m;
+                part.AddComponent<MeshRenderer>().sharedMaterials = new[] { n switch { "RodBlank" => mRod, "RodWraps" => mRodWrap, "TipBead" => mRodTip, _ => mVertex }, mOutline };
+                NoShadow(part);
+            }
             float tipZ = 0.15f + 2.87f * 0.55f;
-            for (int i = 1; i <= 3; i++)
-                parts.Add(Shape(shRope, "Guide", rodPivot, new Vector3(0f, -0.02f, 0.15f + i * 0.38f), Vector3.one * 0.12f, mWoodDark, new Vector3(0f, 0f, 90f)));
-            parts.Add(Shape(shBall, "TipBead", rodPivot, new Vector3(0f, 0f, tipZ), Vector3.one * 0.03f, mYellow));
             rodTip = new GameObject("RodTip").transform;
             rodTip.SetParent(rodPivot, false);
             rodTip.localPosition = new Vector3(0f, 0f, tipZ);
-
-            // Paws and raincoat sleeves.
-            parts.Add(Shape(shBall, "PawR", rodPivot, new Vector3(0.005f, -0.01f, 0.0f), new Vector3(0.1f, 0.095f, 0.12f), mFur, default, true));
-            // Fingers curled round the handle, a thumb on top, and pads.
-            for (int f = 0; f < 3; f++)
-                parts.Add(Shape(shBall, "FingerR", rodPivot, new Vector3(-0.035f, -0.03f + f * 0.0f, -0.035f + f * 0.035f), new Vector3(0.045f, 0.05f, 0.04f), mFur, new Vector3(0f, 0f, 20f), true));
-            parts.Add(Shape(shBall, "ThumbR", rodPivot, new Vector3(-0.015f, 0.045f, 0.035f), new Vector3(0.04f, 0.035f, 0.065f), mFur, new Vector3(-10f, 0f, 0f), true));
-            parts.Add(Shape(shBall, "PadR", rodPivot, new Vector3(0.045f, -0.02f, 0.03f), new Vector3(0.03f, 0.03f, 0.03f), Toon("Pad", new Color(0.9f, 0.62f, 0.62f))));
-            parts.Add(Shape(shBall, "SleeveR", rodPivot, new Vector3(0.05f, -0.09f, -0.17f), new Vector3(0.15f, 0.15f, 0.3f), mYellow, new Vector3(20f, -12f, 0f), true));
-            parts.Add(Shape(shRope, "CuffR", rodPivot, new Vector3(0.03f, -0.05f, -0.06f), new Vector3(0.62f, 0.62f, 0.62f), mCream, new Vector3(-70f, -12f, 0f)));
-            parts.Add(Shape(shBall, "PawL", rodPivot, new Vector3(-0.02f, -0.015f, 0.2f), new Vector3(0.085f, 0.08f, 0.1f), mFur, default, true));
-            for (int f = 0; f < 3; f++)
-                parts.Add(Shape(shBall, "FingerL", rodPivot, new Vector3(0.025f, -0.035f, 0.17f + f * 0.03f), new Vector3(0.038f, 0.042f, 0.034f), mFur, new Vector3(0f, 0f, -20f), true));
-            parts.Add(Shape(shBall, "SleeveL", rodPivot, new Vector3(-0.14f, -0.11f, 0.06f), new Vector3(0.13f, 0.13f, 0.3f), mYellow, new Vector3(25f, 40f, 0f), true));
-            foreach (var p in parts) NoShadow(p);
+            rodPivot.gameObject.AddComponent<RodLook>();
             return rodPivot;
         }
 
@@ -1540,7 +1535,8 @@ namespace LanternCove.EditorTools
         {
             mTerrain = Toon("Terrain", Color.white, rim: 0.08f, vcol: 1f, ambient: 0.45f);
             mVertex = Toon("VertexToon", Color.white, rim: 0.15f, vcol: 1f);
-            mVertexWind = Toon("Foliage", Color.white, rim: 0.3f, vcol: 1f, wind: 0.35f, ramp: 0.18f, rimColor: Palette.GrassLight);
+            mVertexWind = Toon("Foliage", Color.white, rim: 0.3f, vcol: 1f, wind: 0.35f, ramp: 0.18f, rimColor: Palette.GrassLight, twoSided: true);
+            mVertexBoth = Toon("VertexBoth", Color.white, rim: 0.15f, vcol: 1f, twoSided: true);
             mGrass = Toon("Grass", Color.white, rim: 0.0f, vcol: 1f, wind: 0.9f, twoSided: true, ambient: 0.35f);
             mCloud = Toon("Cloud", Color.white, rim: 0.45f, vcol: 1f, ambient: 0.7f, shadowTint: Palette.CloudShadow, ramp: 0.2f);
             mPuff = Toon("SmokePuff", Palette.White, rim: 0.4f, ambient: 0.6f, shadowTint: Palette.CloudShadow);
@@ -1557,6 +1553,9 @@ namespace LanternCove.EditorTools
             mRoofDark = Toon("RoofDark", Palette.RoofDark, rim: 0.2f);
             mStone = Toon("Stone", Palette.Rock, rim: 0.15f);
             mCream = Toon("Cream", Palette.Cream, rim: 0.15f);
+            mRod = Toon("RodBlank", Color.white, rim: 0.25f, spec: 0.35f);
+            mRodWrap = Toon("RodWrap", Color.white, rim: 0.2f, spec: 0.2f);
+            mRodTip = Toon("RodTip", Color.white, rim: 0.3f, spec: 0.3f);
             mCoral = Toon("Coral", Palette.Coat, rim: 0.2f, spec: 0.25f);
             mYellow = Toon("Raincoat", Palette.Raincoat, rim: 0.25f, spec: 0.18f);
             mAwningA = Toon("AwningA", Palette.Roof, rim: 0.2f);
@@ -1574,13 +1573,13 @@ namespace LanternCove.EditorTools
 
             mOutline = Mat("Outline", "LanternCove/CozyOutline");
             mOutline.SetColor("_OutlineColor", OutlineInk);
-            mOutline.SetFloat("_OutlineWidth", 4f);
+            mOutline.SetFloat("_OutlineWidth", 2.2f);
             mOutline.SetFloat("_FarWidthScale", 0.4f);
             mOutline.SetFloat("_FarDistance", 70f);
             mOutline.SetFloat("_WindStrength", 0f);
             mOutlineFoliage = Mat("OutlineFoliage", "LanternCove/CozyOutline");
             mOutlineFoliage.SetColor("_OutlineColor", OutlineInk);
-            mOutlineFoliage.SetFloat("_OutlineWidth", 3.5f);
+            mOutlineFoliage.SetFloat("_OutlineWidth", 1.9f);
             mOutlineFoliage.SetFloat("_FarWidthScale", 0.3f);
             mOutlineFoliage.SetFloat("_FarDistance", 60f);
             mOutlineFoliage.SetFloat("_VertexColorAmount", 1f);
@@ -1625,6 +1624,7 @@ namespace LanternCove.EditorTools
             m.SetFloat("_WindSpeed", 1.6f);
             m.SetFloat("_Cull", twoSided ? 0f : 2f);
             m.enableInstancing = true;
+            Paint(m, name);
             return m;
         }
 
@@ -1639,10 +1639,10 @@ namespace LanternCove.EditorTools
             shRope = CozyMeshes.Save(CozyMeshes.Torus(0.16f, 0.035f, 24, 8), "RopeRing");
             shBarrel = CozyMeshes.Save(CozyMeshes.RoundedCylinder(0.3f, 0.8f, 0.06f, 20, 0.06f), "Barrel");
             shLily = CozyMeshes.Save(CozyMeshes.RoundedCylinder(0.45f, 0.05f, 0.02f, 18), "LilyPad");
-            shRodLathe = CozyMeshes.Save(CozyMeshes.Lathe(new[]
-            {
-                new Vector2(0.032f, 0f), new Vector2(0.026f, 1f), new Vector2(0.018f, 2.2f), new Vector2(0.012f, 2.85f), new Vector2(0.0001f, 2.87f),
-            }, 8, true, false), "RodShaft");
+            var shaft = new List<Vector2>();        // many rings, so it bends in a curve (RodRig)
+            for (int i = 0; i <= 28; i++) { float y = 2.85f * i / 28f; shaft.Add(new Vector2(Mathf.Lerp(0.032f, 0.012f, i / 28f), y)); }
+            shaft.Add(new Vector2(0.0001f, 2.87f));
+            shRodLathe = CozyMeshes.Save(CozyMeshes.Lathe(shaft.ToArray(), 10, true, false), "RodShaft");
             shTower = CozyMeshes.Save(CozyMeshes.Lathe(new[]
             {
                 new Vector2(1.6f, 0f), new Vector2(1.5f, 0.3f), new Vector2(1.45f, 0.6f), new Vector2(1.05f, 7.5f), new Vector2(0.0001f, 7.5f),
@@ -1670,13 +1670,17 @@ namespace LanternCove.EditorTools
         {
             return Msh(detailed.name + "_Hull", () =>
             {
-                var src = detailed.vertices;
-                int n = Mathf.Min(42, src.Length);
-                var v = new Vector3[n];
-                System.Array.Copy(src, v, n);
+                // the outermost corner of the whole model in 60 directions (a convex collider takes it from there)
+                var src = detailed.vertices; var v = new List<Vector3>();
+                for (int k = 0; k < 60; k++)
+                {
+                    float y = 1f - (k + 0.5f) / 30f, a = k * 2.39996f, r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y)), far = float.MinValue; var d = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r); var at = Vector3.zero;
+                    foreach (var p in src) { float s = Vector3.Dot(p, d); if (s > far) { far = s; at = p; } }
+                    if (!v.Contains(at)) v.Add(at);
+                }
                 var t = new List<int>();
-                for (int i = 1; i + 1 < n; i++) { t.Add(0); t.Add(i); t.Add(i + 1); }
-                var m = new Mesh { vertices = v };
+                for (int i = 1; i + 1 < v.Count; i++) { t.Add(0); t.Add(i); t.Add(i + 1); }
+                var m = new Mesh { vertices = v.ToArray() };
                 m.SetTriangles(t, 0);
                 m.RecalculateBounds();
                 return m;

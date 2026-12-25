@@ -5,7 +5,8 @@ namespace LanternCove
     /// Every few seconds a little fish leaps out of whatever water is near the player: life between bites.
     public class JumpingFish : MonoBehaviour
     {
-        public Material fishMaterial;
+        static readonly string[] kinds = { "Sunny Minnow", "Pebble Perch", "Rust Carp", "Snowball Smelt" };
+        public FishModels fishModels;
         public Material outlineMaterial;
         public Vector2 interval = new Vector2(4f, 9f);
         public float minRange = 8f, maxRange = 30f;
@@ -18,23 +19,16 @@ namespace LanternCove
         {
             fish = new GameObject("LeapingFish").transform;
             fish.SetParent(transform, false);
-            var mpb = new MaterialPropertyBlock();
-            void Part(PrimitiveType type, Vector3 pos, Vector3 scale, Color c)
-            {
-                var go = GameObject.CreatePrimitive(type);
-                Destroy(go.GetComponent<Collider>());
-                go.transform.SetParent(fish, false);
-                go.transform.localPosition = pos;
-                go.transform.localScale = scale;
-                var r = go.GetComponent<Renderer>();
-                r.sharedMaterials = outlineMaterial != null ? new[] { fishMaterial, outlineMaterial } : new[] { fishMaterial };
-                mpb.SetColor("_BaseColor", c);
-                r.SetPropertyBlock(mpb);
-            }
-            Part(PrimitiveType.Sphere, Vector3.zero, new Vector3(0.22f, 0.26f, 0.42f), Palette.FishCarp);
-            Part(PrimitiveType.Sphere, new Vector3(0f, 0f, -0.26f), new Vector3(0.04f, 0.2f, 0.16f), Palette.Lantern);
-            Part(PrimitiveType.Sphere, new Vector3(0.08f, 0.05f, 0.13f), Vector3.one * 0.07f, Palette.Eye);
-            Part(PrimitiveType.Sphere, new Vector3(-0.08f, 0.05f, 0.13f), Vector3.one * 0.07f, Palette.Eye);
+            if (fishModels != null)
+                foreach (var n in kinds)
+                {
+                    var f = FishTable.Find(n);
+                    var go = fishModels.Build(f, n, false, 0, false);
+                    if (go == null) continue;
+                    go.transform.SetParent(fish, false);
+                    go.transform.localScale = Vector3.one * 0.9f;
+                    go.SetActive(false);
+                }
             fish.gameObject.SetActive(false);
             timer = Random.Range(interval.x, interval.y);
         }
@@ -64,6 +58,8 @@ namespace LanternCove
                 to = from + new Vector3(dir.x, 0f, dir.y);
                 t = 0f;
                 fish.gameObject.SetActive(true);
+                int pick = Random.Range(0, Mathf.Max(1, fish.childCount));
+                for (int k = 0; k < fish.childCount; k++) fish.GetChild(k).gameObject.SetActive(k == pick);
                 FxLibrary.Splash(from, 0.5f);
                 AudioHub.Play(AudioHub.Plop, 0.25f, 1.4f);
                 return;

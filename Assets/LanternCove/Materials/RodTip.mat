@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: RodTip
+  m_Shader: {fileID: 4800000, guid: b24cd8887e4d8341ea52b9c3a1281eb1, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Detail:
+        m_Texture: {fileID: 18700000, guid: 3899516cc5d62084eac61570c30ef864, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AmbientStrength: 0.4
+    - _Cull: 2
+    - _DetailLayer: 9
+    - _DetailLocal: 0
+    - _DetailMode: 0
+    - _DetailScale: 1
+    - _DetailStrength: 0
+    - _FormShade: 0.16
+    - _RampSmooth: 0.12
+    - _RampThreshold: 0.05
+    - _RimPower: 3
+    - _RimStrength: 0.3
+    - _SpecSize: 0.965
+    - _SpecStrength: 0.3
+    - _Variation: 0.05
+    - _VertexColorAmount: 0
+    - _WindSpeed: 1.6
+    - _WindStrength: 0
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _RimColor: {r: 1, g: 0.96, b: 0.88, a: 1}
+    - _ShadowTint: {r: 0.66, g: 0.62, b: 0.9, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

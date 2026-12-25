@@ -26,21 +26,7 @@ Shader "LanternCove/CozyWater"
     {
         Tags { "RenderType" = "Transparent" "Queue" = "Transparent-10" "RenderPipeline" = "UniversalPipeline" }
 
-        Pass
-        {
-            Name "ForwardWater"
-            Tags { "LightMode" = "UniversalForward" }
-            Blend SrcAlpha OneMinusSrcAlpha
-            ZWrite Off
-            Cull Back
-
-            HLSLPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_fog
-
+        HLSLINCLUDE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
@@ -52,7 +38,25 @@ Shader "LanternCove/CozyWater"
             // Globals from Weather / DayCycle (Waves.cs).
             float4 _LC_WindDir;
             float _LC_WaveAmp;
+            float4 _LC_Swell;      // xy direction, z metres: the giant waves of the Stormy Seas
+            float4 _LC_Isles[8];   // xy centre, z radius: the sea is calmer in the lee of the land (Waves.Shelter)
             float _LC_Whitecaps;
+            float _LC_Time;        // the game's clock, so floating things ride the very same waves
+            float4x4 _LC_BoatInv;  // the player's boat (Boat.cs): world to boat
+            float4 _LC_BoatSize;   // half length, half width, rail height, 1 = there is one
+
+            // No water inside the boat: cuts the surface away within the hull (the shape in ArtSource/boats.py).
+            void CutBoat(float3 ws)
+            {
+                if (_LC_BoatSize.w < 0.5) return;
+                float3 l = mul(_LC_BoatInv, float4(ws, 1)).xyz;
+                float t = l.z / _LC_BoatSize.x, a = abs(t);
+                if (a >= 1.0 || abs(l.x) > _LC_BoatSize.y) return;
+                float e = pow(a, 2.4), top = _LC_BoatSize.z + (t > 0 ? 0.36 : 0.12) * e, keel = -0.38 + 0.14 * e;
+                float w = _LC_BoatSize.y * pow(saturate(1.0 - (t > 0 ? pow(a, 2.8) : 0.62 * a * a * a * a)), 0.8) + 0.02;
+                w *= pow(saturate((l.y - keel) / (top - keel)), 0.375);
+                if (abs(l.x) < w && l.y < top + 1.6) discard;
+            }
 
             struct Attributes { float4 positionOS : POSITION; };
 
@@ -67,8 +71,17 @@ Shader "LanternCove/CozyWater"
                 float restY : TEXCOORD5;
             };
 
+            // same as Waves.Shelter: 0 at the shore, 1 out at sea
+            float Shelter(float2 p)
+            {
+                float s = 1.0;
+                [unroll] for (int i = 0; i < 8; i++) if (_LC_Isles[i].z > 0.0) s = min(s, smoothstep(0.0, 1.0, saturate((distance(p, _LC_Isles[i].xy) - _LC_Isles[i].z - 6.0) / 60.0)));
+                return s;
+            }
+
             float Hash21(float2 p)
             {
+                p = p - 289.0 * floor(p / 289.0);      // small numbers: the hash runs out of digits a kilometre out
                 p = frac(p * float2(123.34, 456.21));
                 p += dot(p, p + 45.32);
                 return frac(p.x * p.y);
@@ -127,9 +140,10 @@ Shader "LanternCove/CozyWater"
             {
                 Varyings o;
                 float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                float t = _Time.y;
+                float t = _LC_Time > 0 ? _LC_Time : _Time.y;
 
                 float amp = _LC_WaveAmp > 0.0 ? _LC_WaveAmp : _WaveHeight;
+                if (amp > 0.26) amp = lerp(0.26, amp, Shelter(positionWS.xz));
                 if (positionWS.y > 1.0) amp *= 0.18;                       // raised pond / crater lake: calm
                 float dist = length(positionWS.xz - _WorldSpaceCameraPos.xz);
                 amp *= saturate(1.0 - (dist - 110.0) / 60.0);               // fade before the coarse far ring
@@ -141,10 +155,12 @@ Shader "LanternCove/CozyWater"
                 Gerstner(p, Rot(wind, 28),  15.0, amp * 0.55, 1.10, 0.35, t, disp, tangent, binormal);
                 Gerstner(p, Rot(wind, -34), 10.0, amp * 0.35, 1.25, 0.35, t, disp, tangent, binormal);
                 Gerstner(p, Rot(wind, 62),   7.5, amp * 0.20, 1.40, 0.35, t, disp, tangent, binormal);
+                float swell = positionWS.y > 1.0 ? 0.0 : _LC_Swell.z * saturate(1.0 - (dist - 110.0) / 60.0);
+                if (swell > 0.001) Gerstner(p, _LC_Swell.xy, 46.0, swell, 1.25, 0.0, t, disp, tangent, binormal);
 
                 o.restY = positionWS.y;
                 positionWS += disp;
-                o.crest = amp > 1e-4 ? disp.y / (amp * 1.6) : 0.0;
+                o.crest = amp > 1e-4 ? disp.y / (amp * 1.6 + swell * 0.8) : 0.0;
                 o.normalWS = normalize(cross(binormal, tangent));
                 o.positionWS = positionWS;
                 o.positionCS = TransformWorldToHClip(positionWS);
@@ -153,9 +169,51 @@ Shader "LanternCove/CozyWater"
                 return o;
             }
 
+        ENDHLSL
+
+        // In the giant swell near waves must hide the ones behind them. Collapses to nothing on calm water,
+        // so things drawn just under the surface still show through there.
+        Pass
+        {
+            Name "SwellDepth"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+            ZWrite On
+            ColorMask 0
+            Cull Back
+            Offset 1, 1
+
+            HLSLPROGRAM
+            #pragma vertex vertDepth
+            #pragma fragment fragDepth
+            Varyings vertDepth(Attributes v)
+            {
+                Varyings o = vert(v);
+                if (_LC_Swell.z < 0.15) o.positionCS = float4(2, 2, 2, 1);
+                return o;
+            }
+            half4 fragDepth(Varyings i) : SV_Target { CutBoat(i.positionWS); return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ForwardWater"
+            Tags { "LightMode" = "UniversalForward" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fog
+
             half4 frag(Varyings i) : SV_Target
             {
-                float t = _Time.y;
+                CutBoat(i.positionWS);
+                float t = _LC_Time > 0 ? _LC_Time : _Time.y;
                 float2 uv = i.screenPos.xy / i.screenPos.w;
                 float sceneDepth = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
                 float waterDepth = i.screenPos.w;
