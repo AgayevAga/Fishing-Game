@@ -280,6 +280,7 @@ namespace LanternCove.EditorTools
             }
             if (Spot(v + new Vector2(-21f, -13f), 8f, LanternCove.Ground.Sand, 2.6f, out var fire, 2f))
             {
+                fire += new Vector2(2f, 1.8f);      // up the beach: the sea used to wash over one of the logs
                 var f = Prop("Campfire", Campfire, Ground(fire), R(0f, 360f));
                 Flame(f.transform, new Vector3(0f, 0.1f, 0f), new Vector3(0.75f, 0.95f, 0.75f));
                 NoShadow(Shape(dBall, "Embers", f.transform, new Vector3(0f, 0.1f, 0f), new Vector3(0.42f, 0.1f, 0.42f), mLantern));

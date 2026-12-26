@@ -77,7 +77,7 @@ namespace LanternCove
                 With(S("Steady Reel", "Strains less, and fish run slower", "It waits for you. Most things don't.", 4, 70, b: 2), s => { s.arc = 0.22f; s.slow = 0.07f; }),
                 With(S("Clockwork Reel", "The calmest line, the slowest runs", "It ticks like the clock in an empty house.", 6, 120, g: 1, b: 2), s => { s.arc = 0.3f; s.slow = 0.14f; }),
             } },
-            new BenchTrack { id = "line", name = "Line", what = "How long you can pull while it's red.", steps = new[]
+            new BenchTrack { id = "line", name = "Line", what = "Holds longer while it's red.", steps = new[]
             {
                 S("Thin Line", "Snaps after 3 s in the red", "More hope than line."),
                 With(S("Twisted Line", "Snaps after 1.6 s in the red", "Two thin lines make a better one.", 0, 12, r: 2), s => s.strain = 1),

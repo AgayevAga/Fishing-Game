@@ -87,6 +87,8 @@ namespace LanternCove
             for (float t = 0f; t < 4f && !(pc.OnGround && t > 0.5f); t += Time.deltaTime) yield return null;
             if (cs == null || pc.Swimming) { hearing = false; yield break; }
             yield return Clear(cs); Survey(pc.transform.position, pc.transform.right, 16f);
+            // most of them are caught off a springy bubble: step down from it first, or you stand in its dome
+            foreach (var pad in FindObjectsByType<BubblePad>()) { var off = Flat(pc.transform.position - pad.transform.position); float wide = pad.transform.lossyScale.x + 0.9f; if (off.magnitude < wide) { pc.Warp(Spot(pad.transform.position, off.sqrMagnitude > 0.04f ? off : pc.transform.forward, wide + 0.3f) + Vector3.up * 0.1f, pc.transform.eulerAngles.y); break; } }
             var y = Enter(cs, pc.transform.position + pc.transform.forward * 4f); side = pc.transform.right; y.Ahead(); y.Feel(Mood.Calm).Do(Gest.Gasp, 1.1f);
             cs.Look(Cutscene.Tone.Gold); Medium(cs, y, y.Feet + y.Front * 4f + Vector3.up);
             // what is left of it goes round your head while it speaks
