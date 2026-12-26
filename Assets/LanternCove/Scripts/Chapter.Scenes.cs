@@ -87,7 +87,7 @@ namespace LanternCove
             for (int i = 0; i < n; i++)
             {
                 var g = FishingController.I.BuildFish(FishTable.Find("Sunny Minnow")); g.transform.SetParent(props, false); g.transform.localScale = Vector3.one * 0.62f;
-                g.transform.SetPositionAndRotation(at + Quaternion.Euler(0f, yaw, 0f) * new Vector3((i - (n - 1) * 0.5f) * 0.15f, 0.14f, 0f), Quaternion.Euler(0f, yaw + 80f + i * 9f % 25f, 84f));
+                g.transform.SetPositionAndRotation(at + Quaternion.Euler(0f, yaw, 0f) * new Vector3((i - (n - 1) * 0.5f) * 0.15f, 0.14f, 0f), Quaternion.Euler(0f, yaw + 80f + i * 9f % 25f, 88f)); Pile.Lay(g.transform, at.y + 0.075f);
             }
         }
 
@@ -285,16 +285,16 @@ namespace LanternCove
             var til = Cast("Tilda").At(Ring(-70f), fire); til.Feel(Mood.Happy); var mar = Cast("Marlow").At(Ring(-102f), fire); mar.Feel(Mood.Happy);
             foreach (var p in Puppet.All) p.Look(fire + Vector3.up * 0.7f);
             // the wish itself, heaped up by the fire
-            var heap = Puppet.Ground(fire + open * 1.5f + Vector3.Cross(Vector3.up, open) * 0.4f);
-            for (int i = 0; i < 18; i++)
+            var heap = Pile.Bare(Puppet.Ground(fire + open * 1.7f), fire, 0.6f); var pileUp = new Pile(heap);
+            for (int i = 0; i < (Wish == 1 ? 34 : 60); i++)
             {
-                float a = i * 2.4f, r = 0.1f + 0.034f * i; var p = heap + Quaternion.Euler(0f, a * 57f, 0f) * Vector3.forward * r + Vector3.up * (0.12f + Mathf.Max(0f, 0.5f - r * 0.75f));
+                float wide = Mathf.Lerp(0.66f, 0.42f, i / (Wish == 1 ? 34f : 60f));
                 if (Wish == 1)
                 {
                     var f = FishTable.Find(i % 3 == 0 ? "Sea Bream" : i % 3 == 1 ? "Sunny Minnow" : "Pebble Perch"); if (f == null) continue;
-                    var g = FishingController.I.BuildFish(f); g.transform.SetParent(props, false); g.transform.position = p; g.transform.rotation = Quaternion.Euler(0f, a * 80f, 82f); g.transform.localScale = Vector3.one * 0.9f;
+                    var g = FishingController.I.BuildFish(f); g.transform.SetParent(props, false); g.transform.localScale = Vector3.one * 0.9f; pileUp.Drop(g.transform, 88f, wide);
                 }
-                else PropKit.Part(props, PrimitiveType.Cylinder, p, new Vector3(0.34f, 0.035f, 0.34f), new Vector3(i * 17f % 24f, a * 60f, 0f), Palette.Lantern);
+                else pileUp.Drop(PropKit.Part(props, PrimitiveType.Cylinder, heap, new Vector3(0.27f, 0.026f, 0.27f), Vector3.zero, Palette.Lantern).transform, 0f, wide, 0.004f);
             }
             if (Wish == 1) { Hold(jun, Loaf(0.85f), new Vector3(-0.1f, -0.01f, 0.03f)); foreach (var p in new[] { fen, nib, y }) Hold(p, Loaf(0.55f), new Vector3(-0.075f, 0f, 0.01f)); }
 

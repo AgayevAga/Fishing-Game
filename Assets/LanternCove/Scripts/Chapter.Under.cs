@@ -280,7 +280,7 @@ namespace LanternCove
             }
             // the pot, and three sprats that are mostly tail
             PropKit.Part(set, PrimitiveType.Sphere, new Vector3(-1.3f, top + 0.17f, -0.22f), new Vector3(0.42f, 0.36f, 0.42f), Vector3.zero, new Color(0.88f, 0.42f, 0.38f)); PropKit.Part(set, PrimitiveType.Sphere, new Vector3(-1.3f, top + 0.38f, -0.22f), Vector3.one * 0.08f, Vector3.zero, new Color(0.98f, 0.9f, 0.7f)); PropKit.Part(set, PrimitiveType.Capsule, new Vector3(-1.05f, top + 0.2f, -0.22f), new Vector3(0.08f, 0.13f, 0.08f), new Vector3(0f, 0f, -50f), new Color(0.88f, 0.42f, 0.38f));
-            var fish = FishTable.Find(Sprat); if (fish != null && FishingController.I != null) for (int i = 0; i < 3; i++) { var g = FishingController.I.BuildFish(fish); g.transform.SetParent(set, false); g.transform.localPosition = new Vector3(-0.55f + i * 0.2f, top + 0.07f, -0.15f); g.transform.localRotation = Quaternion.Euler(0f, 90f + i * 14f, 78f); }
+            var fish = FishTable.Find(Sprat); if (fish != null && FishingController.I != null) for (int i = 0; i < 3; i++) { var g = FishingController.I.BuildFish(fish); g.transform.SetParent(set, false); g.transform.localPosition = new Vector3(-0.55f + i * 0.2f, top + 0.07f, -0.15f); g.transform.localRotation = Quaternion.Euler(0f, 90f + i * 14f, 88f); Pile.Lay(g.transform, set.TransformPoint(new Vector3(0f, top + 0.0f, 0f)).y); }
             return set;
         }
 
