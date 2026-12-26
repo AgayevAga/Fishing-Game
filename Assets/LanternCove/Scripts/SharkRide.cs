@@ -235,7 +235,19 @@ namespace LanternCove
             cam.SetPositionAndRotation(eyeP, eyeQ * jolt); pc.transform.position = eyeP - Vector3.up * pc.eyeHeight; cam.position = eyeP; carrier.position = eyeP; if (lens != null) lens.fieldOfView = Mathf.Lerp(lens.fieldOfView, Mathf.Lerp(Fov, FovFast, Mathf.InverseLerp(12f, 42f, sp)) + (finale && Air <= 0f ? -8f : 0f), K(3f, dt));
             lamp.transform.position = eyeP + eyeQ * new Vector3(0f, 0.8f, 2.5f); if (sea != null) sea.position = eyeP;
             // both paws on the grip, arms coming from under the picture
-            bool held = phase != Phase.Wait; for (int i = 0; i < 2; i++) { var h = i == 0 ? pawL : pawR; if (h == null) continue; if (h.gameObject.activeSelf != held) h.gameObject.SetActive(held); if (!held) continue; float d = i == 0 ? -1f : 1f; var g = hold.position + hold.rotation * new Vector3(d * (shark != null ? 0.13f : 0.15f), Mathf.Sin(clock * 9f + i) * 0.006f, shark != null ? -0.05f : 0f); var elbow = cam.position + cam.rotation * new Vector3(d * 0.42f, -0.95f, -0.25f); h.SetPositionAndRotation(g, Quaternion.LookRotation(g - elbow, hold.rotation * Vector3.up)); }
+            bool held = phase != Phase.Wait;
+            for (int i = 0; i < 2; i++)
+            {
+                var h = i == 0 ? pawL : pawR; if (h == null) continue; if (h.gameObject.activeSelf != held) h.gameObject.SetActive(held); if (!held) continue; float d = i == 0 ? -1f : 1f; h.localScale = Vector3.one * 1.25f;
+                if (shark == null)
+                {
+                    // the bar on the ray's saddle runs across, right through both fists
+                    var g = hold.position + hold.rotation * new Vector3(d * 0.15f, Mathf.Sin(clock * 9f + i) * 0.006f - 0.012f, 0f); var elbow = cam.position + cam.rotation * new Vector3(d * 0.42f, -0.95f, -0.25f); h.SetPositionAndRotation(g, Quaternion.LookRotation(g - elbow, hold.rotation * Vector3.up)); continue;
+                }
+                // his fin is far too wide for a fist, but its back edge is not: both paws go round that, one above the other, like on a mast
+                var edge = hold.rotation * new Vector3(0f, 0.933f, -0.361f); var at = hold.position + hold.rotation * new Vector3(-0.02f, (i == 0 ? 0.37f : 0.6f) + Mathf.Sin(clock * 9f + i) * 0.004f, i == 0 ? -0.355f : -0.44f);
+                var arm = Vector3.ProjectOnPlane(at - (cam.position + cam.rotation * new Vector3(d * 0.8f, -0.75f, -0.25f)), edge).normalized; h.SetPositionAndRotation(at, Quaternion.LookRotation(arm, Vector3.Cross(arm, edge * -d)));
+            }
         }
 
         struct Tone { public float y; public Color fog, sky; public float lit, thick; public Tone(float y, float r, float g, float b, float lit, float thick, float s) { this.y = y; fog = new Color(r, g, b); sky = new Color(r * 0.8f + s, g * 0.8f + s * 1.15f, b * 0.8f + s * 1.4f); this.lit = lit; this.thick = thick; } }

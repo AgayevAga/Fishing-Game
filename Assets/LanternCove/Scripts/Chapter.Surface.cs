@@ -16,15 +16,14 @@ namespace LanternCove
         static Vector3 SpireTip { get { var w = Volt.World(0f, 40f); return new Vector3(w.x, Mathf.Max(0f, Island.Height(w.x, w.y)) + 44f, w.y); } }
         static Vector3 Sea(Vector3 p) => new Vector3(p.x, Waves.Height(p.x, p.z), p.z);
 
-        /// You on his back, both paws in the notch: flat along him, whichever way he goes.
+        /// You on his back, close behind the fin and holding on to it, whichever way he goes.
         static void Mount(Puppet y, Shark k)
         {
             if (y == null || k == null) return; y.Let(); var back = k.Back != null ? k.Back : k.transform; var notch = k.Notch != null ? k.Notch : back; y.Ahead(); y.Neck = 24f;
-            // measured on the model: like this nothing of you is inside him, and both paws lie on the notch
-            y.PoseL = y.PoseR = new Paw(0.12f, 0.9f, 0.4f, new Vector3(-1f, 0f, 0.1f), curl: 0.55f, fingers: new Vector3(0f, 0.1f, 1f));
-            Rider.On(y, () => { if (back == null) return (y.transform.position, y.transform.rotation); y.GripL = notch.TransformPoint(new Vector3(-0.09f, -0.02f, -0.18f)); y.GripR = notch.TransformPoint(new Vector3(0.09f, -0.02f, -0.18f)); var lie = back.rotation * Quaternion.Euler(32f, 0f, 0f); var at = back.TransformPoint(new Vector3(0f, 0.08f, -0.45f));
-                // as near to the notch as the arms are long: they hold on, they do not stretch
-                var arm = y.GripR.Value - (at + lie * new Vector3(0.24f, 0.82f, 0.02f)); float on = Vector3.Dot(arm, back.forward), off2 = arm.sqrMagnitude - on * on; at += back.forward * Mathf.Clamp(on - Mathf.Sqrt(Mathf.Max(0.01f, 0.5f * 0.5f - off2)), 0f, 0.5f); return (at, lie); });
+            // measured on the model: a paw on each side of the fin, close to its back edge, fingers bent round it; the nose just clears the tip
+            y.PoseL = y.PoseR = new Paw(0.12f, 0.9f, 0.4f, new Vector3(-1f, 0f, 0.25f), curl: 0.5f, fingers: new Vector3(-0.15f, 0.35f, 1f));
+            Rider.On(y, () => { if (back == null) return (y.transform.position, y.transform.rotation); y.GripL = notch.TransformPoint(new Vector3(-0.115f, 0.2f, -0.36f)); y.GripR = notch.TransformPoint(new Vector3(0.1f, 0.2f, -0.36f)); var lie = notch.rotation * Quaternion.Euler(8f, 0f, 0f);
+                return (notch.TransformPoint(new Vector3(0f, 0.05f, -0.915f)) - lie * new Vector3(0f, 0.82f, 0f), lie); });
         }
         /// Ori's lamp and the little bottle, for as long as this scene has you.
         static Transform OnYourBack(Puppet y)

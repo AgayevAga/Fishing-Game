@@ -228,9 +228,9 @@ namespace LanternCove
         void LateUpdate()
         {
             if (line == null || rodTip == null || bobber == null) return;
-            bool show = State != FishState.Idle && State != FishState.Charging && State != FishState.Landing;
+            bool show = State != FishState.Idle && State != FishState.Charging && State != FishState.Landing, hung = onLine != null && (State == FishState.Landing || Showing) && !(Cutscene.I != null && Cutscene.I.Filming); show |= hung;
             if (line.enabled != show) line.enabled = show;
-            if (!show) return;
+            if (!show) return; if (hung) { if (line.positionCount != 20) line.positionCount = 20; CatchLine(); return; }
             Vector3 a = rodTip.position;
             bool hers = worm != null && State == FishState.Reeling; Vector3 b = hers ? worm is Whale lady ? lady.Lip : worm is SandWorm sw ? sw.Lip : worm.Mouth : bobber.position + Vector3.up * 0.1f;
             float sag;
@@ -828,10 +828,38 @@ namespace LanternCove
             fishGo = BuildFish(Hooked, HookedGolden, hookLook);
             fishGo.transform.localScale = Vector3.one * (1f + HookTier * 0.25f);
             fishGo.transform.position = fishFrom;
+            onLine = fishGo.transform; hookAt = HookSpot(fishGo, Hooked.junk);
             Go(FishState.Landing);
             AudioHub.Play(AudioHub.Splash, 1f, 0.9f);
             FxLibrary.Splash(fishFrom, 1.6f);
             PlayerController.Shake(0.25f);
+        }
+
+        // the catch hangs on the line, from the rod's tip to its mouth, until it goes into the bag
+        Transform onLine; Vector3 hookAt; bool Showing => onLine != null && State == FishState.Idle;
+
+        /// Where the hook sits in a catch, in its own space: the tip of the nose, or the top of a thing that has none.
+        static Vector3 HookSpot(GameObject go, bool thing)
+        {
+            Bounds b = default; bool any = false; var inv = go.transform.worldToLocalMatrix;
+            if (thing)
+            {
+                var top = Vector3.down * 99f; foreach (var f in go.GetComponentsInChildren<MeshFilter>()) if (f.sharedMesh != null && f.sharedMesh.isReadable) { var m = inv * f.transform.localToWorldMatrix; foreach (var v in f.sharedMesh.vertices) { var q = m.MultiplyPoint3x4(v); if (q.y > top.y) top = q; } }
+                if (top.y > -90f) return top;
+            }
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                if (r is ParticleSystemRenderer) continue; var l = r.localBounds; var m = inv * r.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++) { var v = m.MultiplyPoint3x4(l.center + Vector3.Scale(l.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1))); if (any) b.Encapsulate(v); else { b = new Bounds(v, Vector3.zero); any = true; } }
+            }
+            return !any ? Vector3.zero : thing ? new Vector3(b.center.x, b.max.y * 0.96f, b.center.z) : new Vector3(b.center.x, Mathf.Lerp(b.center.y, 0f, 0.5f), b.max.z * 0.97f);
+        }
+
+        void CatchLine()
+        {
+            Vector3 a = rodTip.position, b = onLine.TransformPoint(hookAt); int n = line.positionCount;
+            for (int i = 0; i < n; i++) { float u = i / (float)(n - 1); line.SetPosition(i, Vector3.Lerp(a, b, u) + Vector3.down * (0.02f * 4f * u * (1f - u))); }
+            line.startColor = line.endColor = Palette.Oat; line.widthMultiplier = 1f;
         }
 
         float dripIn;
@@ -843,7 +871,7 @@ namespace LanternCove
             const float dur = 0.85f;
             float t = Mathf.Clamp01(stateTime / dur);
             Vector3 to = HoldPoint;
-            Vector3 Path(float u) { float e = u * u * (3f - 2f * u); return Vector3.Lerp(fishFrom, to, e) + Vector3.up * (Mathf.Sin(u * Mathf.PI) * (1.5f + 0.06f * Vector3.Distance(fishFrom, to))); }
+            Vector3 Path(float u) { float e = u * u * (3f - 2f * u); return Vector3.Lerp(fishFrom, to, e) + Vector3.up * (Mathf.Sin(u * Mathf.PI) * (0.8f + 0.06f * Vector3.Distance(fishFrom, to))); }
             Vector3 p = Path(t);
             if (fishGo != null)
             {
@@ -870,12 +898,12 @@ namespace LanternCove
                 bool golden = HookedGolden;
                 var legendDef = HookedLegend;
                 HookedGolden = false; HookedLegend = null;
-                if (fishGo != null) StartCoroutine(ShowOff(fishGo, caught));
-                fishGo = null;
+                var prize = fishGo; fishGo = null;
                 Hooked = null;
                 Tension = 0f;
                 Progress = 0f;
                 Go(FishState.Idle);
+                if (prize != null) StartCoroutine(ShowOff(prize, caught));
                 if (legendDef != null) Legends.I?.OnLanded(legendDef, to);
                 else if (caught == Thrills.Chest) Thrills.I?.OpenChest(to);
                 else if (caught == FishTable.Bottle)
@@ -898,7 +926,7 @@ namespace LanternCove
             }
         }
 
-        /// Holds the catch up: it dangles by the mouth, kicks a few times, settles, and turns to show
+        /// Holds the catch up: it dangles from the line by its mouth, kicks a few times, settles, and turns to show
         /// its side. Then it drops into the bag at the bottom right.
         IEnumerator ShowOff(GameObject fish, FishSpecies f)
         {
@@ -910,7 +938,9 @@ namespace LanternCove
             Quaternion r0 = fish.transform.localRotation;
             Vector3 s0 = fish.transform.localScale;
             float t = 0f, swing = f.junk ? 5f : 16f, swingV = 0f, kick = 0.35f;
-            while (t < 1.7f && fish != null)
+            // it hangs by the hook: that spot keeps still, the rest of it swings below
+            Vector3 mouth = Vector3.Scale(hookAt, s0), hook = hold + Vector3.up * mouth.magnitude * 0.8f; onLine = fish.transform;
+            while (t < 1.7f && fish != null && State == FishState.Idle)
             {
                 float dt = Mathf.Min(Time.deltaTime, 0.04f);
                 t += dt;
@@ -921,12 +951,13 @@ namespace LanternCove
                 swingV += (-swing * 70f - swingV * 4.5f) * dt;
                 swing += swingV * dt;
                 float flap = f.junk ? 0f : Mathf.Sin(t * 30f) * 9f * Mathf.Max(0f, 1f - t / 1.1f);
-                fish.transform.localPosition = Vector3.Lerp(start, hold, k) + new Vector3(swing * 0.0016f, Mathf.Sin(t * 2.6f) * 0.012f, 0f);
-                fish.transform.localRotation = Quaternion.Slerp(r0, Quaternion.Euler(0f, 116f - 26f * Mathf.SmoothStep(0f, 1f, t / 1.5f) + flap, swing), k);
                 float pop = 1f + 0.14f * Mathf.Sin(Mathf.Clamp01(t / 0.32f) * Mathf.PI);
-                fish.transform.localScale = s0 * pop;
+                var hang = Quaternion.Slerp(r0, Quaternion.Euler(0f, 0f, (f.junk ? 0f : 68f) + swing) * Quaternion.Euler(0f, 116f - 26f * Mathf.SmoothStep(0f, 1f, t / 1.5f) + flap, 0f), k);
+                fish.transform.localRotation = hang; fish.transform.localScale = s0 * pop;
+                fish.transform.localPosition = Vector3.Lerp(start, hook - hang * (mouth * pop) + new Vector3(swing * 0.0008f, Mathf.Sin(t * 2.6f) * 0.012f, 0f), k);
                 yield return null;
             }
+            if (fish != null && onLine == fish.transform) onLine = null;      // off the hook
             float d = 0f;
             Vector3 from = fish != null ? fish.transform.localPosition : hold;
             Quaternion fr = fish != null ? fish.transform.localRotation : Quaternion.identity;
@@ -1001,7 +1032,7 @@ namespace LanternCove
             var pc = PlayerController.I;
             float walk = pc != null && !(Boat.I != null && Boat.I.Aboard) ? new Vector3(pc.Velocity.x, 0f, pc.Velocity.z).magnitude : 0f;
             bool deep = State == FishState.Idle && ((pc != null && pc.Swimming) || (Boat.I != null && Boat.I.Working));
-            bool away = State == FishState.Idle && (deep || stateTime > 0.7f);          // not fishing: the rod is on your back
+            bool away = State == FishState.Idle && (deep || stateTime > 0.7f) && !Showing;          // not fishing: the rod is on your back
             switch (State)
             {
                 case FishState.Charging:
@@ -1032,7 +1063,7 @@ namespace LanternCove
                     break;
                 case FishState.Landing: pitch = -72f; offset = new Vector3(0f, 0.06f, -0.1f); load = 0.5f * (1f - Mathf.Clamp01(stateTime / 0.85f)); stiff = 200f; damp = 19f; break;
                 default:
-                    pitch = -24f + Mathf.Sin(t * 1.3f) * 1.1f;
+                    pitch = -24f + Mathf.Sin(t * 1.3f) * 1.1f; if (Showing) { pitch = -60f + Mathf.Sin(t * 1.3f) * 1.1f; load = 0.16f; damp = 19f; break; }      // the catch hangs from it
                     if (pc == null || deep) break;
                     float g = pc.Gait, st = pc.Stride;
                     // walking: both paws on the grip, the rod sinks a touch after each step
@@ -1084,7 +1115,7 @@ namespace LanternCove
         {
             DropWorm();
             EndFight();
-            if (fishGo != null) { Destroy(fishGo); fishGo = null; }
+            if (fishGo != null) { Destroy(fishGo); fishGo = null; onLine = null; }
             pending = null;
             pendingNote = null;
             hookedNote = null;
