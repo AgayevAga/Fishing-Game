@@ -58,7 +58,7 @@ namespace LanternCove
             }
         }
 
-        public string Title => Part == 1 ? (Chapter.I != null ? Chapter.I.Title : "Goal: meet the village") : Tale != null ? Tale.QuestTitle : To == null || To.sunk ? "The sea goes on" : HullTooSmall ? "Goal: build " + G.Next(Tackle.Hull).name.Replace("The ", "the ") : "Goal: sail to " + (Chapter.NameOf(To) == "???" ? "the next island" : To.name);
+        public string Title => Part == 1 ? (Chapter.I != null ? Chapter.I.Title : "Goal: meet the village") : Tale != null ? Tale.QuestTitle : To == null ? "The sea goes on" : To.Boatless ? "Goal: have a look round" : HullTooSmall ? "Goal: build " + G.Next(Tackle.Hull).name.Replace("The ", "the ") : "Goal: sail to " + (Chapter.NameOf(To) == "???" ? "the next island" : To.name);
 
         public string Foot
         {
@@ -66,15 +66,16 @@ namespace LanternCove
             {
                 var b = Boat.I; var here = Isles.Here;
                 if (Part == 1) return Chapter.I != null ? Chapter.I.Foot : "";
-                if (b != null && b.Wrecked) return $"Your boat is on the bottom. {here.keeper} can raise her.";
+                if (b != null && b.Wrecked && !here.Boatless) return $"Your boat is on the bottom. {here.keeper} can raise her.";
                 if (Tale != null) return Tale.QuestFoot;
                 if (Wanted != null)
                 {
                     if (CanBuild) return $"<color=#B4442F>You have it all! See {here.keeper} at the dock.</color>";
                     return GameLoop.I != null && GameLoop.I.Coins >= Wanted.coins ? "Keep fishing: the rest comes up on the line." : $"Catch fish, sell them to {here.seller}.";
                 }
-                if (To == null || To.sunk) return "More islands are out there. She'll find them.";
-                if (b != null && b.Wrecked) return $"Your boat is on the bottom. {here.keeper} can raise her.";
+                if (To == null) return here.id == "volt" ? "No boat, and no hurry. There are people to meet, and things in the water that glow." : "More islands are out there. She'll find them.";
+                if (To.Boatless) return $"Somebody on {here.name} might have something to show you.";
+                if (b != null && b.Wrecked && !here.Boatless) return $"Your boat is on the bottom. {here.keeper} can raise her.";
                 return "It's out there somewhere.";
             }
         }

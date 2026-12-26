@@ -18,7 +18,11 @@ namespace LanternCove
         public abstract Vector3 Head { get; }
         /// Where the line ends.
         public abstract Vector3 Mouth { get; }
+        /// Pushes a point that is inside its body out to the skin: the line lies on it and never goes through.
+        public virtual Vector3 Clear(Vector3 p, float room) => p;
         public abstract void SwimTo(Vector3 p);
+        /// The moment before a leap: it gets itself ready where you can only half see it.
+        public virtual void Gather(Vector3 land) { }
         public abstract void Leap(float seconds, float height, Vector3 land);
         public abstract void Rise(Vector3 at, float seconds);
         public abstract void Beach(Vector3 at);

@@ -20,6 +20,12 @@ namespace LanternCove
 
         public Entry[] all = Array.Empty<Entry>();
         public Material skin, glow, outline;
+        /// The old whale, with her bones (Models/Whale; Whale.cs moves them).
+        public GameObject whale;
+        /// The Landlord and Biscuit, with their bones (Models/Shark; Shark.cs and Ray.cs move them).
+        public GameObject shark, ray;
+        /// Hers alone: smooth and wet, no scales.
+        public Material whaleSkin;
 
         public static FishModels I;
         Dictionary<string, Entry> map;

@@ -27,7 +27,7 @@ namespace LanternCove
 
         /// Waves taller than this only roll out at sea; round an island even a storm leaves the dock dry.
         const float Lee = 0.26f;
-        static readonly Vector4[] lands = new Vector4[8];
+        static readonly Vector4[] lands = new Vector4[12];
         public static float Shelter(float x, float z)
         {
             float s = 1f; foreach (var i in Isles.All) s = Mathf.Min(s, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Isles.Away(i, x, z) - i.radius - 6f) / 60f)));
@@ -37,7 +37,7 @@ namespace LanternCove
         public static void PushGlobals()
         {
             for (int i = 0; i < Isles.All.Length && i < lands.Length; i++) lands[i] = new Vector4(Isles.All[i].centre.x, Isles.All[i].centre.y, Isles.All[i].radius, 0f);
-            Shader.SetGlobalVectorArray("_LC_Isles", lands);
+            Shader.SetGlobalVectorArray("_LC_Lands", lands);
             Shader.SetGlobalVector("_LC_WindDir", new Vector4(WindDir.x, WindDir.y, 0f, 0f));
             Shader.SetGlobalFloat("_LC_WaveAmp", Amplitude);
             Shader.SetGlobalFloat("_LC_Time", Time.time);       // the shader's own clock starts anew with every scene

@@ -12,7 +12,7 @@ namespace LanternCove
     /// (FishTable) is a different order and tempo of the same few moves, so you learn to read them.
     public partial class FishingController
     {
-        public enum FishMove { Rest, Left, Right, Dive, Leap, TurnIn }
+        public enum FishMove { Rest, Left, Right, Dive, Leap, TurnIn, Charge, Swallow }
         public enum Tug { Bad = -1, None = 0, Good = 1, Perfect = 2 }
 
         public FishMove Move { get; private set; }
@@ -100,6 +100,7 @@ namespace LanternCove
             if (m == FishMove.Leap) { len = 1.05f; leaped = false; }
             if (m == FishMove.TurnIn) len = 1.5f;
             if (worm != null) WormMove(ref m, ref len);
+            if (Whaling && m == FishMove.Leap) { leapTo = Vector3.zero; worm.Gather(LeapTo()); }
             if (m == FishMove.Left || m == FishMove.Right) lastRun = m;
             chain = Style == FightStyle.Twin && chain == 0 && IsSide(m) ? 1 : 0;
             Move = m; moveT = 0f; moveFor = len; Answered = false; perfect = false;
@@ -140,7 +141,7 @@ namespace LanternCove
                 else { EndMove(); if (Move != FishMove.Rest) Rest(Style == FightStyle.Darter ? 0.45f : Mathf.Lerp(1.4f, 0.7f, Hooked.strength) * Random.Range(0.8f, 1.25f)); }
             }
 
-            const float tell = 0.4f;                       // a moment to feel it before it bites
+            float tell = Whaling && Move == FishMove.Leap ? 1.05f : 0.4f;      // a moment to feel it before it bites. The whale needs longer: you see the water rise
             bool pulling = moveT > tell;
             // how well you answer: in a run how far you hold against it, in a dive or leap only that you let go
             float hold = IsSide(Move) ? Mathf.InverseLerp(-0.25f, 0.6f, Lean.x * (Move == FishMove.Left ? 1f : -1f)) : held ? 0f : 1f;
@@ -160,7 +161,7 @@ namespace LanternCove
             }
 
             // ---- the line
-            bool reel = held && !LeapAirborne || AutoFight;
+            bool reel = held && !LeapAirborne && Move != FishMove.Charge && (Move != FishMove.Swallow || gulpMiss) && soaked <= 0f || AutoFight;
             ReelHeld = reel;
             // reeling against a run heats the line up: reel in short pulls, or it goes
             heat = reel && IsSide(Move) && pulling ? Mathf.Min(0.3f, heat + dt * (0.1f + 0.12f * str)) : Mathf.MoveTowards(heat, 0f, dt * 0.7f);
@@ -170,6 +171,8 @@ namespace LanternCove
             {
                 case FishMove.Rest: want = reel ? 0.44f + str * 0.1f : 0.2f; break;
                 case FishMove.TurnIn: want = reel ? 0.35f : 0f; break;
+                case FishMove.Swallow: want = !gulpMiss ? 0.3f : reel ? 0.84f : 0.45f; break;
+                case FishMove.Charge: want = !pulling ? 0.4f : tied != null ? 0.84f : 0.8f; break;      // the rope is the post's business now, it never snaps for this
                 case FishMove.Leap: want = !pulling ? 0.35f : held ? 1.15f : 0.2f; break;
                 case FishMove.Dive: want = !pulling ? 0.5f : held ? 1.05f + str * 0.2f : 0.3f; break;
                 default:
@@ -214,6 +217,7 @@ namespace LanternCove
                 float drain = IsRun && pulling ? Mathf.Lerp(0.05f, 0.3f, hold) * pull / (0.45f + str * 1.15f) : reel ? 0.035f : 0f;
                 slackFor = reel ? 0f : slackFor + dt;
                 if (slackFor > 2.6f && !AutoFight) drain *= 0.15f;      // a fish on a loose line doesn't get tired
+                if (Whaling) drain *= 0.6f;      // pulling alone won't do it: she has to be stopped (FishingController.Dock.cs)
                 if (worm == null && (HookedLegend != null || Hooked.grit >= 2)) drain *= 0.65f;
                 Stamina = Mathf.Clamp01(Stamina - drain * dt);
                 if (Stamina <= 0.001f && worm != null && BossStage < 2) NextWormStage();
@@ -221,6 +225,7 @@ namespace LanternCove
             }
             if (HookedLegend != null) NextLegendPhase();
             if (worm != null) WormFight(held, dt);
+            if (Whaling) DockFight(dt); else if (Sanding) SandFight(held, dt);
 
             // ---- where it swims
             float goX = Tired ? 0f : Move == FishMove.Left ? -1f : Move == FishMove.Right ? 1f : Mathf.Sin(Time.time * 0.8f + pullSeed) * 0.3f;

@@ -52,7 +52,7 @@ namespace LanternCove
             for (int i = 0; i < Mathf.Min(cellsPerFrame, wanted.Count); i++) cells[wanted[i]] = Generate(wanted[i]);
 
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
-            var rp = new RenderParams(material)
+            var rp = new RenderParams(Tuft())
             {
                 shadowCastingMode = ShadowCastingMode.Off,
                 receiveShadows = true,
@@ -73,6 +73,15 @@ namespace LanternCove
                         Graphics.RenderMeshInstanced(rp, kv.Key, 0, list, Mathf.Min(1023, list.Count - start), start);
                 }
             }
+        }
+
+        Material violet;
+        /// The grass of Thunder Isle is the same grass in another light.
+        Material Tuft()
+        {
+            if (VoltSky.Here < 0.02f) return material;
+            if (violet == null) violet = new Material(material);
+            violet.SetColor("_BaseColor", material.GetColor("_BaseColor") * Color.Lerp(Color.white, new Color(0.78f, 0.66f, 2.1f), VoltSky.Here)); return violet;
         }
 
         float CellDistance(Vector2Int k, Vector3 p)

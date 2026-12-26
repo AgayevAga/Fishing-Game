@@ -11,7 +11,6 @@ namespace LanternCove
     {
         public static SandWorm I { get; private set; }
 
-        const int Rings = 27;
         const float Thick = 1.15f;
         enum Mode { Swim, Arc, Rise, Hold, Lie }
 
@@ -20,8 +19,10 @@ namespace LanternCove
         /// Where the line ends: its mouth, or the sand above it.
         public override Vector3 Mouth { get { var m = head.position + head.forward * 0.9f * Thick; m.y = Mathf.Max(m.y, Floor(m) + 0.05f); return m; } }
 
-        Transform head; readonly Transform[] jaws = new Transform[3], rings = new Transform[Rings];
-        readonly float[] size = new float[Rings], back = new float[Rings];
+        /// Just inside its jaws; while it is down there the line goes into the sand over it.
+        public Vector3 Lip { get { var m = head.position + head.forward * 0.7f * Thick; float f = Floor(m); if (m.y < f) m.y = Mathf.Max(m.y, f - 0.45f); return m; } }
+
+        Transform head; WormBody skin; float lid, blink = 3f;
         readonly List<Vector3> trail = new List<Vector3>();      // where the head has been, newest last
         float length;
         Mode mode = Mode.Swim;
@@ -38,29 +39,14 @@ namespace LanternCove
         }
 
         void Awake() { I = this; }
-        void OnDestroy() { if (I == this) { I = null; DayCycle.SandStorm = 0f; } }
+        Material hide;
+        void OnDestroy() { if (skin != null) Destroy(skin.Mesh); if (hide != null) Destroy(hide); if (I == this) { I = null; DayCycle.SandStorm = 0f; } }
 
         void Build(Vector3 at, float facing)
         {
-            Transform Part(string id, Transform under)
-            {
-                var g = new GameObject(id); g.transform.SetParent(under, false);
-                var lib = FishModels.I; var e = lib != null ? lib.Find(id) : null;
-                g.AddComponent<MeshFilter>().sharedMesh = e?.body;
-                if (lib != null) g.AddComponent<MeshRenderer>().sharedMaterials = new[] { lib.skin, lib.outline };
-                return g.transform;
-            }
-            head = Part("WormHead", transform); head.localScale = Vector3.one * Thick;
-            for (int i = 0; i < 3; i++) jaws[i] = Part("WormPetal", head);
-            float d = 0.95f * Thick;
-            for (int i = 0; i < Rings; i++)
-            {
-                float k = i / (Rings - 1f);
-                size[i] = Thick * Mathf.Lerp(1f, 0.3f, Mathf.Pow(Mathf.InverseLerp(0.45f, 1f, k), 1.4f)) * (1f + 0.06f * Mathf.Sin(k * Mathf.PI));
-                back[i] = d; d += size[i] * 0.86f;
-                rings[i] = Part("WormRing", transform);
-            }
-            length = d;
+            head = new GameObject("WormHead").transform; head.SetParent(transform, false); skin = new WormBody(Thick); length = skin.Length;
+            var g = new GameObject("WormSkin"); g.transform.SetParent(transform, false); g.AddComponent<MeshFilter>().sharedMesh = skin.Mesh; var lib = FishModels.I;
+            if (lib != null) { hide = new Material(lib.whaleSkin) { name = "WormSkin" }; hide.SetFloat("_SpecStrength", 0.18f); g.AddComponent<MeshRenderer>().sharedMaterials = new[] { hide, lib.outline }; }
             pos = goal = at; yaw = facing;
             var f = Quaternion.Euler(0f, facing, 0f) * Vector3.forward;
             for (float s = length + 4f; s > 0f; s -= 0.4f) { var p = at - f * s; p.y = Mathf.Min(at.y, Floor(p) - 3f); trail.Add(p); }
@@ -73,6 +59,9 @@ namespace LanternCove
         // ------------------------------------------------------------------ what it is told to do
 
         public override void SwimTo(Vector3 p) => goal = p;
+        public override Vector3 Clear(Vector3 p, float room) => skin.Clear(p, room);
+        /// How much longer it stands there.
+        public float Stay { set => hold = value; }
 
         /// Out of the sand, over, and back in at `land`.
         public override void Leap(float seconds, float height, Vector3 land)
@@ -188,38 +177,23 @@ namespace LanternCove
                 }
                 return a;
             }
-            Vector3 Ground(Vector3 p, float i, float r)
+            // worn out it lies on the sand, and only the tail stays in it
+            Vector3 Lay(float s)
             {
-                if (lie <= 0f) return p;
-                float under = Mathf.InverseLerp(0.4f, 0.75f, i / Rings);          // the tail stays in the sand
-                float y = Floor(p) + Mathf.Lerp(0.55f, -1.3f, under) * r;
-                p.y = Mathf.Lerp(p.y, y, lie); return p;
+                var p = Along(s); if (lie <= 0f) return p; float r = skin.Fat[Mathf.Clamp((int)(s / length * (skin.Count - 1)), 0, skin.Count - 1)]; p.y = Mathf.Lerp(p.y, Floor(p) + Mathf.Lerp(0.55f, -1.3f, Mathf.InverseLerp(0.4f, 0.75f, s / length)) * r, lie); return p;
             }
-            var spot = new Vector3[Rings];
-            for (int i = 0; i < Rings; i++) spot[i] = Ground(Along(back[i]), i, size[i]);
-            var turned = Quaternion.Euler(0f, yaw, 0f); var right = turned * Vector3.right;
-            var look = (pos - spot[0]).normalized;
-            if (mode == Mode.Lie || look.sqrMagnitude < 0.5f) look = Vector3.Slerp(look, turned * Vector3.forward, lie).normalized;
-            if (mode == Mode.Hold || mode == Mode.Rise) { var pc = PlayerController.I; if (pc != null) look = Vector3.Slerp(look, (pc.transform.position + Vector3.up - pos).normalized, 0.6f * maw); }
-            Vector3 Up(Vector3 f) { right = (right - f * Vector3.Dot(right, f)).normalized; return Vector3.Cross(f, right); }
-            head.SetPositionAndRotation(pos, Quaternion.LookRotation(look, Up(look)));
-            for (int i = 0; i < 3; i++)
-            {
-                var z = Quaternion.Euler(0f, 0f, -120f * i);
-                jaws[i].localPosition = z * new Vector3(0f, 0.9f, 0.74f); jaws[i].localRotation = z * Quaternion.Euler(-78f * maw, 0f, 0f);
-            }
+            var turned = Quaternion.Euler(0f, yaw, 0f); var right = turned * Vector3.right; var look = pos - trail[Mathf.Max(0, trail.Count - 4)]; look = look.sqrMagnitude > 0.01f ? look.normalized : turned * Vector3.forward;
+            look = Vector3.Slerp(look, turned * Vector3.forward, lie).normalized;
+            if (mode == Mode.Hold || mode == Mode.Rise) { var pc = PlayerController.I; if (pc != null) look = Vector3.Slerp(look, (pc.transform.position + Vector3.up - pos).normalized, 0.85f * maw); }      // it looks down into your face, so you see into its mouth
+            facing = dt <= 0f || facing == Vector3.zero ? look : Vector3.Slerp(facing, look, 1f - Mathf.Exp(-11f * dt)).normalized;
+            right = Vector3.ProjectOnPlane(right, facing).normalized; head.SetPositionAndRotation(pos, Quaternion.LookRotation(facing, Vector3.Cross(facing, right)));
+            if ((blink -= dt) < 0f) blink = Random.Range(2.2f, 5f); lid = Mathf.MoveTowards(lid, blink < 0.16f ? 1f : mode == Mode.Lie ? 0.55f : mode == Mode.Hold ? 0f : 0.15f, dt * 9f);
+            skin.Pose(pos, head.rotation, Lay, mode == Mode.Lie ? null : Floor, maw, lid, pant * 1.5f, Weary ? 0.045f : 0.025f);
             bool puff = (dust -= dt) <= 0f && dt > 0f; if (puff) dust = 0.09f;
-            for (int i = 0; i < Rings; i++)
-            {
-                var before = i == 0 ? pos : spot[i - 1]; var after = i == Rings - 1 ? spot[i] : spot[i + 1];
-                var f = (before - after).normalized; if (f.sqrMagnitude < 0.5f) f = turned * Vector3.forward;
-                rings[i].SetPositionAndRotation(spot[i], Quaternion.LookRotation(f, Up(f)));
-                float k = size[i] * (1f + (Weary ? 0.05f : 0.03f) * Mathf.Sin(pant * 1.5f - i * 0.6f));
-                rings[i].localScale = new Vector3(k, k, size[i]);
-                // sand flies where it goes in and comes out
-                if (puff && i % 2 == 0 && mode != Mode.Lie && mode != Mode.Hold && Mathf.Abs(spot[i].y - Floor(spot[i])) < size[i] && Random.value < 0.6f) FxLibrary.Splash(spot[i] + right * Random.Range(-1f, 1f) * size[i], 0.55f);
-            }
+            // sand flies where it goes in and comes out
+            if (puff && mode != Mode.Lie && mode != Mode.Hold) for (int i = 6; i < skin.Count; i += 12) { var p = skin.Mid[i]; if (Mathf.Abs(p.y - Floor(p)) < skin.Fat[i] && Random.value < 0.6f) FxLibrary.Splash(p + right * Random.Range(-1f, 1f) * skin.Fat[i], 0.55f); }
         }
+        Vector3 facing;
 
         /// The last stage brings a sandstorm.
         void Storm(Vector3 you, float dt)

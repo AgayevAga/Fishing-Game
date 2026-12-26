@@ -17,7 +17,7 @@ namespace LanternCove.EditorTools
         {
             get
             {
-                var k = new HashSet<string> { "OldBoot", "SunkenChest", "MessageBottle", "GreatWhale" };
+                var k = new HashSet<string> { "OldBoot", "SunkenChest", "MessageBottle" };      // The whale has a skeleton: lib.whale
                 foreach (var f in FishTable.All) k.Add(FishModels.Id(f.name));
                 foreach (var f in Finds.All) k.Add(FishModels.Id(f.name));
                 return k;
@@ -46,7 +46,14 @@ namespace LanternCove.EditorTools
             if (lib.glow == null) { lib.glow = new Material(lib.skin) { name = "FishGlow" }; AssetDatabase.CreateAsset(lib.glow, mats + "FishGlow.mat"); }
             lib.glow.CopyPropertiesFromMaterial(lib.skin);
             lib.glow.SetColor("_EmissionColor", new Color(0.55f, 0.5f, 0.38f));
+            if (lib.whaleSkin == null) { lib.whaleSkin = new Material(lib.skin) { name = "WhaleSkin" }; AssetDatabase.CreateAsset(lib.whaleSkin, mats + "WhaleSkin.mat"); }
+            lib.whaleSkin.CopyPropertiesFromMaterial(lib.skin); lib.whaleSkin.SetFloat("_DetailStrength", 0f); lib.whaleSkin.SetFloat("_SpecStrength", 0.62f); lib.whaleSkin.SetFloat("_Cull", 2f); EditorUtility.SetDirty(lib.whaleSkin);
             EditorUtility.SetDirty(lib.skin); EditorUtility.SetDirty(lib.glow);
+
+            lib.whale = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/LanternCove/Models/Whale/GreatWhaleRig.fbx");
+            if (lib.whale == null) Debug.LogError("The whale's model is missing: Models/Whale/GreatWhaleRig.fbx");
+            lib.shark = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/LanternCove/Models/Shark/Shark.fbx"); lib.ray = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/LanternCove/Models/Shark/Ray.fbx");
+            if (lib.shark == null || lib.ray == null) Debug.LogError("The shark or the ray is missing: Models/Shark/Shark.fbx, Ray.fbx");
 
             var list = new List<FishModels.Entry>();
             foreach (var path in Directory.GetFiles(Dir, "*.fbx"))
@@ -56,6 +63,11 @@ namespace LanternCove.EditorTools
                 var e = new FishModels.Entry { id = Path.GetFileNameWithoutExtension(p) };
                 foreach (var a in AssetDatabase.LoadAllAssetsAtPath(p))
                     if (a is Mesh m) { if (m.name.EndsWith("_Tail")) e.tail = m; else if (m.name.EndsWith("_Glow")) e.glow = m; else e.body = m; }
+                if (e.id == "DuneWorm")
+                {
+                    // the big one's own skin (WormBody), so the picture is the very worm you fight
+                    const string at = "Assets/LanternCove/Models/Fish/DuneWormSmall.asset"; var small = WormBody.Small(); var had = AssetDatabase.LoadAssetAtPath<Mesh>(at); if (had == null) { AssetDatabase.CreateAsset(small, at); had = small; } else { EditorUtility.CopySerialized(small, had); had.name = "DuneWormSmall"; EditorUtility.SetDirty(had); } e.body = had; e.tail = null; e.glow = null;
+                }
                 var go = AssetDatabase.LoadAssetAtPath<GameObject>(p);
                 foreach (var t in go.GetComponentsInChildren<Transform>(true)) if (t.name.EndsWith("_Tail")) e.tailPivot = t.localPosition;
                 list.Add(e);

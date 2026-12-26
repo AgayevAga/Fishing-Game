@@ -66,7 +66,8 @@ namespace LanternCove
             var fc = FishingController.I;
             if (fc != null && fc.rodPivot != null)
             {
-                bool hide = State != Phase.Off && (Fade > 0.5f || shot || Lids > 0.5f) || BoatScene.On;
+                // only once the picture is really black: heavy eyelids flutter, and the rod must not blink with them
+                bool hide = State != Phase.Off && (Fade > 0.97f || shot || Lids > 0.97f) || BoatScene.On || SharkRide.On;
                 if (fc.rodPivot.gameObject.activeSelf == hide) fc.rodPivot.gameObject.SetActive(!hide);
                 if (fc.bobber != null && hide) fc.bobber.gameObject.SetActive(false);
             }
@@ -194,7 +195,7 @@ namespace LanternCove
             }
             Glass = e; cam.transform.SetPositionAndRotation(e, q);
             foreach (var a in Puppet.All) if (a != null && a.who == "You") { var low = a.Feet + Vector3.up * 0.3f; var up = a.Face - low; float k = Mathf.Clamp01(Vector3.Dot(e - low, up) / Mathf.Max(0.01f, up.sqrMagnitude)); a.Ghost((e - low - up * k).sqrMagnitude < 0.54f); }
-            cam.fieldOfView = p.fov;
+            cam.fieldOfView = p.fov; if (Blocking) FishingController.I?.FilmLine(e, q * Vector3.forward);
             Lens(e, p, dt);
             Lamps(e, p.at);
         }

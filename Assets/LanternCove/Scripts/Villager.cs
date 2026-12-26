@@ -31,6 +31,7 @@ namespace LanternCove
         /// A shopkeeper is talking (Merchant does the words).
         public bool Chatting { get; set; }
         public void Cheer() { hop = 1f; waveT = 0f; }
+        public void Wave() { waveT = 0f; }
         public void Tell(string line) => Say(line);
         bool seller, keeper;
 
@@ -75,6 +76,15 @@ namespace LanternCove
             return false;
         }
         public bool Posted => posted;
+        /// A shopkeeper who is only visiting: talks like anybody else.
+        public bool Guest { get; private set; }
+        /// Moves house: from now on this is their own place.
+        public void Settle(Vector3 at, float yaw, Vector3[] way, bool guest)
+        {
+            posted = goBack = party = false; Guest = guest; path = way ?? System.Array.Empty<Vector3>(); speed = 0f; this.at = 0; habit = path.Length > 1 ? Habit.Stroll : Habit.Stand;
+            transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); home = at; homeYaw = yaw; settled = true;
+        }
+        bool settled;
         /// A scene has the body (Puppet).
         public bool Acting { get; set; }
         bool InScene => Cutscene.I != null && Cutscene.I.Blocking && Cutscene.I.Speaker == who;
@@ -119,6 +129,42 @@ namespace LanternCove
             ["Otto"] = new Favour { fish = "Slipper Sole", need = 2, coins = 100, finds = new[] { 2, 2, 0, 2 },
                 ask = "My feet are cold. All of them. I'm not asking for eight. Two Slipper Soles, and I'll take turns.",
                 thanks = "Oh, that's lovely. That's... yes. Number five has been cold since March. Take this, it's only lying about." },
+            ["Dorsa"] = new Favour { fish = "Teapot Snapper", need = 1, coins = 120, finds = new[] { 0, 1, 0, 2 },
+                ask = "My kettle's cracked. There's a fish that pours. Teapot Snapper. One. Don't let it drip on the way.",
+                thanks = "Hm. Good spout. Here. And sit down, you're making the place look busy." },
+            ["Bosun"] = new Favour { fish = "Keyhole Angel", need = 2, coins = 120, finds = new[] { 0, 0, 1, 2 },
+                ask = "There's a cupboard in the lock house I've not opened in nine years. Two Keyhole Angels would do it. They try every lock. They can't help it.",
+                thanks = "It was my other hat! Nine years! Take these, they were under it." },
+            ["Tank"] = new Favour { fish = "Pillow Puffer", need = 1, coins = 110, finds = new[] { 1, 1, 1, 0 },
+                ask = "I don't sleep well. It's the dark. And the light. A Pillow Puffer would help. They're very calm. We're not related.",
+                thanks = "He's so CALM. Look at him. I'm going to stand next to him all day. Here, I lifted these." },
+            ["Sepia"] = new Favour { fish = "Moonlight Coelacanth", need = 1, coins = 200, finds = new[] { 0, 0, 2, 2 },
+                ask = "I need a guest nobody else has had. A Moonlight Coelacanth, dear. Terribly old family. Say it's for the terrace.",
+                thanks = "Everybody will be FURIOUS. Oh, thank you. Take these. They clash with me." },
+            ["Quill"] = new Favour { fish = "Keyhole Angel", need = 1, coins = 100, finds = new[] { 0, 2, 0, 1 },
+                ask = "I need a story nobody's had yet. A Keyhole Angel! They see everything, and they've no manners at all. Just the one!",
+                thanks = "\"Fish tells all!\" You'll read it tomorrow. Well. The day after." },
+            ["Ori"] = new Favour { fish = "Moonlight Coelacanth", need = 1, coins = 200, finds = new[] { 0, 1, 1, 2 },
+                ask = "There's a fish that glows with nothing plugged in. NOTHING! A Moonlight Coelacanth! I have to ask it how. Can you bring me one?",
+                thanks = "It just... does it. It isn't even trying! Here, take these, I need both hands to think." },
+            ["Pip"] = new Favour { fish = "Pillow Puffer", need = 2, coins = 100, finds = new[] { 1, 1, 0, 0 },
+                ask = "Dot and me are having a pillow fight, and we haven't got pillows. Two Pillow Puffers! They LIKE it. I asked one.",
+                thanks = "Mine's bigger! No, mine's... Dot, that's not FAIR, yours is hitting me by itself!" },
+            ["Dot"] = new Favour { fish = "Teapot Snapper", need = 1, coins = 100, finds = new[] { 0, 0, 2, 0 },
+                ask = "I'm having a tea party. I've got eight cups, because I've got eight arms. I haven't got a pot. A Teapot Snapper would do.",
+                thanks = "He poured it himself. He's very polite. You can have the cup with the fish on it. They've all got the fish on it." },
+            ["Wick"] = new Favour { fish = "Lantern Eel", need = 2, coins = 130, finds = new[] { 0, 1, 0, 2 },
+                ask = "There's a dark corner by the bridge, and I've no lamp left for it. Two Lantern Eels in a bowl would do. They like company.",
+                thanks = "Look at them, they're chatting already. Here. I'd only have dropped these." },
+            ["Rook"] = new Favour { fish = "Starlight Jelly", need = 1, coins = 130, finds = new[] { 2, 1, 0, 0 },
+                ask = "On nights with no lightning I can't see my own feet. They're a long way down. A Starlight Jelly by the step would help.",
+                thanks = "There they are. Both of them. Good. Here, off the beach. The best of this week's planks." },
+            ["Sable"] = new Favour { fish = "Thunder Pike", need = 1, coins = 130, finds = new[] { 0, 0, 2, 1 },
+                ask = "My watch is half a second out, and I can't live like this. A Thunder Pike ticks. Would you bring me one? I'll set it by the fish.",
+                thanks = "...Three. ...Four. Oh, that's lovely. That's EXACTLY four. Here." },
+            ["Tama"] = new Favour { fish = "Storm Marlin", need = 1, coins = 160, finds = new[] { 1, 1, 1, 1 },
+                ask = "A Storm Marlin's been struck a HUNDRED times. If I hold one, it nearly counts. Can you get me one? A big one?",
+                thanks = "WHOOM! Did you see my TAIL? Rook! ROOK! I've been NEARLY struck!" },
             ["Halvar"] = new Favour { fish = "Crystal Trout", need = 1, coins = 70, finds = new[] { 1, 1, 1, 1 },
                 ask = "I own four books about the Crystal Trout and I have never met one. Would you bring me one? I should like to check the pictures.",
                 thanks = "Four books, and all four have the spots wrong. Splendid. Take these, they were in the way of my shelves." },
@@ -194,7 +240,7 @@ namespace LanternCove
             ["Marina"] = new[] { new[] { "Fish first or tea first? There's no wrong answer. It's tea." } },
             ["Otto"] = new[]
             {
-                new[] { "Up or down? I do both. It's mostly down.", "Don't lean on the sky, it's just been cleaned.", "Eight arms, and I still can't find my keys.", "You get used to the drip. I've named it." },
+                new[] { "Don't lean on the sky, it's just been cleaned.", "Eight arms, and I still can't find my keys.", "You get used to the drip. I've named it." },
             },
             ["Finn"] = new[]
             {
@@ -224,7 +270,7 @@ namespace LanternCove
 
         // ------------------------------------------------------------------ favours
 
-        Favour Wish => Favours.TryGetValue(who, out var f) && !Helped.Contains(who) ? f : null;
+        Favour Wish => Favours.TryGetValue(who == "Madam Sepia" ? "Sepia" : who, out var f) && !Helped.Contains(who) ? f : null;
         bool Asked => Helped.Contains("ask:" + who);
 
         /// How many of this fish somebody has asked you for.
@@ -232,16 +278,17 @@ namespace LanternCove
         {
             if (f == null) return 0;
             int n = 0;
-            foreach (var kv in Favours) if (kv.Value.fish == f.name && Helped.Contains("ask:" + kv.Key) && !Helped.Contains(kv.Key)) n += kv.Value.need;
+            foreach (var kv in Favours) if (kv.Value.fish == f.name && (Helped.Contains("ask:" + kv.Key) && !Helped.Contains(kv.Key) || kv.Key == "Sepia" && Helped.Contains("ask:Madam Sepia") && !Helped.Contains("Madam Sepia"))) n += kv.Value.need;
             if (f.name == Chapter.Fire && Chapter.Done("snowask") && !Chapter.Done("snow")) n += Chapter.FireNeed;
+            n += Chapter.UnderMissing(f);
             return n;
         }
 
         // ------------------------------------------------------------------ life
 
-        int at;
+        int at; float clock;
         float pause, phase, speed, seed, nod, waveT = 99f, waveRest, blinkIn = 2f, glance, glanceIn, hop, idleTurn, beat, talkT, stuck;
-        Vector3 headRest;
+        Vector3 headRest; Paws paws; Idle idle, lastIdle; float idleT, idleIn = 1.5f, figureFor, figureAt; int figure;
         Vector3 home; float homeYaw;
 
         void OnEnable() { All.Add(this); }
@@ -252,9 +299,9 @@ namespace LanternCove
         void Start()
         {
             seed = Random.value * 10f; pause = Random.Range(0.5f, 3f);
-            home = transform.position; homeYaw = transform.eulerAngles.y; legHomeL = legL.localPosition; legHomeR = legR.localPosition;
+            if (!settled) { home = transform.position; homeYaw = transform.eulerAngles.y; } legHomeL = legL.localPosition; legHomeR = legR.localPosition;
             if (blink != null) blink.SetActive(false);
-            foreach (var s in Isles.All) { seller |= s.seller == who; keeper |= s.keeper == who && !s.sunk; }
+            foreach (var s in Isles.All) { seller |= s.seller == who; keeper |= s.keeper == who && !s.Boatless; }
         }
 
         void Update()
@@ -321,85 +368,94 @@ namespace LanternCove
             transform.position = p;
         }
 
+        Manner manner; Gest hello; Idle last2, last3; bool mirror, helloL, minded; float seenIn, near = 99f, startle, perk, longIdle = 1f, behind, turned; readonly Paws.Spring sRig = new Paws.Spring(), sHead = new Paws.Spring(), sTail = new Paws.Spring(), sBody = new Paws.Spring();
+
         void Animate(bool mind, Vector3 toPlayer, float d, float dt)
         {
-            float t = Time.time + seed;
-            float stride = Mathf.Clamp01(speed / Mathf.Max(0.5f, walkSpeed));
+            // far away three frames make one: nobody can tell from there
+            if (d > 32f && !InScene && Application.isPlaying) { behind += dt; if ((Time.frameCount + who.Length) % 3 != 0) return; dt = Mathf.Min(behind, 0.12f); } behind = 0f;
+            manner ??= Manner.Of(who); float t = (clock += dt) + seed;
+            float stride = Mathf.Clamp01(speed / Mathf.Max(0.5f, walkSpeed)), dash = Mathf.InverseLerp(1.7f, 2.6f, speed);
             phase += dt * speed * (speed > 2f ? 4.2f : 5.2f) / Mathf.Max(0.5f, height);
-            float s = Mathf.Sin(phase), run = habit == Habit.Play ? 1.35f : 1f, dash = Mathf.InverseLerp(1.7f, 2.6f, speed);
+
+            // ---- you come, you go, you rush past: they notice
+            float closing = dt > 0f ? (near - d) / dt : 0f; near = d; seenIn -= dt;
+            if (mind && !minded && d < 5f) { perk = 1f; blinkIn = Mathf.Min(blinkIn, 0.05f); if (seenIn < 0f) { seenIn = 14f; sRig.v.x -= 40f * manner.bounce; } }
+            minded = mind; if (d < 2.4f && closing > 5.5f && startle <= 0f) { startle = 1f; perk = 1f; sHead.v.x -= 160f; blinkIn = 0f; }
+            startle = Mathf.MoveTowards(startle, 0f, dt * 0.85f); perk = Mathf.MoveTowards(perk, 0f, dt * 1.6f);
 
             hop = Mathf.MoveTowards(hop, 0f, dt * 1.9f);
             if (habit == Habit.Play && mind && hop <= 0f && Random.value < dt * 0.35f) hop = 1f;
-            float air = Mathf.Sin((1f - hop) * Mathf.PI) * (hop > 0f ? 0.3f : 0f);
-            // squash on the way down and up, stretch in the air
-            float breathe = Mathf.Sin(t * 1.9f) * 0.012f * (1f - stride);
-            float sq = 1f + breathe + (hop > 0f ? Mathf.Sin((1f - hop) * Mathf.PI * 2f - 0.6f) * 0.09f : 0f) + Mathf.Cos(phase * 2f) * Mathf.Lerp(0.012f, 0.035f, dash) * stride;
-            rig.localPosition = new Vector3(Mathf.Sin(t * 0.6f) * 0.012f * (1f - stride), (0.5f + 0.5f * Mathf.Cos(phase * 2f)) * Mathf.Lerp(0.045f * run, 0.11f, dash) * stride + air, 0f);
-            rig.localScale = new Vector3(1f / Mathf.Sqrt(sq), sq, 1f / Mathf.Sqrt(sq));
-            rig.localRotation = Quaternion.Euler((5f * run + 12f * dash) * stride, s * 3f * stride, Mathf.Cos(phase) * 3.5f * stride + Mathf.Sin(t * 0.6f) * 1.2f * (1f - stride));
+            float air = Mathf.Sin((1f - hop) * Mathf.PI) * (hop > 0f ? 0.3f : 0f), breathe = Mathf.Sin(t * 1.9f * manner.breath) * 0.012f * (1f - stride), squash = 1f + breathe + (hop > 0f ? Mathf.Sin((1f - hop) * Mathf.PI * 2f - 0.6f) * 0.09f : 0f) + Mathf.Sin(perk * Mathf.PI) * 0.03f;
 
-            float leg = Mathf.Lerp(34f * run, 60f, dash) * stride;
-            legL.localRotation = Quaternion.Euler(s * leg, 0f, 0f);
-            legR.localRotation = Quaternion.Euler(-s * leg, 0f, 0f);
-            // the foot that swings forward is lifted, so the legs step instead of scissoring
-            float raise = Mathf.Lerp(0.02f, 0.075f, dash) * height * stride, c = Mathf.Cos(phase);
-            legL.localPosition = legHomeL + Vector3.up * (Mathf.Max(0f, -c) * raise); legR.localPosition = legHomeR + Vector3.up * (Mathf.Max(0f, c) * raise);
-
-            // arms: swing, talk with the hands, wave, work
+            // ---- standing, stepping, talking with the hands
             talkT = Chatting || InScene || speaking == this && Line.Length > 0 ? Mathf.Min(1f, talkT + dt * 4f) : Mathf.Max(0f, talkT - dt * 3f);
-            float g1 = Mathf.Sin(t * 5.1f) * 14f, g2 = Mathf.Sin(t * 4.3f + 1f) * 14f;
-            var aL = Quaternion.Euler(-s * 30f * stride * run - talkT * (28f + g1), 0f, -5f - talkT * 8f + Mathf.Sin(t * 1.9f) * 1.5f);
-            var aR = Quaternion.Euler(s * 30f * stride * run - talkT * (28f + g2), 0f, 5f + talkT * 8f - Mathf.Sin(t * 1.9f) * 1.5f);
-            if (dash > 0f)      // running: paws up and pumping
+            var mood = mind || party ? Mood.Happy : Mood.Calm; var bd = new Poses.Body(); Poses.Mood(mood, t, ref bd); bool busy = habit == Habit.Work && !mind || habit == Habit.Fish; Poses.Stand(manner, t, seed, (1f - stride) * (busy ? 0.4f : 1f), ref bd); Poses.Step(manner, habit == Habit.Play ? Mood.Happy : mood, phase, stride * (1f - dash), dash * stride, ref bd);
+            // the small ones run with their arms out, some of the time
+            if (habit == Habit.Play && dash > 0.3f && Mathf.Repeat(t * 0.13f, 1f) < 0.45f) { var fly = bd; Poses.Habit(Idle.Plane, 0.5f, t, ref fly); bd.l = Paw.Mix(bd.l, fly.l, stride); bd.r = Paw.Mix(bd.r, fly.r, stride); bd.side += Mathf.Sin(t * 2.2f) * 0.05f; }
+            if (talkT > 0f) { if ((figureFor -= dt) <= 0f) { figureFor = Random.Range(1.1f, 2.3f); figure += Random.Range(1, 5); figureAt = t; } Poses.Talk(Mood.Calm, figure, Mathf.SmoothStep(0f, 1f, talkT), Mathf.Repeat(t - figureAt, 0.7f), t, ref bd); }
+
+            // ---- nobody stands about like a post: habits of their own and small ones, either paw, never one of the last three
+            if (idle == Idle.None) { if (speed < 0.05f && talkT <= 0f && habit != Habit.Fish && (habit != Habit.Work || mind) && waveT > 2f && (idleIn -= dt * manner.tempo) <= 0f && d < 45f) { idle = Poses.Next(who, lastIdle, last2, last3); last3 = last2; last2 = lastIdle; lastIdle = idle; idleT = 0f; mirror = Random.value < 0.4f; longIdle = Random.Range(0.85f, 1.25f) / Mathf.Lerp(1f, manner.tempo, 0.5f); } }
+            else
             {
-                aL = Quaternion.Slerp(aL, Quaternion.Euler(-60f - s * 56f, 0f, 14f), dash * stride); aR = Quaternion.Slerp(aR, Quaternion.Euler(-60f + s * 56f, 0f, -14f), dash * stride);
+                idleT += dt * (speed > 0.15f || talkT > 0f || waveT < 1.9f || startle > 0.5f ? 4f : 1f) / (Poses.Long(idle) * longIdle); if (mirror) Poses.Flip(ref bd); Poses.Habit(idle, Mathf.Clamp01(idleT), t, ref bd); if (mirror) Poses.Flip(ref bd); if (idleT >= 1f) { idle = Idle.None; idleIn = Random.Range(1.6f, 7f); }
             }
             if (habit == Habit.Work && !mind && speed < 0.1f)
             {
                 beat += dt * 1.25f;
                 float k = Mathf.Repeat(beat, 1f);
                 float lift = k < 0.62f ? Mathf.SmoothStep(0f, 1f, k / 0.62f) : k < 0.74f ? 1f - (k - 0.62f) / 0.12f : 0f;   // slow up, quick down
-                aR = Quaternion.Euler(-38f - 85f * lift, 0f, -8f);
-                aL = Quaternion.Euler(-42f, 0f, 14f);
+                bd.r = new Paw(0.46f - 0.24f * (1f - lift), 0.56f + 0.6f * lift, 0.42f - 0.3f * lift, elbow: new Vector3(0.9f, -0.6f, -0.3f), curl: 0.95f); bd.l = new Paw(0.12f, 0.5f, 0.42f, new Vector3(-0.3f, -1f, 0f), curl: 0.45f);
                 if (k < dt * 1.3f + 0.75f && k >= 0.74f && d < 16f && nod <= 0f) { nod = 0.3f; AudioHub.Play(AudioHub.Tick, 0.28f * (1f - d / 16f), 0.6f); }
-                rig.localRotation *= Quaternion.Euler(8f - 6f * lift, 0f, 0f);
+                float blow = k >= 0.74f ? Mathf.Exp(-(k - 0.74f) * 16f) : 0f; bd.lean += 10f - 13f * lift + 4f * blow; bd.turn += 8f * lift; bd.side -= 0.012f * lift; bd.squash += 0.025f * lift - 0.045f * blow; bd.chin += 6f - 8f * lift + 5f * blow;      // the whole back goes with the hammer
             }
             if (habit == Habit.Fish)
             {
-                aR = Quaternion.Euler(-58f + Mathf.Sin(t * 0.8f) * 4f, 0f, -10f); aL = Quaternion.Euler(-50f + Mathf.Sin(t * 0.8f) * 4f, 0f, 16f);
+                float up = Mathf.Sin(t * 0.8f) * 0.015f; bd.r = new Paw(0.16f, 0.66f + up, 0.42f, curl: 0.95f); bd.l = new Paw(0.1f, 0.58f + up, 0.36f, curl: 0.95f);
             }
+            if (waveT == 0f) { helloL = Random.value < 0.35f; hello = manner.hello == Gest.Wave || Random.value < 0.35f ? Gest.Wave : manner.hello; }
             waveT += dt;
             if (waveT < 1.9f)
             {
-                float k = Mathf.Clamp01(waveT / 0.25f) * Mathf.Clamp01((1.9f - waveT) / 0.3f);
-                aR = Quaternion.Slerp(aR, Quaternion.Euler(0f, 0f, 148f + Mathf.Sin(waveT * 13f) * 20f), Mathf.SmoothStep(0f, 1f, k));
+                float k = Mathf.Clamp01(waveT / 0.25f) * Mathf.Clamp01((1.9f - waveT) / 0.3f); k = Mathf.SmoothStep(0f, 1f, k); if (helloL) Poses.Flip(ref bd);
+                Poses.Gesture(hello, waveT / 1.9f, k, t, Vector3.zero, ref bd); if (hello == Gest.Bow) { bd.lean += 20f * k; bd.chin += 6f * k; } else if (hello == Gest.Nod) bd.chin += Mathf.Sin(waveT * 7f) * 11f * k; else if (hello == Gest.ArmsUp) bd.bob += Mathf.Abs(Mathf.Sin(waveT * 8f)) * 0.05f * k; else { bd.tilt += 7f * k; bd.chin -= 3f * k; } if (helloL) Poses.Flip(ref bd);
             }
-            float ease = 1f - Mathf.Exp(-16f * dt);
-            armL.localRotation = Quaternion.Slerp(armL.localRotation, aL, ease);
-            armR.localRotation = Quaternion.Slerp(armR.localRotation, aR, ease);
-            tail.localRotation = Quaternion.Euler(0f, Mathf.Sin(t * (mind ? 7f : 2.2f)) * (mind ? 18f : 9f), 0f);
+            if (startle > 0f) { float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(startle * 1.8f)) * Mathf.Clamp01((1f - startle) / 0.12f); Poses.Gesture(Gest.Gasp, 0.4f, k * 0.85f, t, Vector3.zero, ref bd); bd.lean -= 11f * k; bd.bob += Mathf.Sin(Mathf.Clamp01((1f - startle) / 0.3f) * Mathf.PI) * 0.07f; bd.legR += 12f * k; }
 
-            // the head finds you, or wanders; it nods along with the words
+            // ---- all of it on springs: a start, a little too far, and back
+            float hz = Mathf.Lerp(2.4f, 5f, stride) * Mathf.Lerp(1f, manner.tempo, 0.5f); squash += bd.squash;
+            Paws.To(sRig, new Vector3(bd.lean, bd.turn, -bd.side * 70f), hz, 0.62f, dt); Paws.To(sBody, new Vector3(bd.side, bd.bob, squash), Mathf.Lerp(5f, 9f, stride), 0.55f, dt); float q = Mathf.Clamp(sBody.a.z < 0.5f ? squash : sBody.a.z, 0.78f, 1.22f), wide = 1f / Mathf.Sqrt(q); if (sBody.a.z < 0.5f) sBody.a.z = squash;
+            rig.localPosition = new Vector3(sBody.a.x * height * 0.67f, sBody.a.y * height * 0.67f + air, 0f); rig.localScale = new Vector3(wide, q, wide); rig.localRotation = Quaternion.Euler(sRig.a);
+            legL.localRotation = Quaternion.Euler(-bd.legL, 0f, -bd.apart); legR.localRotation = Quaternion.Euler(-bd.legR, 0f, bd.apart); legL.localPosition = legHomeL + Vector3.up * (bd.liftL * height * 0.67f); legR.localPosition = legHomeR + Vector3.up * (bd.liftR * height * 0.67f);
+            paws ??= new Paws(armL, armR, head); paws.Care = d > 16f ? 2 : 4; paws.Pose(bd.l, bd.r, 3f * Mathf.Lerp(1f, manner.tempo, 0.4f), 0.58f, dt);
+            {
+                float yaw = transform.eulerAngles.y + sRig.a.y, spin = Mathf.Clamp(Mathf.DeltaAngle(turned, yaw) / dt, -400f, 400f); turned = yaw; Paws.To(sTail, new Vector3(Mathf.Sin(phase * 2f - 1.2f) * 9f * stride - (mind ? 8f : 0f), Mathf.Sin(t * (mind ? 7f : 2.2f) * manner.tempo) * (mind ? 18f : 9f) - spin * 0.09f, Mathf.Sin(phase - 0.9f) * 7f * stride), 2.2f, 0.38f, dt); tail.localRotation = Quaternion.Euler(sTail.a);
+            }
+
+            // ---- the head finds you, or wanders; it stays level while the body sways, and nods along with the words
             nod = Mathf.MoveTowards(nod, 0f, dt);
-            Quaternion look;
-            if (d < 7f && toPlayer.sqrMagnitude > 0.01f)
+            Vector3 look;
+            if (d < 7f && toPlayer.sqrMagnitude > 0.01f && Application.isPlaying)
             {
                 Vector3 l = transform.InverseTransformDirection(PlayerController.I.transform.position + Vector3.up * 1.6f - head.position);
-                look = Quaternion.Euler(Mathf.Clamp(-Mathf.Atan2(l.y, new Vector2(l.x, l.z).magnitude) * Mathf.Rad2Deg, -24f, 14f), Mathf.Clamp(Mathf.Atan2(l.x, l.z) * Mathf.Rad2Deg, -62f, 62f), 0f);
+                look = new Vector3(Mathf.Clamp(-Mathf.Atan2(l.y, new Vector2(l.x, l.z).magnitude) * Mathf.Rad2Deg, -24f, 14f), Mathf.Clamp(Mathf.Atan2(l.x, l.z) * Mathf.Rad2Deg, -62f, 62f), 0f);
             }
             else
             {
                 glanceIn -= dt;
-                if (glanceIn <= 0f) { glanceIn = Random.Range(1.8f, 5f); glance = Random.Range(-34f, 34f) * (1f - stride * 0.6f); }
-                look = Quaternion.Euler(habit == Habit.Work ? 14f : 2f, glance, 0f);
+                if (glanceIn <= 0f) { glanceIn = Random.Range(1.4f, 5f) / manner.tempo; float was = glance; glance = Random.Range(-38f, 38f) * (1f - stride * 0.6f); if (Mathf.Abs(glance - was) > 22f && blinkIn > 0.1f) blinkIn = 0.04f; }
+                look = new Vector3(busy && habit == Habit.Work ? 14f : 2f, glance, 0f);
             }
-            look *= Quaternion.Euler(talkT * Mathf.Sin(t * 6.3f) * 4f, 0f, talkT * Mathf.Sin(t * 2.7f) * 5f);
-            head.localRotation = Quaternion.Slerp(head.localRotation, look, 1f - Mathf.Exp(-6f * dt));
+            float sure = idle != Idle.None ? Mathf.Clamp01(Mathf.Sin(Mathf.Clamp01(idleT) * Mathf.PI) * 2f) : 0f; look.y *= 1f - 0.65f * sure * (mind ? 0f : 1f);
+            look += new Vector3(talkT * Mathf.Sin(t * 6.3f) * 4f + bd.chin - bd.lean * 0.45f, bd.yaw * (mind ? 0.25f : 1f) - bd.turn * 0.8f, talkT * Mathf.Sin(t * 2.7f) * 5f + bd.tilt + bd.side * 55f);
+            Paws.To(sHead, look, Mathf.Lerp(1.9f, 2.6f, stride) * Mathf.Lerp(1f, manner.tempo, 0.5f), 0.68f, dt); head.localRotation = Quaternion.Euler(sHead.a);
 
             blinkIn -= dt;
             if (blink == null) return;
             if (blinkIn <= -0.12f) { blink.SetActive(false); blinkIn = Random.value < 0.2f ? 0.12f : Random.Range(2f, 5f); }
             else if (blinkIn <= 0f && !blink.activeSelf) blink.SetActive(true);
+            if (bd.shut && blinkIn > 0f) blinkIn = 0f; else if (bd.shut) blinkIn = Mathf.Max(blinkIn, -0.05f);
         }
 
         // ------------------------------------------------------------------ talking
@@ -412,7 +468,7 @@ namespace LanternCove
                 if (d > 6.5f) { speaking = null; Line = ""; queue.Clear(); Speech.Stop(queue); }
                 else if (lineLeft <= 0f) { if (queue.Count > 0) Next(); else { speaking = null; Line = ""; } }
             }
-            if (seller) return;
+            if (seller && !Guest) return;
             var fc = FishingController.I;
             bool can = loop.State == RunState.Running && !aboard && d < 3.5f && (fc == null || fc.State == FishState.Idle) && NoteProp.Focused == null
                 && Merchant.Here == null && Chest.Near == null && (Boat.I == null || Boat.I.Prompt == null);
@@ -502,6 +558,7 @@ namespace LanternCove
         /// The next line of today's mood, never the same twice in a row.
         string Pick()
         {
+            if (UnderFolk.Lines(who) is string[] lines) { said = (said + 1) % lines.Length; return lines[said]; }
             if (!Talk.TryGetValue(who, out var all)) return "...";
             var set = all[Mathf.Min(all.Length - 1, Chapter.I != null && Chapter.I.Now >= Chapter.Stage.Wished ? 1 : 0)];
             if (After(who) is string[] now) set = now;

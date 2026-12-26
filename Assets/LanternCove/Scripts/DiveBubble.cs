@@ -2,10 +2,9 @@ using UnityEngine;
 
 namespace LanternCove
 {
-    /// The big bubble that goes down to Under and comes back up. Walk in and it takes you.
+    /// The big bubble that goes down to Under. Walk in and it takes you. Nothing comes back up.
     public class DiveBubble : MonoBehaviour
     {
-        public bool down;
         public Mesh ball; public Material film;
         Transform skin; float t; bool taken;
         public const float Size = 3f;
@@ -21,7 +20,7 @@ namespace LanternCove
             if (taken) { if (flat > 3f) taken = false; return; }
             if (flat > 1.1f || Mathf.Abs(d.y) > 2f || pc.Flying || pc.Carrier != null || Chapter.I == null || Cutscene.I == null || Cutscene.I.Blocking || BoatScene.On) return;
             if (FishingController.I != null && FishingController.I.State != FishState.Idle) return;
-            taken = true; AudioHub.Play(AudioHub.Plop, 0.8f, 0.45f); Chapter.I.TakeBubble(down);
+            taken = true; AudioHub.Play(AudioHub.Plop, 0.8f, 0.45f); Chapter.I.TakeBubble();
         }
     }
 

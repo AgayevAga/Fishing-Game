@@ -54,7 +54,7 @@ namespace LanternCove
                     case Step.Hook: return "A fish swims up. When it <color=#B4442F>stops to look</color>, click once to twitch the float. Then keep still, and click at the <color=#B4442F>big splash and the \"!\"</color>.";
                     case Step.Ring: return "<color=#B4442F>Hold left mouse</color> to reel. When the fish drags you to one side, <color=#B4442F>pull the mouse the other way</color> and keep pulling. When it dives or jumps, <color=#B4442F>let go</color>. If the line turns red, <color=#B4442F>let go</color> for a moment, or it snaps.";
                     case Step.Pack:
-                        int n = GameLoop.I != null ? GameLoop.I.Bag.TotalCount : 0;
+                        int n = Fish;
                         return $"Barnaby needs three fish for tonight's supper. Your catch goes into the bag by itself. Every fish has a <color=#B4442F>shape</color>: when there is no room, lay it <color=#B4442F>beside the bag</color> and pack better (<color=#B4442F>B</color>). Catch <color=#B4442F>3 fish</color> ({Mathf.Clamp(n, 0, 3)}/3).";
                     case Step.Sell: return "That makes three! Bring them to <color=#B4442F>Barnaby</color>, the walrus, in the village square. Press <color=#B4442F>E</color> to sell. He leaves you any fish somebody is waiting for.";
                     case Step.Lantern: return "Your goal is on the <color=#B4442F>note</color>, top left. It always says what you are after, and why.";
@@ -63,6 +63,9 @@ namespace LanternCove
                 }
             }
         }
+
+        /// Fish for the supper: those in the bag and those already sold to Barnaby.
+        static int Fish => Chapter.I != null ? Chapter.I.SupperFish : GameLoop.I != null ? GameLoop.I.Bag.TotalCount : 0;
 
         void Update()
         {
@@ -81,7 +84,12 @@ namespace LanternCove
                     if (hooked) Advance();
                     break;
                 case Step.Pack:
-                    if (loop.Bag.Hand == null && loop.Bag.TotalCount >= 3) Advance();
+                    if (loop.Bag.Hand != null || Fish < Chapter.SupperNeed) break;
+                    if (Chapter.I != null && Chapter.I.SupperBrought) Current = Step.Sell;     // sold one by one: nothing left to bring
+                    Advance();
+                    break;
+                case Step.Sell:
+                    if (Chapter.I != null && Chapter.I.SupperBrought) Advance();
                     break;
                 case Step.Lantern:
                     if (Tackle.I != null && Tackle.I.HasBoat || Chapter.I != null && Chapter.I.Now >= Chapter.Stage.Heard && StepAge > 2f) Advance();

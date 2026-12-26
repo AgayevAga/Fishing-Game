@@ -296,7 +296,7 @@ namespace LanternCove
                 }
                 else PropKit.Part(props, PrimitiveType.Cylinder, p, new Vector3(0.34f, 0.035f, 0.34f), new Vector3(i * 17f % 24f, a * 60f, 0f), Palette.Lantern);
             }
-            if (Wish == 1) { Hold(jun, Loaf(1.15f)).transform.SetParent(jun.armR, true); foreach (var p in new[] { fen, nib, y }) Hold(p, Loaf(0.6f)); }
+            if (Wish == 1) { Hold(jun, Loaf(0.85f), new Vector3(-0.1f, -0.01f, 0.03f)); foreach (var p in new[] { fen, nib, y }) Hold(p, Loaf(0.55f), new Vector3(-0.075f, 0f, 0.01f)); }
 
             cs.Score("cue_feast"); cs.Look(Cutscene.Tone.Gold);
             Crane(cs, fire + Vector3.up * 0.9f, open, 8.6f, 5.6f, 1.6f, 5f, 44f, 20f); cs.Focus = fire + Vector3.up; cs.Blur = 0.35f;

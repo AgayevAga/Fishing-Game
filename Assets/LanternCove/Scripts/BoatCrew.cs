@@ -24,6 +24,7 @@ namespace LanternCove
             foreach (var c in body.GetComponentsInChildren<Collider>(true)) Destroy(c);
             Transform Same(Transform t) { string path = ""; for (var p = t; p != null && p != b.fisher; p = p.parent) path = p.name + (path.Length > 0 ? "/" + path : ""); return body.Find(path); }
             rig = Same(b.rig); head = Same(b.head); armL = Same(b.armL); armR = Same(b.armR); legL = Same(b.legL); legR = Same(b.legR);
+            ArmSkin.Straight(armL); ArmSkin.Straight(armR);
             arms = new[] { armL.GetComponentInChildren<Renderer>(true), armR.GetComponentInChildren<Renderer>(true) };
             faces = head.GetComponentsInChildren<Renderer>(true);
             foreach (var r in faces) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;

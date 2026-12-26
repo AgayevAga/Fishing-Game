@@ -4,12 +4,12 @@ using UnityEngine;
 namespace LanternCove
 {
     /// Where a cast lands. Fish are tied to these.
-    public enum WaterZone { None, Harbor, Lagoon, Pond, River, Lake, Deeps, OpenSea, Jungle, Frost, Dune, Bubble, Deep }
+    public enum WaterZone { None, Harbor, Lagoon, Pond, River, Lake, Deeps, OpenSea, Jungle, Frost, Dune, Bubble, Deep, City, Volt }
 
     [Flags]
     public enum ZoneMask
     {
-        None = 0, Harbor = 1, Lagoon = 2, Pond = 4, River = 8, Lake = 16, Deeps = 32, OpenSea = 64, Jungle = 128, Frost = 256, Dune = 512, Bubble = 1024, Deep = 2048,
+        None = 0, Harbor = 1, Lagoon = 2, Pond = 4, River = 8, Lake = 16, Deeps = 32, OpenSea = 64, Jungle = 128, Frost = 256, Dune = 512, Bubble = 1024, Deep = 2048, City = 4096, Volt = 8192,
         Sea = Harbor | Lagoon | Deeps | OpenSea,
         Any = 4095,
     }
@@ -314,6 +314,7 @@ namespace LanternCove
 
         static float IsleInland(Isle s, Vector2 l)
         {
+            if (s.id == "city") return CityLand.Inland(l);
             float t = Mathf.Atan2(l.y, l.x), k = s.index * 3.7f;
             // calm on the dock side, wilder round the back
             float wild = 0.35f + 0.65f * S(-0.9f, 0.2f, Mathf.Sin(t));
@@ -332,10 +333,12 @@ namespace LanternCove
             var l = s.Local(x, z);
             float d = IsleInland(s, l), ox = s.index * 211f;
             float wx = l.x + ox, wz = l.y + ox;
-            if (s.sunk && l.magnitude > 62f) return Mathf.Lerp(-3.2f, 1.6f + Fbm(wx * 0.035f, wz * 0.035f) * 4.2f + 5f * S(84f, 126f, l.magnitude), S(65f, 80f, l.magnitude));   // the sea floor outside
+            float far = l.magnitude - s.Wider; if (s.sunk && far > 62f) return Mathf.Lerp(-3.2f, 1.6f + Fbm(wx * 0.035f, wz * 0.035f) * 4.2f + 5f * S(84f, 126f, far), S(65f, 80f, far));   // the sea floor outside
             if (d < 0f) return -0.9f + Mathf.Max(d, -25f) * 0.15f - Mathf.Max(0f, -d - 25f) * 0.6f + (N(wx * 0.05f, wz * 0.05f) - 0.5f) * 1.2f * S(-4f, -20f, d);
             float h = -0.9f + 1.8f * S(0f, 8f, d) + S(5f, 28f, d) * (0.9f + Fbm(wx * 0.03f, wz * 0.03f) * 2.2f)
                 + (Fbm(wx * 0.08f, wz * 0.08f) - 0.5f) * 0.6f * Mathf.Clamp01(d / 8f);
+            if (s.id == "city") return CityLand.Height(s, l, d, h);
+            if (s.id == "volt") return VoltLand.Height(s, l, d, h);
             if (s.climate == Climate.Sand)
             {
                 // rolling dunes; on the big island a dry sand pit inland, on the library islet one round hill
@@ -518,7 +521,8 @@ namespace LanternCove
                 var isle = Isles.At(x, z);
                 if (isle.index > 0)
                 {
-                    if (isle.sunk && Isles.Away(isle, x, z) > 60f) return Ground.Sand;
+                    if (isle.sunk && Isles.Away(isle, x, z) - isle.Wider > 60f) return Ground.Sand;
+                    if (isle.id == "city") return Ground.Path;
                     if (IslePath(isle, x, z) < 1.7f || Vector2.Distance(isle.Local(x, z), isle.village) < 8.5f) return Ground.Path;
                     if (isle.climate == Climate.Sand) return Vector2.Distance(isle.Local(x, z), isle.village) < 15f ? Ground.Grass : Ground.Sand;
                     return isle.climate == Climate.Snow ? Ground.Snow : Ground.Grass;
@@ -570,6 +574,7 @@ namespace LanternCove
         {
             bool snow = s.climate == Climate.Snow;
             float n = Fbm(x * 0.04f + 11f, z * 0.04f);
+            if (s.id == "volt") return VoltLand.Paint(s, g, x, z, h, n);
             if (s.climate == Climate.Sand)
             {
                 switch (g)
@@ -583,7 +588,8 @@ namespace LanternCove
             }
             if (s.sunk)
             {
-                float out_ = S(60f, 76f, Isles.Away(s, x, z));
+                if (s.id == "city" && CityLand.Paint(s, g, x, z, h, n) is Color street) return street;
+                float out_ = S(60f, 76f, Isles.Away(s, x, z) - s.Wider);
                 switch (g)
                 {
                     case Ground.Seabed: return Color.Lerp(DeepSand, DeepBlue, 0.25f + 0.4f * out_);
@@ -673,6 +679,8 @@ namespace LanternCove
                 case WaterZone.Dune: return "the Dune Shallows";
                 case WaterZone.Bubble: return "the Bubble Shallows";
                 case WaterZone.Deep: return "the Moat";
+                case WaterZone.City: return "the Locks";
+                case WaterZone.Volt: return "the Humming Sea";
                 default: return "";
             }
         }

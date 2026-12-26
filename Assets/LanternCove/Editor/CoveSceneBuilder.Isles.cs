@@ -43,6 +43,8 @@ namespace LanternCove.EditorTools
                 dressRoot = keep;
                 return;
             }
+            if (s.id == "city") { CityIsle(s, things, veg, folk, v, lanterns); dressRoot = keep; return; }
+            if (s.id == "volt") { VoltIsle(s, things, veg, folk, v, lanterns); dressRoot = keep; return; }
             if (s.sunk) { DeepIsle(s, things, veg, folk, v, lanterns); dressRoot = keep; return; }
             Vector2 W(float x, float y) => s.World(x, y);
             float Face(Vector2 a, Vector2 b) => YawTo(a, b);
@@ -346,6 +348,8 @@ namespace LanternCove.EditorTools
                 new Soundscape.IsleMusic { climate = Climate.Snow, day = C("SnowDay"), night = C("SnowNight") },
                 new Soundscape.IsleMusic { climate = Climate.Bubble, day = C("BubbleDay"), night = C("BubbleNight") },
                 new Soundscape.IsleMusic { climate = Climate.Deep, day = C("DeepDay"), night = C("DeepNight") },
+                new Soundscape.IsleMusic { climate = Climate.Deep, isle = "city", day = C("CityDay"), night = C("CityNight") },
+                new Soundscape.IsleMusic { climate = Climate.Volt, day = C("VoltDay"), night = C("VoltNight") },
             };
         }
     }

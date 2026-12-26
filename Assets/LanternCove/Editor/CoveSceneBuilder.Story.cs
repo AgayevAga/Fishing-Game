@@ -35,58 +35,6 @@ namespace LanternCove.EditorTools
             return go;
         }
 
-        // ------------------------------------------------------------------ the fire dream
-
-        static readonly Vector3 DreamAt = new Vector3(-1600f, 40f, -1600f);
-
-        static void BuildDream(Transform world)
-        {
-            var root = new GameObject("DreamSet").transform;
-            root.SetParent(world, false);
-            root.position = DreamAt;
-            var earth = Toon("DreamEarth", new Color(0.32f, 0.22f, 0.16f), rim: 0.1f);
-            var sand = Toon("DreamSand", new Color(0.5f, 0.38f, 0.26f), rim: 0.1f);
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube); Object.DestroyImmediate(ground.GetComponent<Collider>());
-            ground.name = "Ground"; ground.transform.SetParent(root, false);
-            ground.transform.localPosition = new Vector3(0f, -0.5f, 0f); ground.transform.localScale = new Vector3(120f, 1f, 120f);
-            ground.GetComponent<Renderer>().sharedMaterial = earth;
-            var shore = GameObject.CreatePrimitive(PrimitiveType.Cube); Object.DestroyImmediate(shore.GetComponent<Collider>());
-            shore.name = "Shore"; shore.transform.SetParent(root, false);
-            shore.transform.localPosition = new Vector3(0f, -0.49f, 16f); shore.transform.localScale = new Vector3(120f, 1f, 14f);
-            shore.GetComponent<Renderer>().sharedMaterial = sand;
-
-            // Besbu: a ring of little houses, burning
-            var fires = new List<Transform>();
-            foreach (var (m, x, z, yaw) in new[] { ("CottageA", -7.5f, 5f, 70f), ("CottageB", 8.5f, 6.5f, -60f), ("CottageC", -6f, -6.5f, 140f), ("CottageA", 7f, -5.5f, 220f), ("HutA", -13f, 12f, 40f), ("CottageB", 13f, 13f, -30f), ("HutA", -2f, -12f, 180f) })
-            {
-                var h = Model(m, m, root, new Vector3(x, 0f, z), yaw);
-                var f = new GameObject("Fire").transform;
-                f.SetParent(root, false);
-                f.localPosition = new Vector3(x, 3.6f, z);
-                var l = new GameObject("FireLight").AddComponent<Light>();
-                l.transform.SetParent(f, false); l.transform.localPosition = new Vector3(0f, 1.5f, 0f);
-                l.type = LightType.Point; l.color = new Color(1f, 0.5f, 0.2f); l.range = 20f; l.intensity = 7f; l.shadows = LightShadows.None;
-                fires.Add(f);
-            }
-            var boat = Model("Rowboat", "Boat", root, new Vector3(0.6f, 0f, 14f), 0f).transform;
-
-            var set = root.gameObject.AddComponent<DreamSet>();
-            set.mom = Puppet(root, "Mom", new Vector3(0.25f, 0f, 2.1f), 180f);
-            set.takerA = Puppet(root, "TakerA", new Vector3(-1.35f, 0f, 3.3f), 10f);
-            set.takerB = Puppet(root, "TakerB", new Vector3(1.9f, 0f, 3.4f), -10f);
-            set.boat = boat;
-            set.fires = fires.ToArray();
-
-            var eye = new GameObject("DreamEye").AddComponent<Camera>();
-            eye.transform.SetParent(root, false);
-            eye.transform.localPosition = new Vector3(0f, 0.85f, 0f);
-            eye.fieldOfView = 62f; eye.nearClipPlane = 0.05f; eye.farClipPlane = 220f;
-            eye.clearFlags = CameraClearFlags.SolidColor; eye.backgroundColor = new Color(0.2f, 0.07f, 0.04f);
-            eye.depth = 5f;
-            eye.enabled = false;
-            set.eye = eye;
-        }
-
         // ------------------------------------------------------------------ the map table
 
         static void MapTableProp(Vector2 at, float yaw)

@@ -228,6 +228,18 @@ namespace LanternCove
                 new[] { "That's a good one. Look at it. It knows, too.", "Fair's fair. Count it if you like, I won't be hurt.", "I'll put that by the window. The one with the whale in it." },
                 new[] { "Nothing today? Then you're only here for the tea. Good.", "Empty bag. Best kind of visitor, really. No paperwork." },
             },
+            ["Coral"] = new[]
+            {
+                new[] { "Come in, darling! Mind the spines. Mine, not yours.", "Fish on the left, silk on the right. Never the other way round.", "You've been outside. You've got that look. And that smell." },
+                new[] { "Oh, that's a colour. I'll have that made into something.", "Fair price. I'm famous for it. I'm famous for several things.", "Lovely. Don't tell the hat it's a fish." },
+                new[] { "Nothing in the bag? Then try on a hat. It costs nothing to look better.", "Empty paws. Well, they're nice paws." },
+            },
+            ["Amber"] = new[]
+            {
+                new[] { "Don't touch the counter. ...You touched the counter.", "A bear! Tama said plank. I had money on plank.", "Come in out of the bang, sweetheart. What have you got?" },
+                new[] { "It's still crackling. That's how you know it's fresh.", "Done. Take the coins one at a time, they snap.", "A pleasure. My tail's only like this from the weather." },
+                new[] { "Nothing? Then stand there and be dry for a minute.", "Empty bag. The sea's full, though. Can you hear it fizz?" },
+            },
             ["Zahra"] = new[]
             {
                 new[] { "Welcome, welcome! Shade is free. Fish is not.", "You brought fish to a desert? I like you already.", "Sun, sand and fish. What more do you want?" },

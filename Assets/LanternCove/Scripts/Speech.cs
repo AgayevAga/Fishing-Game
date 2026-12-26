@@ -23,6 +23,8 @@ namespace LanternCove
                 case "Nettie": return T('c', 1.02f, 8.8f); case "Nib": return T('c', 0.92f, 5.8f); case "Kiki": return T('c', 1.1f, 9f); case "Pim": return T('c', 1.14f, 8.4f); case "Pom": return T('c', 1.04f, 8.2f); case "Blip": return T('c', 1.18f, 9f); case "Finn": return T('c', 1.08f, 8.6f);
                 case "Juniper": return T('a', 1.0f, 6.6f); case "Tilda": return T('a', 0.89f, 7f); case "Lulu": return T('a', 1.18f, 7.2f); case "Yuki": return T('a', 1.24f, 7.8f); case "Zahra": return T('a', 1.08f, 7.6f); case "Mom": return T('a', 0.95f, 5.6f);
                 case "Mango": return T('a', 1.34f, 9f); case "Olga": return T('a', 0.8f, 5.6f); case "Pearl": return T('a', 1.13f, 7.4f); case "Fizz": return T('a', 0.86f, 5.4f); case "Bubble": case "Marina": return T('a', 0.96f, 5.8f); case "You": return T('a', 1.05f, 6.8f);
+                case "Dorsa": return T('b', 1.02f, 4.6f); case "Ori": return T('b', 1.5f, 9.4f); case "Coral": return T('a', 0.92f, 6.8f); case "Bosun": return T('b', 0.72f, 5f); case "Pip": return T('c', 1.06f, 9.2f); case "Dot": return T('c', 1.2f, 6.4f); case "Sepia": case "Madam Sepia": return T('a', 0.82f, 5.2f); case "Tank": return T('b', 0.86f, 7.4f); case "Quill": return T('b', 1.34f, 8.4f);
+                case "Rook": return T('b', 0.96f, 4.8f); case "Amber": return T('a', 1f, 6.2f); case "Wick": return T('b', 1.26f, 5.8f); case "Sable": return T('a', 0.88f, 4.8f); case "Tama": return T('c', 0.98f, 8.8f);
                 case "Golden fish": return T('f', 0.95f, 5.6f); case "Blind fish": return T('f', 0.82f, 7f); case "Deaf fish": return T('f', 0.66f, 7f); case "Silent fish": return T('-', 1f, 1f);
             }
             return T('a', 1f, 6.8f);

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace LanternCove
 {
     public enum Mood { Calm, Happy, Excited, Sad, Worried, Shy, Proud, Cold, Stern, Weary }
-    public enum Gest { None, Nod, Shake, Point, ArmsUp, Shrug, Wave, Hips, Secret, Gasp, Sigh, Belly, Shiver, Clap, Heart, Offer, Bow, LookDown, Laugh, Beckon, Reach, Cover, Stomp }
+    public enum Gest { None, Nod, Shake, Point, ArmsUp, Shrug, Wave, Hips, Secret, Gasp, Sigh, Belly, Shiver, Clap, Heart, Offer, Bow, LookDown, Laugh, Beckon, Reach, Cover, Stomp, Knock, Brace, HoldOn, Salute, CrossArms, PointUp, Think, Wring }
 
     /// An actor in a scene. It takes over one of the loose-part people (a villager, Barnaby, you in the yellow
     /// raincoat, mom) for as long as the scene runs and gives them back afterwards. Every joint is on a
@@ -31,7 +31,7 @@ namespace LanternCove
                 for (int i = 0; i < n; i++) { v += ((want - a) * (w * w) - v * (2f * damp * w)) * h; a += v * h; }
             }
         }
-        readonly Joint jHead = new Joint(), jL = new Joint(), jR = new Joint(), jRig = new Joint(), jTail = new Joint(), jSquash = new Joint();
+        readonly Joint jHead = new Joint(), jRig = new Joint(), jTail = new Joint(), jSquash = new Joint();
 
         Villager villager; Merchant shop; Collider body; bool bodyWas, wasActive;
         Vector3 backAt; Quaternion backRot; Vector3 rigPos, rigScale; Quaternion rigRot, headRot;
@@ -46,15 +46,19 @@ namespace LanternCove
         public bool Pinned; public bool Sitting;
         /// Arms kept in one place (degrees), and legs that walk although somebody else moves the body.
         public Vector3? HoldL, HoldR; public float Trudge;
+        /// With Trudge: 0 those legs walk, 1 they run.
+        public float Dash;
         /// Paws that have hold of something, a spot in the world: the arm points at it and reaches.
         public Vector3? GripL, GripR;
         /// The body leans by this much more (degrees, + forward): dragged along, rowing.
         public float Tilt;
         /// How far down the legs hang when sitting (84: straight out on the ground, less on a bench).
         public float SitLegs = 84f;
-        float run;
+        Manner manner; Vector3 legHomeL, legHomeR; float turned; float run, talkFor = -9f, talk, since = 9f, figureFor, nodIn = 1f; int figure; Paws paws; static Puppet voice; static float voiceAt = -9f;
+        /// The right paw itself, for things to be put in (null: a body without arms).
+        public Transform PawR => paws != null && paws.R != null ? paws.R.hand : null;
 
-        static readonly Dictionary<string, float> snouts = new Dictionary<string, float> { ["Pearl"] = .06f, ["Suds"] = .06f, ["Olga"] = .1f, ["Tilda"] = .1f, ["Morrow"] = .24f, ["Marina"] = .05f, ["Otto"] = .05f, ["Finn"] = .05f, ["Blip"] = .05f, ["Fizz"] = .07f, ["Fen"] = .1f, ["Marlow"] = .085f, ["Nettie"] = .08f, ["Nib"] = .08f, ["Bram"] = .1f, ["Lulu"] = .06f, ["Sol"] = .09f, ["Kiki"] = .09f, ["Sigrid"] = .17f, ["Yuki"] = .13f, ["Zahra"] = .13f, ["Tarik"] = .08f, ["TakerA"] = .18f, ["TakerB"] = .18f };
+        static readonly Dictionary<string, float> snouts = new Dictionary<string, float> { ["Pearl"] = .06f, ["Suds"] = .06f, ["Olga"] = .1f, ["Tilda"] = .1f, ["Morrow"] = .24f, ["Marina"] = .05f, ["Otto"] = .05f, ["Finn"] = .05f, ["Blip"] = .05f, ["Fizz"] = .07f, ["Fen"] = .1f, ["Marlow"] = .085f, ["Nettie"] = .08f, ["Nib"] = .08f, ["Bram"] = .1f, ["Lulu"] = .06f, ["Sol"] = .09f, ["Kiki"] = .09f, ["Sigrid"] = .17f, ["Yuki"] = .13f, ["Zahra"] = .13f, ["Tarik"] = .08f, ["TakerA"] = .18f, ["TakerB"] = .18f, ["Dorsa"] = .135f, ["Ori"] = .131f, ["Coral"] = .092f, ["Bosun"] = .087f, ["Pip"] = .067f, ["Dot"] = .178f, ["Sepia"] = .062f, ["Tank"] = .103f, ["Quill"] = .107f, ["Amber"] = .144f, ["Wick"] = .055f, ["Sable"] = .022f, ["Tama"] = .164f };
 
         // ------------------------------------------------------------------ coming and going
 
@@ -95,9 +99,11 @@ namespace LanternCove
             body = GetComponent<Collider>(); if (body != null) { bodyWas = body.enabled; body.enabled = false; }
             if (blink == null) { var b = head.Find("Blink"); if (b != null) blink = b.gameObject; }
             if (shop == null) size = head.localPosition.y / 0.93f;
+            manner = Manner.Of(name); if (ll != null) { legHomeL = ll.localPosition; legHomeR = lr.localPosition; }
             seed = Random.value * 20f; t = seed; yaw = transform.eulerAngles.y;
-            beak = name == "Mango" || name == "Halvar" || name == "Pim" || name == "Pom" || shop != null;
+            beak = name == "Mango" || name == "Halvar" || name == "Pim" || name == "Pom" || name == "Rook" || shop != null;
             if (!beak) MakeMouth(snouts.TryGetValue(name, out var s) ? s : .12f);
+            if (al != null && ar != null) paws = new Paws(al, ar, h, snouts.TryGetValue(name, out var sn) ? sn : .12f);
             Tick(0f);
         }
 
@@ -114,7 +120,7 @@ namespace LanternCove
             if (!stay) transform.SetPositionAndRotation(backAt, backRot);
             rig.localPosition = rigPos; rig.localScale = rigScale; rig.localRotation = rigRot; head.localRotation = headRot;
             foreach (var l in new[] { armL, armR, legL, legR, tail }) if (l != null) l.localRotation = Quaternion.identity;
-            foreach (var l in new[] { armL, armR }) if (l != null) l.localScale = Vector3.one;
+            if (legL != null) { legL.localPosition = legHomeL; legR.localPosition = legHomeR; } paws?.Rest();
             if (body != null) body.enabled = bodyWas;
             if (villager != null) { villager.Acting = false; if (stay) villager.StayThen(backAt, backRot.eulerAngles.y); }
             if (shop != null) shop.Acting = false;
@@ -182,12 +188,11 @@ namespace LanternCove
         /// One syllable of speech, 0..1 loud.
         public void Syllable(float k)
         {
-            open = Mathf.Max(open, Mathf.Lerp(.45f, 1f, k));
+            open = Mathf.Max(open, Mathf.Lerp(.45f, 1f, k)); if (talkFor <= -.8f) { figure = Random.Range(0, 24); figureFor = Random.Range(1f, 2f); } talkFor = .55f;
             jHead.v += new Vector3(Random.Range(-46f, -18f), Random.Range(-14f, 14f), Random.Range(-12f, 12f)) * (beak ? 1.7f : 1f) * (.5f + k);
             if (--beats > 0) return;
             beats = Random.Range(4, 9);
-            var kick = new Vector3(-150f, 0f, 0f) * Random.Range(.5f, 1f);
-            if (Random.value < .5f) jR.v += kick + Vector3.forward * 60f; else jL.v += kick + Vector3.back * 60f;
+            if (paws != null) (Random.value < .6f ? paws.r : paws.l).v += new Vector3(0f, -1.1f, .5f) * Random.Range(.5f, 1f); since = 0f;
         }
 
         // ------------------------------------------------------------------ every frame
@@ -218,73 +223,84 @@ namespace LanternCove
             if (!(Pinned && who != "You") && shop == null) transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
             // ---- the posture of the mood
-            float br = Mathf.Sin(t * 1.9f), lean = 0f, chin = 0f, tilt = 0f, bob = 0f, slow = Mathf.Sin(t * .73f), hz = 2.6f; Vector3 l = new Vector3(-4f, 0f, -7f + br * 1.5f), r = new Vector3(-4f, 0f, 7f - br * 1.5f); float squash = 1f + br * .012f;
+            float br = Mathf.Sin(t * 1.9f * manner.breath), lean = 0f, chin = 0f, tilt = 0f, bob = 0f, slow = Mathf.Sin(t * .73f), hz = 2.6f; float squash = 1f + br * .012f; var bd = new Poses.Body(); Poses.Mood(mood, t, ref bd); if (!Sitting) Poses.Stand(manner, t, seed, (1f - stride) * (1f - run) * (Pinned ? .4f : 1f) * (mood == Mood.Cold || mood == Mood.Excited ? .4f : 1f), ref bd);
+            // walking and running: the whole body goes with the feet; what the hands do comes on top
+            Poses.Step(manner, mood, phase, stride, run, ref bd);
             switch (mood)
             {
-                case Mood.Happy: lean = -3f; chin = -5f; tilt = slow * 5f; bob = Mathf.Abs(Mathf.Sin(t * 3.4f)) * .022f; l.z -= 9f; r.z += 9f; break;
-                case Mood.Excited: lean = 4f; chin = -6f; bob = Mathf.Abs(Mathf.Sin(t * 5.6f)) * .06f; l = new Vector3(-62f + Mathf.Sin(t * 11f) * 10f, 0f, -16f); r = new Vector3(-62f - Mathf.Sin(t * 11f) * 10f, 0f, 16f); hz = 3.4f; break;
-                case Mood.Sad: lean = 8f; chin = 15f; tilt = 4f + slow * 2f; l.x = r.x = -10f; l.z = -2f; r.z = 2f; squash = .975f + br * .01f; hz = 1.5f; break;
-                case Mood.Weary: lean = 6f + br * 2f; chin = 9f + br * 3f; squash = .97f + br * .022f; l.x = r.x = -7f; l.z = -3f; r.z = 3f; hz = 1.5f; break;
-                case Mood.Worried: lean = 4f; chin = 4f; tilt = 7f + slow * 3f; l = new Vector3(-58f + Mathf.Sin(t * 4.2f) * 4f, 0f, 24f); r = new Vector3(-58f - Mathf.Sin(t * 4.2f) * 4f, 0f, -24f); break;
-                case Mood.Shy: lean = 3f; chin = 10f; tilt = slow * 7f; l = new Vector3(26f, 0f, 8f); r = new Vector3(26f, 0f, -8f); break;
-                case Mood.Proud: lean = -7f; chin = -7f; squash = 1.03f + br * .015f; l = new Vector3(8f, 0f, -46f); r = new Vector3(8f, 0f, 46f); break;
-                case Mood.Stern: lean = -2f; chin = 2f; l = new Vector3(6f, 0f, -44f); r = new Vector3(6f, 0f, 44f); break;
-                case Mood.Cold: float sh = Mathf.Sin(t * 47f) * 1.6f; lean = 5f; chin = 7f + sh; tilt = sh; squash = .965f; l = new Vector3(-66f + sh * 2f, 0f, 42f); r = new Vector3(-60f - sh * 2f, 0f, -42f); hz = 5f; break;
+                case Mood.Happy: lean = -3f; chin = -5f; tilt = slow * 5f; bob = Mathf.Abs(Mathf.Sin(t * 3.4f)) * .022f; break;
+                case Mood.Excited: lean = 4f; chin = -6f; bob = Mathf.Abs(Mathf.Sin(t * 5.6f)) * .06f; hz = 3.4f; break;
+                case Mood.Sad: lean = 8f; chin = 15f; tilt = 4f + slow * 2f; squash = .975f + br * .01f; hz = 1.5f; break;
+                case Mood.Weary: lean = 6f + br * 2f; chin = 9f + br * 3f; squash = .97f + br * .022f; hz = 1.5f; break;
+                case Mood.Worried: lean = 4f; chin = 4f; tilt = 7f + slow * 3f; break;
+                case Mood.Shy: lean = 3f; chin = 10f; tilt = slow * 7f; break;
+                case Mood.Proud: lean = -7f; chin = -7f; squash = 1.03f + br * .015f; break;
+                case Mood.Stern: lean = -2f; chin = 2f; break;
+                case Mood.Cold: float sh = Mathf.Sin(t * 47f) * 1.6f; lean = 5f; chin = 7f + sh; tilt = sh; squash = .965f; hz = 5f; break;
             }
+
+            // ---- hands that talk, a new figure every sentence or so; and whoever listens nods now and then
+            talkFor -= dt; since += dt; talk = Mathf.MoveTowards(talk, talkFor > 0f && gest == Gest.None ? 1f : 0f, dt * (talkFor > 0f ? 4.5f : 2.2f));
+            if (talkFor > 0f) { voice = this; voiceAt = Time.time; if ((figureFor -= dt) <= 0f) { figureFor = Random.Range(1.1f, 2.3f); figure += Random.Range(1, 5); } }
+            if (talk > .01f) Poses.Talk(mood, figure, Mathf.SmoothStep(0f, 1f, talk), since, t, ref bd);
+            else if (voice != null && voice != this && Time.time - voiceAt < .4f && shop == null && (nodIn -= dt) <= 0f) { nodIn = Random.Range(1.6f, 4.2f); if (Random.value < .7f) jHead.v.x += 120f; else jHead.v.z += Random.value < .5f ? 90f : -90f; if (Random.value < .3f) blinkIn = 0f; }
 
             // ---- a gesture on top: in with a wind-up, out softly
             if (gest != Gest.None)
             {
                 gestT += dt / Mathf.Max(.2f, gestFor); float k = Mathf.Clamp01(gestT);
                 float e = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(k / .16f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - k) / .22f)), w = t * 10f;
-                void Arms(Vector3 L, Vector3 R) { l = Vector3.LerpUnclamped(l, L, e); r = Vector3.LerpUnclamped(r, R, e); }
+                // before it goes up it goes down a little: knees first, then the paws
+                if (gest is Gest.Point or Gest.ArmsUp or Gest.Shrug or Gest.Wave or Gest.Offer or Gest.Clap or Gest.Salute or Gest.PointUp or Gest.Laugh or Gest.Beckon or Gest.Knock) { float a = gestT * gestFor / .2f; if (a < 1f) { a = Mathf.Sin(a * Mathf.PI); squash -= .035f * a; chin += 4f * a; e *= 1f - .7f * a; bd.l.at += new Vector3(0f, -.03f, -.03f) * a; bd.r.at += new Vector3(0f, -.03f, -.03f) * a; } }
+                Poses.Gesture(gest, k, e, t, gest == Gest.Point ? transform.InverseTransformPoint(gestAt) / size : Vector3.zero, ref bd);
                 switch (gest)
                 {
                     case Gest.Nod: chin += Mathf.Sin(k * Mathf.PI * 4f) * 15f * e; break;
                     case Gest.Shake: lookAng.y += Mathf.Sin(k * Mathf.PI * 5f) * 22f * e; break;
-                    case Gest.Point:
-                        { var d = transform.InverseTransformDirection(gestAt - transform.position); float a = Mathf.Clamp(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -80f, 80f); if (a >= 0f) Arms(l, new Vector3(-88f + Mathf.Sin(w * .5f) * 3f, a, 4f)); else Arms(new Vector3(-88f + Mathf.Sin(w * .5f) * 3f, a, -4f), r); lean -= 3f * e; break; }
-                    case Gest.ArmsUp: Arms(new Vector3(0f, 0f, -152f + Mathf.Sin(w * 1.3f) * 10f), new Vector3(0f, 0f, 152f - Mathf.Sin(w * 1.3f) * 10f)); chin -= 12f * e; squash += .04f * e; break;
-                    case Gest.Shrug: Arms(new Vector3(-48f, 0f, -50f), new Vector3(-48f, 0f, 50f)); tilt += 12f * e; squash -= .03f * e; break;
-                    case Gest.Wave: Arms(l, new Vector3(0f, 0f, 146f + Mathf.Sin(w * 1.3f) * 22f)); tilt += 7f * e; break;
-                    case Gest.Hips: Arms(new Vector3(8f, 0f, -48f), new Vector3(8f, 0f, 48f)); lean -= 5f * e; break;
-                    case Gest.Secret: Arms(l, new Vector3(-126f, -24f, -12f)); lean += 11f * e; chin -= 4f * e; tilt += 9f * e; break;
-                    case Gest.Gasp: Arms(new Vector3(-104f, 0f, 26f), new Vector3(-104f, 0f, -26f)); lean -= 9f * e; chin -= 9f * e; open = Mathf.Max(open, .9f * e); break;
+                    case Gest.Point: lean -= 3f * e; break;
+                    case Gest.ArmsUp: chin -= 12f * e; squash += .04f * e; break;
+                    case Gest.Shrug: tilt += 12f * e; squash -= .03f * e; break;
+                    case Gest.Wave: tilt += 7f * e; break;
+                    case Gest.Hips: lean -= 5f * e; break;
+                    case Gest.Secret: lean += 11f * e; chin -= 4f * e; tilt += 9f * e; break;
+                    case Gest.Gasp: lean -= 9f * e; chin -= 9f * e; open = Mathf.Max(open, .9f * e); break;
                     case Gest.Sigh: { float s = k < .4f ? Mathf.SmoothStep(0f, 1f, k / .4f) : Mathf.SmoothStep(1f, -.55f, (k - .4f) / .35f) * (1f - Mathf.SmoothStep(0f, 1f, (k - .8f) / .2f)); squash += .05f * s; lean -= 6f * s; chin -= 10f * s; if (k > .4f && k < .75f) open = Mathf.Max(open, .35f); break; }
-                    case Gest.Belly: Arms(new Vector3(-46f + Mathf.Sin(w) * 9f, 0f, 24f), new Vector3(-46f + Mathf.Cos(w) * 9f, 0f, -24f)); lean -= 6f * e; break;
-                    case Gest.Shiver: tilt += Mathf.Sin(t * 52f) * 3f * e; lean += Mathf.Sin(t * 44f) * 1.5f * e; Arms(new Vector3(-66f, 0f, 42f), new Vector3(-60f, 0f, -42f)); break;
-                    case Gest.Clap: { float c = Mathf.Abs(Mathf.Sin(w * .95f)) * 30f; Arms(new Vector3(-82f, 0f, 34f - c), new Vector3(-82f, 0f, -34f + c)); chin -= 5f * e; break; }
-                    case Gest.Heart: Arms(new Vector3(-74f, 0f, 38f), new Vector3(-70f, 0f, -40f)); tilt += 7f * e; chin += 3f * e; break;
-                    case Gest.Offer: Arms(new Vector3(-74f, 0f, 9f), new Vector3(-74f, 0f, -9f)); lean += 7f * e; break;
+                    case Gest.Belly: lean -= 6f * e; break;
+                    case Gest.Shiver: tilt += Mathf.Sin(t * 52f) * 3f * e; lean += Mathf.Sin(t * 44f) * 1.5f * e; break;
+                    case Gest.Clap: chin -= 5f * e; break;
+                    case Gest.Heart: tilt += 7f * e; chin += 3f * e; break;
+                    case Gest.Offer: lean += 7f * e; break;
                     case Gest.Bow: lean += 26f * e; chin += 10f * e; break;
                     case Gest.LookDown: chin += 17f * e; break;
-                    case Gest.Laugh: chin -= 14f * e; lean -= 7f * e + Mathf.Abs(Mathf.Sin(w * 1.2f)) * 3f * e; bob += Mathf.Abs(Mathf.Sin(w * 1.2f)) * .035f * e; Arms(new Vector3(-46f, 0f, 24f), new Vector3(-46f, 0f, -24f)); open = Mathf.Max(open, (.4f + .5f * Mathf.Abs(Mathf.Sin(w * 1.2f))) * e); break;
-                    case Gest.Beckon: Arms(l, new Vector3(-108f + Mathf.Sin(w * 1.1f) * 32f, 0f, 18f)); break;
-                    case Gest.Reach: Arms(new Vector3(-92f + slow * 5f, 0f, 5f), new Vector3(-96f - slow * 5f, 0f, -5f)); lean += 13f * e; chin -= 10f * e; break;
-                    case Gest.Cover: Arms(new Vector3(-138f, 0f, 32f), new Vector3(-138f, 0f, -32f)); chin += 12f * e; lean += 7f * e; break;
-                    case Gest.Stomp: bob += Mathf.Abs(Mathf.Sin(w)) * .1f * e; Arms(new Vector3(-30f, 0f, -40f), new Vector3(-30f, 0f, 40f)); break;
+                    case Gest.Laugh: chin -= 14f * e; lean -= 7f * e + Mathf.Abs(Mathf.Sin(w * 1.2f)) * 3f * e; bob += Mathf.Abs(Mathf.Sin(w * 1.2f)) * .035f * e; open = Mathf.Max(open, (.4f + .5f * Mathf.Abs(Mathf.Sin(w * 1.2f))) * e); break;
+                    case Gest.Beckon: break;
+                    case Gest.Reach: lean += 13f * e; chin -= 10f * e; break;
+                    case Gest.Cover: chin += 12f * e; lean += 7f * e; break;
+                    case Gest.Knock: lean += 5f * e; chin -= 3f * e; tilt += 6f * e * Mathf.SmoothStep(0f, 1f, (k - .7f) / .15f); break;
+                    case Gest.Brace: lean += 7f * e; squash -= .06f * e; bd.apart += 11f * e; chin -= 5f * e; tilt += Mathf.Sin(t * 27f) * .8f * e; break;
+                    case Gest.HoldOn: lean += 9f * e; squash -= .04f * e; chin += 5f * e; bd.apart += 6f * e; tilt += Mathf.Sin(t * 31f) * .9f * e; break;
+                    case Gest.Salute: lean -= 5f * e; chin -= 4f * e; squash += .025f * e; bd.side = 0f; break;
+                    case Gest.CrossArms: lean -= 3f * e; tilt += 4f * e; break;
+                    case Gest.PointUp: chin -= 15f * e; lean -= 3f * e; squash += .02f * e; break;
+                    case Gest.Think: tilt += 8f * e; chin -= 4f * e; lookAng.y += Mathf.Sin(k * 6f) * 13f * e; break;
+                    case Gest.Wring: lean += 4f * e; chin += 5f * e; tilt += Mathf.Sin(t * 2.6f) * 5f * e; break;
+                    case Gest.Stomp: { float a = Mathf.Sin(w * .5f); bd.legL += Mathf.Max(0f, a) * 26f * e; bd.liftL += Mathf.Max(0f, a) * .07f * e; bd.legR += Mathf.Max(0f, -a) * 26f * e; bd.liftR += Mathf.Max(0f, -a) * .07f * e; } bob += Mathf.Abs(Mathf.Sin(w)) * .1f * e; break;
                 }
                 if (gestT >= 1f) gest = Gest.None;
             }
 
-            // ---- walking
-            float s1 = Mathf.Sin(phase);
-            l.x -= s1 * 32f * stride; r.x += s1 * 32f * stride; lean += 6f * stride; bob += Mathf.Abs(Mathf.Cos(phase)) * .055f * stride;
-            if (run > .01f)
-            {
-                // running: paws up and pumping, body thrown forward, and off the ground between two steps
-                l = Vector3.Lerp(l, new Vector3(-62f - s1 * 58f, 0f, 14f), run); r = Vector3.Lerp(r, new Vector3(-62f + s1 * 58f, 0f, -14f), run);
-                lean += 13f * run; chin -= 7f * run; bob += Mathf.Abs(Mathf.Cos(phase)) * .1f * run; squash += (Mathf.Abs(Mathf.Cos(phase)) - .5f) * .07f * run; hz = Mathf.Lerp(hz, 5.5f, run);
-            }
-            lean += Tilt;
+            // ---- all that the poses say about the body
+            hz = Mathf.Lerp(hz, 5.5f, run); lean += bd.lean + Tilt; chin += bd.chin; tilt += bd.tilt; bob += bd.bob; squash += bd.squash; lookAng.y += bd.yaw;
             if (legL != null)
             {
-                float far = Mathf.Lerp(36f, 60f, run), drag = Mathf.Max(0f, -Tilt) * 1.5f;      // dragged backwards: the heels trail in front
-                legL.localRotation = Quaternion.Euler(Sitting ? -SitLegs : s1 * far * stride - drag, 0f, Sitting ? -5f : 0f); legR.localRotation = Quaternion.Euler(Sitting ? -SitLegs : -s1 * far * stride - drag, 0f, Sitting ? 5f : 0f);
+                float drag = Mathf.Max(0f, -Tilt) * 1.5f, ap = bd.apart;      // dragged backwards: the heels trail in front
+                legL.localRotation = Quaternion.Euler(Sitting ? -SitLegs + Mathf.Sin(t * 1.3f * manner.tempo) * 2.5f : -bd.legL - drag, 0f, Sitting ? -5f : -ap); legR.localRotation = Quaternion.Euler(Sitting ? -SitLegs - Mathf.Sin(t * 1.3f * manner.tempo + .8f) * 2.5f : -bd.legR - drag, 0f, Sitting ? 5f : ap);
+                legL.localPosition = legHomeL + Vector3.up * (Sitting ? 0f : bd.liftL * size); legR.localPosition = legHomeR + Vector3.up * (Sitting ? 0f : bd.liftR * size);
             }
 
             // ---- arms that hold on to something
-            if (HoldL.HasValue) l = HoldL.Value; if (HoldR.HasValue) r = HoldR.Value;
+            if (HoldL.HasValue) bd.l = Paw.Turned(HoldL.Value, -1f, .2f); if (HoldR.HasValue) bd.r = Paw.Turned(HoldR.Value, 1f, .2f);
+            if (held.Count > 0) bd.r.curl = Mathf.Max(bd.r.curl, .6f);
 
             // ---- a hop: squash, stretch, squash
             if (hop < 1f)
@@ -295,28 +311,30 @@ namespace LanternCove
             }
 
             // ---- all of it through the springs
-            jRig.To(new Vector3(lean, 0f, Mathf.Cos(phase) * 3f * stride + slow * .8f), hz * .8f, .7f, dt);
-            jHead.To(lookAng + new Vector3(chin - lean * .5f, slow * 1.5f, tilt), hz, .62f, dt);
-            jL.To(l, hz * .95f, .52f, dt); jR.To(r, hz * .95f, .52f, dt);
+            jRig.To(new Vector3(lean, (Sitting ? .3f : 1f) * bd.turn, slow * .8f - bd.side * 70f), Mathf.Lerp(hz * .8f, 5f, stride), .7f, dt);
+            jHead.To(lookAng + new Vector3(chin - lean * .5f, slow * 1.5f - bd.turn * .8f, tilt + bd.side * 60f), hz, .62f, dt);
             jSquash.To(new Vector3(squash, 0f, 0f), 4.5f, .42f, dt);
             float q = Mathf.Clamp(jSquash.a.x < .5f ? squash : jSquash.a.x, .75f, 1.25f); if (jSquash.a.x < .5f) jSquash.a.x = squash;
             var basis = rigScale; float wide = 1f / Mathf.Sqrt(q);
-            rig.localPosition = rigPos + Vector3.up * (bob * size) + (Sitting ? Vector3.down * .16f * size : Vector3.zero); rig.localScale = new Vector3(basis.x * wide, basis.y * q, basis.z * wide); rig.localRotation = Quaternion.Euler(jRig.a);
+            rig.localPosition = rigPos + new Vector3(Pinned || Sitting ? 0f : bd.side, bob, 0f) * size + (Sitting ? Vector3.down * .16f * size : Vector3.zero); rig.localScale = new Vector3(basis.x * wide, basis.y * q, basis.z * wide); rig.localRotation = Quaternion.Euler(jRig.a);
             head.localRotation = headRot * Quaternion.Euler(jHead.a.x, jHead.a.y, jHead.a.z);
             if (armL != null)
             {
-                armL.localRotation = Quaternion.Euler(jL.a); armR.localRotation = Quaternion.Euler(jR.a);
-                if (GripL.HasValue) Reach(armL, GripL.Value, -1f, size); else armL.localScale = Vector3.one;
-                if (GripR.HasValue) Reach(armR, GripR.Value, 1f, size); else armR.localScale = Vector3.one;
+                paws.Pose(bd.l, bd.r, hz * .95f, .56f, dt, GripL, GripR);
             }
-            if (tail != null) { jTail.To(new Vector3(0f, Mathf.Sin(t * (mood == Mood.Happy || mood == Mood.Excited ? 9f : 2.4f)) * (mood == Mood.Sad ? 3f : 15f), 0f), 2.2f, .4f, dt); tail.localRotation = Quaternion.Euler(jTail.a); }
+            if (tail != null)
+            {
+                // the tail comes last: it stays behind when the body turns, bobs after the steps, and hangs with the mood
+                float spin = dt > 0f ? Mathf.Clamp(Mathf.DeltaAngle(turned, transform.eulerAngles.y + jRig.a.y) / dt, -400f, 400f) : 0f; turned = transform.eulerAngles.y + jRig.a.y; float low = mood == Mood.Sad || mood == Mood.Weary || mood == Mood.Shy || mood == Mood.Worried ? 14f : mood == Mood.Proud || mood == Mood.Happy ? -9f : 0f;
+                jTail.To(new Vector3(low + Mathf.Sin(phase * 2f - 1.2f) * 9f * stride, Mathf.Sin(t * (mood == Mood.Happy || mood == Mood.Excited ? 9f : 2.4f * manner.tempo)) * (mood == Mood.Sad ? 3f : 15f) - spin * .09f, Mathf.Sin(phase - .9f) * 7f * stride), 2.2f, .38f, dt); tail.localRotation = Quaternion.Euler(jTail.a);
+            }
 
             // ---- the camera is inside your head: nobody wants to see the back of your nose
             // (the camera calls Ghost itself, once it knows where it is this frame)
 
             // ---- eyes and mouth
             blinkIn -= dt; if (blinkIn <= 0f) { shut = .11f; blinkIn = Random.value < .18f ? .2f : Random.Range(1.8f, 4.6f); }
-            shut -= dt; if (blink != null) { bool c = eyesShut || shut > 0f || gest == Gest.Laugh && gestT > .15f && gestT < .85f; if (blink.activeSelf != c) blink.SetActive(c); }
+            shut -= dt; if (blink != null) { bool c = eyesShut || shut > 0f || bd.shut || gest == Gest.Laugh && gestT > .15f && gestT < .85f; if (blink.activeSelf != c) blink.SetActive(c); }
             if (mouth != null)
             {
                 bool on = open > .06f; if (mouth.gameObject.activeSelf != on) mouth.gameObject.SetActive(on);
@@ -346,7 +364,7 @@ namespace LanternCove
                     float b = Mathf.Repeat(phase / Mathf.PI, 1f); if (b < beat) AudioHub.Footstep(transform.position, .12f, 1.3f - size * .3f); beat = b;
                 }
             }
-            if (Trudge > 0f) { want = Trudge; phase += dt * 8.5f; }
+            if (Trudge > 0f) { want = Trudge; fast = Dash; phase += dt * Mathf.Lerp(8.5f, 13.5f, Dash); }
             stride = Mathf.MoveTowards(stride, want, dt * 5f); run = Mathf.MoveTowards(run, fast, dt * 5f);
         }
     }

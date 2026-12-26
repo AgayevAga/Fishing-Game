@@ -27,7 +27,7 @@ Material:
     m_Floats:
     - _FarDistance: 70
     - _FarWidthScale: 0.4
-    - _OutlineWidth: 2.2
+    - _OutlineWidth: 3.4
     - _VertexColorAmount: 0
     - _WindSpeed: 1.6
     - _WindStrength: 0

@@ -58,7 +58,7 @@ namespace LanternCove.EditorTools
         }
 
         /// Fur for the furry ones; frogs, axolotls and the like are smooth.
-        static Material FolkSkin(string who) => Toon(who is "Fen" or "Pearl" or "Blip" or "Fizz" or "Suds" or "Olga" or "Marina" or "Otto" or "Finn" or "Tarik" or "Lulu" ? "FolkSmooth" : "FolkFur", Color.white, rim: 0.28f, spec: 0.12f, vcol: 1f);
+        static Material FolkSkin(string who) => Toon(who is "Fen" or "Pearl" or "Blip" or "Fizz" or "Suds" or "Olga" or "Marina" or "Otto" or "Finn" or "Tarik" or "Lulu" or "Dorsa" or "Ori" or "Coral" or "Bosun" or "Pip" or "Dot" or "Sepia" or "Tank" or "Quill" or "Wick" ? "FolkSmooth" : "FolkFur", Color.white, rim: 0.28f, spec: 0.12f, vcol: 1f);
 
         // ------------------------------------------------------------------ Bubble Isle
 
@@ -112,7 +112,7 @@ namespace LanternCove.EditorTools
             Chapter.Beachside(out var stage, out _); Claim(new Vector2(stage.x, stage.z), 6.5f);   // where the whale is met: no coral in the picture
             // the bubble down to Under, once there is one, and the lights you see down there at night
             var by = s.World(-6.5f, s.DockY + 3f); var gate = new GameObject("DiveGate"); gate.transform.SetParent(things, false); gate.transform.position = Ground(by); Claim(by, 2.6f);
-            var dive = Diver(gate.transform, true); dive.SetActive(false); var wd = gate.AddComponent<WhenDone>(); wd.key = "dive"; wd.show = new[] { dive };
+            var dive = Diver(gate.transform); dive.SetActive(false); var wd = gate.AddComponent<WhenDone>(); wd.key = "dive"; wd.show = new[] { dive };
             var far = new GameObject("SeaLights"); far.transform.SetParent(things, false); var glow = Mat("SeaGlow", "LanternCove/Glow"); var sl = far.AddComponent<SeaLights>(); var spots = new List<MeshRenderer>();
             for (int i = 0; i < 11; i++)
             {

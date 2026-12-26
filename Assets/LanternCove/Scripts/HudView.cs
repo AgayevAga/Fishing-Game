@@ -300,7 +300,7 @@ namespace LanternCove
             UpdateThrills(loop, running, dt, t);
             UpdateIsles(running, dt, t);
             UpdateCompass(running, dt);
-            UpdateBoss(dt, t);
+            UpdateBoss(dt, t); UpdateAir(dt, t);
             UpdateNight(loop, dt, t);
 
             // ---- journal
@@ -362,7 +362,7 @@ namespace LanternCove
                     case FishState.Reeling: break;   // the rod, the line and the fish say it
                 }
             }
-            if (st == FishState.Reeling) key = text = "";      // nothing is written over a fight
+            if (st == FishState.Reeling) { key = text = ""; if (fc != null && fc.PostPrompt != null) { key = fc.OnDock ? "E" : "LMB"; text = fc.PostPrompt; } }      // nothing is written over a fight, but for a post within reach
             if (key + text != lastPrompt) { lastPrompt = key + text; promptPop = 1f; }
             promptPop = Mathf.MoveTowards(promptPop, 0f, dt * 3f);
             promptText.text = text;
@@ -553,6 +553,7 @@ namespace LanternCove
             BuildIsles(root);
             BuildCompass(root);
             BuildBoss(root);
+            BuildAir();
             BuildNight(root);
         }
 

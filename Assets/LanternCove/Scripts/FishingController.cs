@@ -50,7 +50,7 @@ namespace LanternCove
         public float Progress { get; private set; }
         public FishSpecies Hooked { get; private set; }
         public WaterZone CastZone { get; private set; }
-        public bool IsFighting => State == FishState.Reeling || State == FishState.Landing;
+        public bool IsFighting => State == FishState.Reeling || State == FishState.Landing || Sharking || SharkRide.On;
         public bool ReelHeld { get; private set; }
 
         /// What the crosshair is pointing at (updated while idle / charging).
@@ -137,7 +137,8 @@ namespace LanternCove
 
             if (State == FishState.Idle || State == FishState.Charging) UpdateAim();
 
-            switch (State)
+            if (Sharking) SharkFight(held, dt);          // FishingController.Shark.cs
+            else switch (State)
             {
                 case FishState.Idle:
                     if (down)
@@ -189,10 +190,16 @@ namespace LanternCove
             }
 
             var player = PlayerController.I;
-            if (player != null) {
+            if (player != null && !Sharking) {
                 player.Resist = 0f;
-                player.MovementLocked = State == FishState.Reeling || State == FishState.Landing || State == FishState.Bite;
-                if (State == FishState.Reeling && running)
+                player.MovementLocked = State == FishState.Reeling && worm == null || State == FishState.Landing || State == FishState.Bite;
+                if (State == FishState.Reeling && tied != null)
+                {
+                    // look at what the rope is doing: the post, and her at the other end
+                    var lip = ((Whale)worm).Lip - tied.now; lip.y = 0f; player.EaseLook(tied.now + lip.normalized * 1.6f + Vector3.up * 0.25f, 5f);
+                }
+                else if (State == FishState.Reeling && Move == FishMove.Swallow && !Tired) { }      // you have to be able to turn and run
+                else if (State == FishState.Reeling && running)
                 {
                     // the fish drags the view its way while it runs; between runs it swings back by itself
                     Vector3 mid = Vector3.Lerp(castTo, shorePoint, Mathf.Min(Progress, 0.6f));
@@ -209,6 +216,15 @@ namespace LanternCove
             UpdateShadow(dt);
         }
 
+        /// In a film the line is only drawn where it runs away from the lens: never across a face, never right before the glass.
+        public void FilmLine(Vector3 eye, Vector3 ahead)
+        {
+            if (line == null || !line.enabled || rodTip == null || bobber == null) return;
+            Vector3 a = rodTip.position, d = bobber.position - a; float k = Mathf.Clamp01(Vector3.Dot(eye - a, d) / Mathf.Max(0.01f, d.sqrMagnitude));
+            if (Vector3.Dot(ahead, d) < 0f || (a + d * k - eye).sqrMagnitude < 1.5f * 1.5f) line.enabled = false;
+        }
+
+        float lineSeen = 1f;
         void LateUpdate()
         {
             if (line == null || rodTip == null || bobber == null) return;
@@ -216,7 +232,7 @@ namespace LanternCove
             if (line.enabled != show) line.enabled = show;
             if (!show) return;
             Vector3 a = rodTip.position;
-            Vector3 b = bobber.position + Vector3.up * 0.1f;
+            bool hers = worm != null && State == FishState.Reeling; Vector3 b = hers ? worm is Whale lady ? lady.Lip : worm is SandWorm sw ? sw.Lip : worm.Mouth : bobber.position + Vector3.up * 0.1f;
             float sag;
             switch (State)
             {
@@ -231,8 +247,11 @@ namespace LanternCove
             bool fight = State == FishState.Reeling;
             float tightness = fight ? Mathf.InverseLerp(0.6f, 0.95f, Tension) : 0f;
             Vector3 hum = view != null ? view.right * (tightness * tightness * 0.035f) : Vector3.zero;
+            // a mouth behind your back: no line across the whole picture to it
+            float seen = 1f; if (hers && view != null) seen = tied != null ? 1f : Mathf.InverseLerp(-0.05f, 0.3f, Vector3.Dot(view.forward, (b - view.position).normalized)); lineSeen = Mathf.MoveTowards(lineSeen, seen, Time.deltaTime * 5f);
+            if (hers) BeastLine(a, b, sag); else if (line.positionCount != 20) line.positionCount = 20;
             int n = line.positionCount;
-            for (int i = 0; i < n; i++)
+            if (!hers) for (int i = 0; i < n; i++)
             {
                 float u = i / (float)(n - 1), belly = 4f * u * (1f - u);
                 line.SetPosition(i, Vector3.Lerp(a, b, u) + Vector3.down * (sag * belly) + hum * (belly * Mathf.Sin(Time.time * 95f + u * 9f)));
@@ -242,7 +261,7 @@ namespace LanternCove
             if (fight && LastTug == Tug.Bad && LastTugAge < 0.35f) c = Palette.Danger;
             line.startColor = c;
             line.endColor = c;
-            line.widthMultiplier = 1f + tightness * 1.3f;
+            line.widthMultiplier = hers ? (2.2f + 0.6f * knot) * lineSeen : 1f + tightness * 1.3f;
         }
 
         // ---------- Aim and arc ----------
@@ -951,8 +970,10 @@ namespace LanternCove
                     Vector3 basePos = Vector3.Lerp(castTo, shorePoint, Progress);
                     Vector3 fwd = Vector3.ProjectOnPlane(basePos - (view != null ? view.position : Vector3.zero), Vector3.up).normalized;
                     Vector3 side = Vector3.Cross(Vector3.up, fwd);
-                    float reach = (worm != null ? 6.5f : 1.7f + 2.4f * Hooked.strength) * Mathf.Lerp(1f, 0.45f, Progress);
-                    Vector3 rp = basePos + side * (FishX * reach) + fwd * (Mathf.Sin(t * 1.7f + pullSeed) * 0.25f);
+                    float reach = (Whaling ? 4f : worm != null ? 6.5f : 1.7f + 2.4f * Hooked.strength) * Mathf.Lerp(1f, 0.45f, Progress);
+                    Vector3 rp = basePos + side * (FishX * reach) + fwd * (Mathf.Sin(t * 1.7f + pullSeed) * 0.25f + (Whaling ? Mathf.Abs(FishX) * 2f : 0f));      // the whale stays where you can see her while you pull the other way
+                    if (Move == FishMove.Charge && Whaling && !Tired) rp = basePos + fwd * Mathf.Min(22f, 7f + moveT * 6f);
+                    if (Move == FishMove.Swallow && !Tired) rp = gulpAt;
                     Vector3 was = bobber.position;
                     bobber.position = rp + Vector3.up * (Bob(rp.x, rp.z) - 0.1f - FishDepth * 1.1f + Mathf.Sin(t * 7f + pullSeed) * 0.03f);
                     Vector3 v = (bobber.position - was) / Mathf.Max(dt, 1e-3f); v.y = 0f;
@@ -962,6 +983,7 @@ namespace LanternCove
                 }
             }
             bool showBobber = State != FishState.Landing && State != FishState.Idle && State != FishState.Charging;
+            if (worm != null && State == FishState.Reeling) showBobber = false;      // the hook is in her lip, and the float went under long ago
             if (bobber.gameObject.activeSelf != showBobber) bobber.gameObject.SetActive(showBobber);
         }
 
@@ -974,7 +996,7 @@ namespace LanternCove
         {
             if (rig == null || dt <= 0f) return;
             float t = Time.time;
-            float pitch = -24f, yaw = 0f, roll = 0f, stiff = 110f, damp = 15f, load = 0.03f, crank = 0f, dash = 0f, swing = 0f;
+            float pitch = -24f, yaw = 0f, roll = 0f, stiff = 110f, damp = 15f, load = 0.03f, crank = 0f, dash = 0f, swing = 0f, bob = 0f;
             Vector3 offset = Vector3.zero, move = Vector3.zero, turn = Vector3.zero;
             var pc = PlayerController.I;
             float walk = pc != null && !(Boat.I != null && Boat.I.Aboard) ? new Vector3(pc.Velocity.x, 0f, pc.Velocity.z).magnitude : 0f;
@@ -1016,23 +1038,16 @@ namespace LanternCove
                     // walking: both paws on the grip, the rod sinks a touch after each step
                     move = new Vector3(Mathf.Cos(st) * 0.008f, -Mathf.Cos(st * 2f - 1.1f) * 0.007f, 0f) * g;
                     turn = new Vector3(Mathf.Cos(st * 2f - 1.3f) * 1f, 0f, -Mathf.Cos(st - 0.3f) * 1.3f) * g;
-                    // running: the rod is carried upright and rather still, the free arm pumps against it (a paw is
-                    // forward when the other side's foot lands)
-                    dash = !pc.Swimming ? pc.Sprint * Mathf.InverseLerp(5.4f, 7.6f, walk) : 0f; swing = -Mathf.Cos(st - 0.25f);
-                    if (dash > 0f)
-                    {
-                        pitch = Mathf.Lerp(pitch, -40f, dash); roll = -5f * dash; yaw = -5f * dash; offset = new Vector3(0.03f, -0.035f, -0.02f) * dash;
-                        move = Vector3.Lerp(move, new Vector3(swing * 0.012f, -swing * 0.028f - Mathf.Cos(st * 2f - 1f) * 0.009f, -swing * 0.05f), dash);
-                        turn = Vector3.Lerp(turn, new Vector3(swing * 3.5f + Mathf.Cos(st * 2f - 1.2f) * 1.2f, 0f, swing * 2f), dash);
-                    }
+                    // running: the rod is on your back and two loose fists pump (a paw is forward when the other side's foot lands)
+                    dash = away && stateTime > 1.1f && !pc.Swimming ? pc.Sprint * Mathf.InverseLerp(5.4f, 7.6f, walk) : 0f;
+                    swing = -Mathf.Cos(st - 0.25f); bob = -Mathf.Cos(st * 2f - 1f);
                     break;
             }
-            rig.Pump(deep ? 0f : dash, swing, move, turn);
+            rig.Pump(dash, swing, bob, move, turn);
             if (away)
             {
-                // the paws hang down out of sight; when you run they come up and pump, without the rod
-                float up = deep ? 0f : Mathf.SmoothStep(0f, 1f, dash);
-                pitch = Mathf.Lerp(34f, pitch, up); offset = Vector3.Lerp(new Vector3(0.05f, -0.75f, -0.1f), offset + new Vector3(0f, -0.05f, 0f), up); stiff = 60f; damp = 13f;
+                // the paws that hold the rod wait below the picture
+                pitch = 34f; offset = new Vector3(0.05f, -0.75f, -0.1f); stiff = 60f; damp = 13f;
             }
             rig.Rod(!away || stateTime < 1.15f);
             if ((State == FishState.Waiting || State == FishState.Bite) && view != null)
@@ -1046,7 +1061,7 @@ namespace LanternCove
                 rig.Drag(Mathf.Clamp(Mathf.DeltaAngle(lastYaw, pc.Yaw) / dt, -400f, 400f), Mathf.Clamp(Mathf.DeltaAngle(lastPitch, pc.Pitch) / dt, -300f, 300f), dt);
                 lastYaw = pc.Yaw; lastPitch = pc.Pitch;
             }
-            Vector3 toward = State == FishState.Idle || State == FishState.Charging ? rodTip.position + Vector3.down : bobber.position;
+            Vector3 toward = State == FishState.Idle || State == FishState.Charging ? rodTip.position + Vector3.down : tied != null ? tied.now : bobber.position;
             rig.Update(new Vector3(pitch, yaw, roll), offset, stiff, damp, toward, load, crank, State == FishState.Reeling || State == FishState.Landing, dt);
         }
 

@@ -147,7 +147,7 @@ namespace LanternCove
             }
             Vector3 d = pc.transform.position - pos; d.y = 0f;
             bool free = NoteProp.Focused == null && !MarketZone.InShop && Merchant.Here == null;
-            if (running && idle && free && d.magnitude < Half + 1.6f)
+            if (running && idle && free && (d.magnitude < Half + 1.6f || d.magnitude - Hull_(d) < Reach + 0.4f))      // wherever you could step off, you can step back in
             {
                 Prompt = "Get in your boat";
                 if (Hand.Use(Hand.Thing.Boat)) Board(pc);
@@ -471,9 +471,12 @@ namespace LanternCove
 
         public enum Service { None, Raise, Mend, Fetch }
 
+        /// No boat goes down to Under: she waits at Bubble Isle.
+        public static Isle Harbour(Isle s) => s.Boatless ? Isles.Named("bubble") : s;
+
         public Service Needs(Isle at)
         {
-            if (hull <= 0 || Aboard) return Service.None;
+            if (hull <= 0 || Aboard || at.Boatless) return Service.None;
             if (Wrecked) return Service.Raise;
             Vector3 d = pos - at.Berth; d.y = 0f;
             if (d.magnitude > 45f) return Service.Fetch;
@@ -514,6 +517,7 @@ namespace LanternCove
             // nobody raises boats at the library: an old game that sank there gets her back, a bit battered
             if (Wrecked && d.isle == "library") { Wrecked = false; Health = 0.5f; var lib = Isles.Named("library"); pos = lib.Berth; yaw = lib.BerthYaw; }
             if (!Wrecked && (Island.WaterAt(pos.x, pos.z, out _) == WaterZone.None || Island.Height(pos.x, pos.z) > -0.3f)) { var s = Isles.At(pos); pos = s.Berth; yaw = s.BerthYaw; }
+            if (Isles.At(pos).Boatless) { var s = Harbour(Isles.At(pos)); pos = s.Berth; yaw = s.BerthYaw; Aboard = false; d.boatAboard = false; }
             from = Isles.At(pos);
             Place(0f);
             if (d.boatAboard && !Wrecked && PlayerController.I != null) { Aboard = true; PlayerController.I.Ride(Seat, Mathf.DeltaAngle(PlayerController.I.Yaw, yaw)); }
@@ -570,6 +574,14 @@ namespace LanternCove
         }
 
         /// The nearest place to stand beside the boat: a deck, a beach.
+        const float Reach = 3.4f;       // how far from the edge of the hull you can step off
+        /// From her middle to the edge of the hull, that way (a world direction).
+        float Hull_(Vector3 way)
+        {
+            way = Quaternion.Euler(0f, -yaw, 0f) * way; way.y = 0f; if (way.sqrMagnitude < 1e-4f) return Half; way.Normalize();
+            return 1f / Mathf.Sqrt(way.x * way.x / (Wide * Wide) + way.z * way.z / (Half * Half));
+        }
+
         bool FindLanding(PlayerController pc, out Vector3 at)
         {
             at = default; float best = 99f;
@@ -578,8 +590,9 @@ namespace LanternCove
             for (int ring = 0; ring < 4; ring++)
                 for (int k = 0; k < 20; k++)
                 {
-                    float a = k * Mathf.PI / 10f, r = Wide + 0.7f + ring * 0.9f;
-                    Vector3 p = pos + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                    // out from the edge of the hull, not from her middle: with the bow at the dock you can get off as well
+                    float a = k * Mathf.PI / 10f, r = Reach - 2.7f + ring * 0.9f;
+                    Vector3 way = Quaternion.Euler(0f, yaw, 0f) * new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), p = pos + way * (Hull_(way) + r);
                     if (!Physics.Raycast(new Vector3(p.x, 2.6f, p.z), Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     if (hit.collider is CharacterController || hit.normal.y < 0.8f || hit.point.y < -0.35f || hit.point.y > 1.9f) continue;
                     if (Physics.CheckCapsule(hit.point + Vector3.up * 0.5f, hit.point + Vector3.up * 1.5f, 0.34f, ~0, QueryTriggerInteraction.Ignore)) continue;

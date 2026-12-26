@@ -43,7 +43,7 @@ namespace LanternCove
         /// A thing in somebody's paw.
         static GameObject Hold(Puppet p, GameObject g, Vector3 off = default)
         {
-            p.held.Add(g); g.transform.SetParent(p.armR != null ? p.armR : p.head, false); g.transform.localPosition = (new Vector3(0.115f, -0.4f, 0.1f) + off) * p.size; return g;
+            p.held.Add(g); var paw = p.PawR; g.transform.SetParent(paw != null ? paw : p.armR != null ? p.armR : p.head, false); g.transform.localPosition = (new Vector3(0.115f, -0.4f, 0.1f) - (paw != null ? ArmSkin.W + new Vector3(0.04f, 0f, 0f) : Vector3.zero) + off) * p.size; return g;
         }
         /// A crusty loaf.
         static GameObject Loaf(float k = 1f)
@@ -280,8 +280,9 @@ namespace LanternCove
             Puppet.ReleaseAll(); cs.LookOff(); cs.End(); WhenDone.Held = null; flames.Clear();
         }
 
+        /// seen: you have seen where they stand, so that is where they come from.
         /// Somebody comes up to you, or, when you are far off or at sea, you are shown beside them.
-        Puppet Meet(Cutscene cs, string who, out bool walks, float gap = 1.75f)
+        Puppet Meet(Cutscene cs, string who, out bool walks, float gap = 1.75f, bool seen = false)
         {
             var pc = PlayerController.I; var p = Cast(who); walks = false; if (p == null) return null;
             bool dry = !pc.Swimming && !(Boat.I != null && Boat.I.Aboard) && pc.transform.position.y > 0.4f; float off = Flat(p.Feet - pc.transform.position).magnitude;
@@ -289,9 +290,12 @@ namespace LanternCove
             var y = Enter(cs, p.Feet);
             if (dry && off < 40f)
             {
-                var way = off < 3.2f ? p.Feet - y.Feet : pc.transform.forward; if (p.head == null) return p;
+                var way = off < 3.2f || seen ? p.Feet - y.Feet : pc.transform.forward; if (p.head == null) return p;
                 var at = off < 3.2f && off > 1.2f ? p.Feet : Spot(y.Feet, way, gap);
-                if ((at - p.Feet).sqrMagnitude > 0.05f) { walks = true; var start = Spot(at, at - y.Feet, 3.4f); p.At(start, y.Feet); p.WalkTo(at, who == "Sol" ? 0.8f : 1.9f); }
+                if ((at - p.Feet).sqrMagnitude > 0.05f) { walks = true; var start = Spot(at, at - y.Feet, seen ? 5f : 3.4f); float speed = who == "Sol" ? 0.8f : 1.9f;
+                    if (seen && off < 11f && !Physics.Linecast(p.Feet + Vector3.up, at + Vector3.up, out var wall, ~0, QueryTriggerInteraction.Ignore)) { start = p.Feet; speed = Mathf.Clamp(off / 3f, 1.9f, 2.8f); }
+                    else if (seen && off > 24f) moved_ = true;          // not seen coming: the picture dips
+                    p.At(start, y.Feet); p.WalkTo(at, speed); }
                 y.At(y.Feet, at, !y.Pinned);
             }
             else { moved_ = true; y.Pinned = y.Sitting = false; var at = Spot(p.Feet, p.Front, gap); y.At(at, p.Feet); p.At(p.Feet, at); }

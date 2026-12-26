@@ -32,7 +32,7 @@ namespace LanternCove
                 var c = transform.GetChild(i).gameObject;
                 if (Application.isPlaying) Destroy(c); else DestroyImmediate(c);
             }
-            if (Island.VillageOnly) foreach (var isle in Isles.All) BuildTerrain(isle.name, isle.index == 0 ? Vector2.zero : isle.centre, isle.index == 0 ? Island.Extent : isle.sunk ? 132f : 92f, isle.index == 0 ? step : 1.45f);
+            if (Island.VillageOnly) foreach (var isle in Isles.All) BuildTerrain(isle.name, isle.index == 0 ? Vector2.zero : isle.centre, isle.index == 0 ? Island.Extent : isle.sunk ? 132f + isle.Wider : isle.index == 0 ? 92f : Mathf.Max(92f, isle.radius + 34f), isle.index == 0 ? step : isle.id == "city" ? 2.9f : 1.45f);
             else BuildTerrain("Terrain", Vector2.zero, Island.Extent, step);
             BuildSea();
             if (!Island.VillageOnly) BuildDisc("Pond", Island.Pond, Island.PondLevel, Island.PondRadius + 2f);
@@ -64,7 +64,7 @@ namespace LanternCove
             var H = new float[N * N];
             for (int z = 0; z < N; z++)
             for (int x = 0; x < N; x++)
-                H[z * N + x] = Island.Height(ox + (x - 1) * step, oz + (z - 1) * step);
+                H[z * N + x] = Island.Height(ox + (x - 1) * step, oz + (z - 1) * step) - CityLand.Under(Isles.At(ox + (x - 1) * step, oz + (z - 1) * step), ox + (x - 1) * step, oz + (z - 1) * step);
             float Hat(int x, int z) => H[(z + 1) * N + (x + 1)];
 
             var root = new GameObject(title).transform;

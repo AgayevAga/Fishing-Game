@@ -63,6 +63,10 @@ namespace LanternCove
         /// ... and those still in the bag.
         int Supper => Mathf.Min(SupperNeed, Brought + (GameLoop.I != null ? GameLoop.I.Bag.TotalCount : 0));
 
+        /// For the tutorial: a fish you have sold still counts.
+        public int SupperFish => Now == Stage.Arrived ? Supper : SupperNeed;
+        public bool SupperBrought => Now != Stage.Arrived || Brought >= SupperNeed;
+
         public string Title => Now == Stage.Arrived ? "Goal: fish for supper" : Now == Stage.Heard ? "Goal: catch the golden fish" : "Goal: the village's thank-you";
         public string Count => Now == Stage.Arrived ? $"{Supper}/{SupperNeed}" : "";
 
@@ -86,6 +90,7 @@ namespace LanternCove
         {
             if (Now != Stage.Arrived) return;
             for (int i = Brought, n = 0; i < SupperNeed && n < fish; i++, n++) Mark("supper" + i);
+            SaveGame.Save();          // the sale itself was saved before these were counted
         }
 
         // ------------------------------------------------------------------ talk

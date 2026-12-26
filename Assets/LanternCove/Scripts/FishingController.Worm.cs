@@ -25,7 +25,7 @@ namespace LanternCove
 
         /// 0 fresh .. 1 worn out, over all three stages.
         public float BossTired => worm == null ? 0f : Tired ? 1f : Mathf.Min(0.99f, (BossStage + 1f - Stamina) / 3f);
-        public bool BossFight => worm != null && State == FishState.Reeling;
+        public bool BossFight => worm != null && State == FishState.Reeling && !Sharking;
 
         static readonly string[] WormWords =
         {
@@ -86,6 +86,7 @@ namespace LanternCove
             castTo = middle;
             SetupFight();
             shorePoint = OnSand(you + dir * 6.5f);
+            StartSand();
             BossMusic.Watch(this);
             Go(FishState.Reeling);
             HookedFish?.Invoke();
@@ -112,7 +113,7 @@ namespace LanternCove
             if (cs != null && cs.Blocking) { if (cs.Filming) yield return cs.Home(1f); Puppet.ReleaseAll(); cs.LookOff(); cs.End(); }
             Hooked = FishTable.Find(Chapter.WhaleFish); HookedGolden = false; HookedLegend = null; HookTier = 0; hookLook = 0; hookedNote = null; pending = null; pendingNote = null;
             pullSeed = Random.value * 100f; castTo = middle; waterLevel = 0f; SetupFight(); shorePoint = you + dir * (whaleFar - 5f); shorePoint.y = 0f;      // she never comes in where she would touch the sand
-            BossMusic.Watch(this); Go(FishState.Reeling); HookedFish?.Invoke(); StartWormStage(WhaleStage);
+            StartDock(); BossMusic.Watch(this); Go(FishState.Reeling); HookedFish?.Invoke(); StartWormStage(WhaleStage);
         }
         bool whaleMet; float whaleFar = 15f;
 
@@ -122,7 +123,7 @@ namespace LanternCove
             Style = n == 0 ? FightStyle.Drifter : n == 1 ? FightStyle.Steady : FightStyle.Twin;
             Stamina = 1f; Tired = false; power = 1f; chain = 0; Tension = 0.3f;
             Progress = Mathf.Max(Progress, 0.2f * n);
-            Rest(n == 0 ? 1.2f : 2.8f);
+            Rest(Whaling ? n == 0 ? 2.4f : 5.2f : n == 0 ? 1.2f : 2.8f);      // time to come up, look at you and fall over
             Yell(WormWords[n], WhaleWords[n]);
         }
 
@@ -140,15 +141,26 @@ namespace LanternCove
         {
             var you = PlayerController.I.transform.position; var d = Vector3.ProjectOnPlane(castTo - you, Vector3.up).normalized; var side = Vector3.Cross(Vector3.up, d);
             float s = Vector3.Dot(worm.Head - you, side) > 0f ? -1f : 1f;
-            if (Whaling) worm.Leap(1.9f, 4.4f, you + d * whaleFar + side * (8f * s)); else worm.Leap(1.7f, 4.2f, you + d * 10f + side * (6.5f * s));
+            if (Whaling) worm.Leap(1.9f, 4.2f, LeapTo()); else worm.Leap(1.7f, 4.2f, you + d * 10f + side * (6.5f * s));
         }
+
+        /// Where the whale comes down: right across, in front of you.
+        Vector3 LeapTo()
+        {
+            var you = PlayerController.I.transform.position; var d = Vector3.ProjectOnPlane(castTo - you, Vector3.up).normalized; var side = Vector3.Cross(Vector3.up, d);
+            if (leapTo == Vector3.zero) leapTo = you + d * whaleFar + side * (Vector3.Dot(worm.Head - you, side) > 0f ? -8f : 8f);
+            return leapTo;
+        }
+        Vector3 leapTo;
 
         void WormMove(ref FishMove m, ref float len)
         {
+            if (Whaling) { WhaleMove(ref m, ref len); return; }
+            if (GulpMove(ref m, ref len)) return;
             float r = Random.value;
             var other = lastRun == FishMove.Left ? FishMove.Right : FishMove.Left;
             if (BossStage == 0) { m = r < 0.7f ? other : lastRun; len = 2.2f; }
-            else if (BossStage == 1) { m = r < 0.55f ? FishMove.Leap : other; len = m == FishMove.Leap ? 2.3f : 1.7f; leaped = false; }
+            else if (BossStage == 1) { m = r < 0.55f ? FishMove.Leap : other; len = m == FishMove.Leap ? Whaling ? 3.9f : 2.3f : 1.7f; leaped = false; }
             else { m = r < 0.4f ? FishMove.Dive : other; len = 1.9f; }
         }
 
@@ -167,7 +179,7 @@ namespace LanternCove
 
         void LandWorm()
         {
-            EndFight();
+            EndDock(); EndFight();
             worm.Beach(shorePoint);
             var f = Hooked; BossStage = 0;
             worm = null; FightsLanded++;
@@ -177,6 +189,6 @@ namespace LanternCove
             Chapter.I?.LandedStory(f);
         }
 
-        void DropWorm() { if (worm != null) { worm.Sink(); worm = null; Villager.Named(caller)?.Home(); } }
+        void DropWorm() { EndDock(); if (worm != null) { worm.Sink(); worm = null; Villager.Named(caller)?.Home(); } }
     }
 }

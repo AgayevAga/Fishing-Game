@@ -82,7 +82,7 @@ namespace LanternCove
             lidBottom.localScale = new Vector3(1f, -1f, 1f);
 
             // Subtitles: film style, on the bottom bar. The speaker's name small and gold above the line.
-            var subRt = Rect(root, "NightSubtitle", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(1500, 150));
+            var subRt = Rect(root, "NightSubtitle", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(1500, 150));
             nightSubGroup = subRt.gameObject.AddComponent<CanvasGroup>();
             nightSub = Txt(subRt, "Text", font, 33, new Color(1f, 0.97f, 0.9f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(1440, 140), 0f);
             nightSub.lineSpacing = 1f;

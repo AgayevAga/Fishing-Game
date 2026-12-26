@@ -155,7 +155,7 @@ namespace LanternCove
             float fogW = w != null ? w.Fog : 0f;
             float rain = w != null ? w.Rain : 0f;
             float storm = w != null ? w.Storm : 0f;
-            float flash = w != null ? w.Flash : 0f;
+            float flash = Mathf.Max(w != null ? w.Flash : 0f, VoltSky.Flash);
 
             // Sun path: rises in the east at 6, high in the south at noon, sets in the west at 18.
             float a = (hour - 6f) / 12f * Mathf.PI;
@@ -210,6 +210,17 @@ namespace LanternCove
                 look.waterHorizon = Color.Lerp(look.waterHorizon, tint, k); look.shallow = Color.Lerp(look.shallow, new Color(0.55f, 0.93f, 0.88f) * lit, k * 1.4f);
             }
 
+            // Thunder Isle: a violet dusk at any hour, so the lamps have something to shine against.
+            float voltW = VoltSky.Here;
+            if (voltW > 0f)
+            {
+                float lit = Mathf.Lerp(0.56f, 1f, 1f - nightW), k = voltW * 0.86f; Color V(float r, float g, float b) => new Color(r, g, b) * lit;
+                look.top = Color.Lerp(look.top, V(0.3f, 0.27f, 0.58f), k); look.mid = Color.Lerp(look.mid, V(0.5f, 0.42f, 0.74f), k); look.horizon = Color.Lerp(look.horizon, V(0.8f, 0.62f, 0.82f), k); look.fog = Color.Lerp(look.fog, V(0.58f, 0.49f, 0.76f), k); look.cloud = Color.Lerp(look.cloud, V(0.56f, 0.49f, 0.76f), k);
+                look.ambSky = Color.Lerp(look.ambSky, V(0.64f, 0.58f, 0.88f), k); look.ambEq = Color.Lerp(look.ambEq, V(0.66f, 0.55f, 0.76f), k); look.ambGround = Color.Lerp(look.ambGround, V(0.36f, 0.32f, 0.5f), k);
+                look.light = Color.Lerp(look.light, new Color(0.95f, 0.85f, 1f), k); look.lightIntensity = Mathf.Lerp(look.lightIntensity, 0.85f * lit, k);
+                look.shallow = Color.Lerp(look.shallow, V(0.32f, 0.52f, 0.7f), k); look.deep = Color.Lerp(look.deep, V(0.13f, 0.16f, 0.38f), k); look.waterHorizon = Color.Lerp(look.waterHorizon, V(0.68f, 0.54f, 0.78f), k);
+            }
+
             // On the sea floor it is always the same blue, a little lighter while the sun is up somewhere far above.
             float underW = w != null ? w.Under : 0f;
             if (underW > 0f)
@@ -241,7 +252,8 @@ namespace LanternCove
             RenderSettings.fogColor = Color.Lerp(Color.Lerp(look.fog, Color.Lerp(look.horizon, look.fog, 0.5f), fogW), new Color(0.36f, 0.4f, 0.5f), Mathf.Clamp01(ExtraFog * 18f) * 0.5f);
             if (w != null && w.Deadly > 0f) RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.13f, 0.15f, 0.2f), w.Deadly * 0.8f);
             RenderSettings.fogDensity = baseFogDensity + (w != null ? w.Deadly * 0.012f : 0f) + fogW * 0.024f + rain * 0.004f + storm * snowW * 0.012f + SeaFog(w) + ExtraFog;
-            if (underW > 0f) { RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, look.fog, underW); RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, 0.0135f, underW); }
+            if (VoltSky.Reach > 0f) RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, 0.0031f + rain * 0.0012f + ExtraFog, VoltSky.Reach);      // the city is meant to be seen from the sea
+            if (underW > 0f) { RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, look.fog, underW); RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, 0.0135f, underW); CityLights.Shade(sun); }
             if (SandStorm > 0f)
             {
                 RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.86f, 0.64f, 0.38f), SandStorm);
@@ -290,13 +302,13 @@ namespace LanternCove
             Waves.PushGlobals();
 
             // Lanterns and windows: on through the evening and night, a little in storms.
-            float glow = Mathf.Max(S(0.2f, -0.05f, e), storm * 0.5f, rain * 0.25f); if (underW > 0.5f) glow = Mathf.Max(glow, 0.72f);
+            float glow = Mathf.Max(S(0.2f, -0.05f, e), storm * 0.5f, rain * 0.25f); if (underW > 0.5f) glow = Mathf.Max(glow, 0.72f); glow = Mathf.Max(glow, 0.8f * voltW);
             NightGlow = glow;
             if (lanterns != null)
                 foreach (var l in lanterns)
-                    if (l != null) l.intensity = glow * 3.2f;
-            if (lanternInst != null) lanternInst.SetColor("_EmissionColor", Palette.Lantern * (0.15f + glow * 1.4f));
-            if (windowInst != null) windowInst.SetColor("_EmissionColor", Palette.Lantern * (0.1f + glow * 1.2f));
+                    if (l != null) l.intensity = glow * 3.2f * VoltSky.Lamp;
+            if (lanternInst != null) lanternInst.SetColor("_EmissionColor", Palette.Lantern * (0.15f + glow * 1.4f * VoltSky.Lamp));
+            if (windowInst != null) windowInst.SetColor("_EmissionColor", Palette.Lantern * (0.1f + glow * 1.2f * VoltSky.Lamp));
         }
     }
 }

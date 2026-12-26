@@ -9,7 +9,7 @@ namespace LanternCove
     /// is kept in Villager.Helped ("q:..." keys), so it is saved with everything else.
     public partial class Chapter
     {
-        public enum Quest { None, Jungle, Snow, Dune, Library, Bubble }
+        public enum Quest { None, Jungle, Snow, Dune, Library, Bubble, Under }
 
         public const string Blind = "Blind Cavefish", Deaf = "Deaf Drumfish", Silent = "Silent Moth", Fire = "Fire Fish", Worm = "Dune Worm";
         public const int FireNeed = 5, FireLine = 3, AnchorLine = 4;
@@ -34,6 +34,7 @@ namespace LanternCove
                 if (Reached("sand") && !Done("dune")) return Quest.Dune;
                 if (Reached("library") && !LibraryHeard) return Quest.Library;
                 if (BubbleTale) return Quest.Bubble;
+                if (UnderTale) return Quest.Under;
                 return Quest.None;
             }
         }
@@ -43,11 +44,11 @@ namespace LanternCove
             Quest.Jungle => Done("jungle") ? "Goal: three strange fish" : "Goal: ask Sol about Besbu",
             Quest.Snow => Done("snowask") ? "Goal: five fire fish" : Done("way2") ? "Goal: talk to Yuki" : "Goal: ask for Halvar",
             Quest.Dune => Done("way3") ? "Goal: bring the water back" : "Goal: find the old library",
-            Quest.Bubble => BubbleTitle,
+            Quest.Bubble => BubbleTitle, Quest.Under => UnderTitle,
             _ => "Goal: read the old books",
         };
 
-        public string QuestCount => Now2 == Quest.Bubble ? BubbleCount : Now2 == Quest.Jungle && Done("jungle") ? $"{ThreeCaught}/3" : Now2 == Quest.Snow && Done("snowask") ? $"{Mathf.Min(FireNeed, FireHeld)}/{FireNeed}" : "";
+        public string QuestCount => Now2 == Quest.Bubble ? BubbleCount : Now2 == Quest.Under ? UnderCount : Now2 == Quest.Jungle && Done("jungle") ? $"{ThreeCaught}/3" : Now2 == Quest.Snow && Done("snowask") ? $"{Mathf.Min(FireNeed, FireHeld)}/{FireNeed}" : "";
 
         public string QuestFoot
         {
@@ -67,6 +68,7 @@ namespace LanternCove
                         if (!Done("way3")) return "Halvar says the word came out of a book, and the book went this way.";
                         return LineTier < FireLine ? "The Dune Worm needs a heavy line. First a fireproof one, from the workbench on Snowdrift Isle." : LineTier < AnchorLine ? "The Dune Worm needs a Weighted Anchor-Line. The workbench on Dune Isle has one." : "Cast into the sand pit. Hold on tight.";
                     case Quest.Bubble: return BubbleFoot;
+                    case Quest.Under: return UnderFoot;
                     default: return "One of them must know Besbu. The door is open.";
                 }
             }
@@ -89,7 +91,7 @@ namespace LanternCove
                     if (LineTier < AnchorLine) return Bench(LineTier < FireLine ? "snow" : "sand", out at, out label);
                     if (Isles.Here.id != "sand") return false;
                     var p = Isles.Named("sand").World(Island.SandPit); at = new Vector3(p.x, 3f, p.y); label = "The sand pit"; return true;
-                case Quest.Bubble: return false;
+                case Quest.Bubble: case Quest.Under: return false;
                 case Quest.Library:
                     if (BookDoor.I == null) return false;
                     at = BookDoor.I.transform.position + Vector3.up * 2.2f; label = "The library"; return true;
@@ -123,6 +125,7 @@ namespace LanternCove
         {
             if (Now < Stage.Boat) return null;
             if (BubbleTalk(who) is string[] b) return b;
+            if (UnderTalk(who) is string[] deep) return deep;
             if (who == "Sol" && ThreeCaught < 3)
             {
                 if (!Done("jungle"))
@@ -169,6 +172,7 @@ namespace LanternCove
         public FishSpecies Bite(Vector3 at, WaterZone zone, bool sand)
         {
             if (sand) return FishTable.Find(Worm);
+            if (UnderBite(at, zone) is FishSpecies caught) return caught;
             if (Isles.NearFire(at)) return Random.value < 0.75f ? FishTable.Find(Fire) : null;
             if (zone == WaterZone.Bubble && Done("words") && !Done("soap") && SoapHeld < SoapNeed) return ++askedCasts % 2 == 0 || Random.value < 0.6f ? FishTable.Find(Soap) : null;   // every second bite at the latest
             if (zone != WaterZone.Jungle || !Done("jungle") || ThreeCaught >= 3) return Now >= Stage.Boat ? AskedFor(zone) : null;
@@ -578,20 +582,56 @@ namespace LanternCove
         float ashoreFor;
 
         /// Do you know which way this island lies? Then the compass marks it.
-        public bool Knows(Isle s) => s != null && s.index > 0 && HasCompass && (s.index == 1 || Isles.Been(s) || (s.id is "bubble" or "deep" ? false : s.id == "library" ? Done("dune") : Done(s.id == "snow" ? "jungle" : "snow") || HullTier > s.index));
+        public bool Knows(Isle s) => s != null && s.index > 0 && HasCompass && (s.index == 1 || Isles.Been(s) || (s.id is "bubble" or "deep" or "city" or "volt" ? false : s.id == "library" ? Done("dune") : Done(s.id == "snow" ? "jungle" : "snow") || HullTier > s.index));
         /// The name of an island you have heard of. Otherwise nobody has told you yet.
         public static string NameOf(Isle s) => s.index == 0 || Isles.Been(s) || I != null && I.Knows(s) ? s.name : "???";
         /// Has anybody told you why you would build this boat?
         public static bool HullKnown(int tier) => tier < 3 || Done(tier == 3 ? "jungle" : "snow") || Isles.Been(Isles.All[Mathf.Min(tier - 1, 3)]);
 
+        float waveIn;
+        /// Whoever meets you on an island is down by the dock before you can see it, and waves you in.
+        void Welcome(PlayerController pc)
+        {
+            if (Now < Stage.Boat) return;
+            waveIn -= Time.deltaTime;
+            foreach (var s in Isles.All)
+            {
+                if (s.index == 0 || s.Boatless || s.id == "library" || Done("way" + s.index) || s.id == "sand" && Done("dune")) continue;
+                var h = Villager.Named(Host(s)); if (h == null || h.Acting) continue;
+                if (!h.Posted)
+                {
+                    var w = s.World(0.3f, s.DockY + 2.5f); var sea = s.World(1f, s.DockY - 16f); var at = Puppet.Ground(new Vector3(w.x, 1.2f, w.y));
+                    if (!Villager.Watched(h.transform.position) && !Villager.Watched(at)) h.Post(at, new Vector3(sea.x, at.y, sea.y));
+                }
+                else if (waveIn <= 0f && Flat(h.transform.position - pc.transform.position).magnitude < 60f) { waveIn = 5f; h.Wave(); }
+            }
+        }
+
+        /// You went ashore far from the dock: they come round to you, out of your sight.
+        static bool ComeRound(Villager h, PlayerController pc)
+        {
+            var me = pc.transform.position; if (Villager.Watched(h.transform.position)) return false;
+            for (int i = 0; i < 12; i++)
+            {
+                var at = Spot(me, Quaternion.Euler(0f, i * 30f, 0f) * -pc.transform.forward, 8f);
+                if (at.y < 0.45f || Mathf.Abs(at.y - me.y) > 1.5f || Villager.Watched(at) || Physics.CheckSphere(at + Vector3.up * 0.7f, 0.34f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                h.Post(at, me); return true;
+            }
+            return false;
+        }
+
         void Arrivals(bool idle)
         {
-            BubbleTick();
+            BubbleTick(); UnderTick(idle); Welcome(PlayerController.I);
             var here = Isles.Here; var pc = PlayerController.I;
-            bool can = idle && Now >= Stage.Boat && here.index > 0 && here.id != "library" && !here.sunk && !Done("way" + here.index) && !(here.id == "sand" && Done("dune")) && !BoatScene.On && !pc.Flying && !pc.Swimming
+            bool can = idle && Now >= Stage.Boat && here.index > 0 && here.id != "library" && !here.Boatless && !Done("way" + here.index) && !(here.id == "sand" && Done("dune")) && !BoatScene.On && !pc.Flying && !pc.Swimming
                 && Isles.Away(here, pc.transform.position.x, pc.transform.position.z) < here.radius + 6f;
             ashoreFor = can ? ashoreFor + Time.deltaTime : 0f;
-            if (ashoreFor < 2f || Villager.Named(Host(here)) == null) return;          // they are still asleep far off: wait, do not lose the scene
+            var host = Villager.Named(Host(here));
+            if (ashoreFor < 2f || host == null) return;          // they are still asleep far off: wait, do not lose the scene
+            float off = Flat(host.transform.position - pc.transform.position).magnitude;
+            if (off > 24f && ComeRound(host, pc)) off = 8f;
+            if (off > 10f && ashoreFor < 7f) return;             // walk up to them, or they come to you
             ashoreFor = 0f;
             Mark("way" + here.index);
             StartCoroutine(ArriveScene(here));
@@ -601,16 +641,16 @@ namespace LanternCove
 
         IEnumerator ArriveScene(Isle here)
         {
-            var cs = Cutscene.I; if (cs == null) yield break; bool last = here.index + 1 >= Isles.All.Length;
+            var cs = Cutscene.I; if (cs == null) yield break; bool last = here.index + 1 >= Isles.All.Length || Isles.All[here.index + 1].Boatless;
             var to = here.id == "snow" ? Isles.StormWay[1] : last ? Isles.Beyond : Isles.All[here.index + 1].centre;
             string host = Host(here);
-            var p = Meet(cs, host, out bool walks, here.id == "jungle" ? 2f : 1.75f); if (p == null) { cs.End(); Villager.Helped.Remove("q:way" + here.index); yield break; } var y = You;
+            var p = Meet(cs, host, out bool walks, here.id == "jungle" ? 2f : 1.75f, true); if (p == null) { cs.End(); Villager.Helped.Remove("q:way" + here.index); yield break; } var y = You;
             cs.Score("cue_arrive"); cs.Look(here.id == "snow" ? Cutscene.Tone.Cold : here.id == "jungle" ? Cutscene.Tone.Warm : here.id == "bubble" ? Cutscene.Tone.Gold : Cutscene.Tone.Desert);
             // from behind you: the island, and somebody coming down the path
             var d = Flat(p.Feet - y.Feet).normalized; var e = y.Face - d * 2.6f + side * 1.5f + Vector3.up * 0.55f; bool near = Spoiled(y.Face, e, y) < 5f;
             if (near) { cs.Move(e, y.Face + d * 3f + Vector3.up * 0.1f, 50f, 1.6f); cs.Focus = p.Face; } else Two(cs, y, p, 2.6f, 44f);
             if (moved_) { cs.Dark(1f, Cutscene.Night); StartCoroutine(cs.FadeTo(0f, 0.6f)); }
-            y.Look(p); p.Do(Gest.Wave, 1.8f); yield return cs.Hold(walks ? 2.5f : 1.5f);
+            y.Look(p); p.Do(Gest.Wave, 1.8f); yield return cs.Hold(walks ? 2.5f : 1.5f); for (float t = 0f; t < 2.5f && p.Walking; t += Time.deltaTime) yield return null;
             var way3 = y.Feet + new Vector3(to.x - here.centre.x, 0f, to.y - here.centre.y).normalized * 50f + Vector3.up * 3f; partner = host; framed = null;
             if (here.id == "jungle") yield return Talk(cs,
                 L("Bram", "New face! Bram see you come. Nice boat. Small boat. What you look for?").M(Mood.Happy).G(Gest.Belly),
@@ -636,7 +676,7 @@ namespace LanternCove
                     L("Tarik", "If you got it to spit all that out... I'd draw you a map to that library myself. I'd even let you take my book back.").M(Mood.Excited).G(Gest.ArmsUp).C(Cutscene.Cut.Close));
             }
             y.Do(Gest.Nod, 1.4f); Two(cs, y, p, 1.7f); p.Feel(here.id == "snow" ? Mood.Cold : Mood.Happy).Look(y); yield return cs.Hold(1.6f);
-            yield return Exit(cs, p.Face);
+            yield return Exit(cs, p.Face); Villager.Named(host)?.Home();          // back to work, once you look away
             if (here.id != "bubble") News(here.id == "sand" ? "New goal: bring the water back" : here.id == "snow" ? "New goal: talk to Yuki about the frozen books" : "New goal: ask Sol about Besbu");
             SaveGame.Save();
         }

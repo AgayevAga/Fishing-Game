@@ -123,15 +123,15 @@ namespace LanternCove
             "Sand Dab" or "Scarab Tang" => FightStyle.Darter, "Cactus Puffer" => FightStyle.Puffer, "Camel Carp" or "Mirage Angel" or "Silent Moth" => FightStyle.Drifter,
             "Scorpion Perch" or "Deaf Drumfish" => FightStyle.Twin, "Pharaoh Gar" or "Dune Worm" or "Fire Fish" => FightStyle.Surger, "Blind Cavefish" => FightStyle.Eel,
             "Fizz Minnow" or "Rainbow Wrasse" => FightStyle.Darter, "Foamhead Goby" or "Popcorn Puffer" => FightStyle.Puffer, "Balloon Betta" => FightStyle.Drifter, "Soda Swordtail" => FightStyle.Twin, "Bubble Whale" => FightStyle.Surger,
-            "Button Sprat" => FightStyle.Darter, "Pillow Puffer" => FightStyle.Puffer, "Keyhole Angel" => FightStyle.Drifter, "Ribbon Oarfish" => FightStyle.Eel, "Anchor Grouper" => FightStyle.Puffer, "Teapot Snapper" => FightStyle.Twin, "Moonlight Coelacanth" => FightStyle.Surger,
+            "Static Sprat" => FightStyle.Darter, "Copper Catfish" => FightStyle.Eel, "Button Sprat" => FightStyle.Darter, "Pillow Puffer" => FightStyle.Puffer, "Keyhole Angel" => FightStyle.Drifter, "Ribbon Oarfish" => FightStyle.Eel, "Anchor Grouper" => FightStyle.Puffer, "Teapot Snapper" => FightStyle.Twin, "Moonlight Coelacanth" => FightStyle.Surger,
             _ => FightStyle.Steady,
         };
 
         /// How hard it is to land. Everything round the cove comes in quietly.
         static int GritFor(string n) => n switch
         {
-            "Crystal Trout" or "Scorpion Perch" or "Scarab Tang" or "Soda Swordtail" or "Rainbow Wrasse" or "Ribbon Oarfish" or "Anchor Grouper" or "Fire Fish" => 1,
-            "Blind Cavefish" or "Deaf Drumfish" or "Silent Moth" or "Dune Worm" or "Bubble Whale" => 2,
+            "Crystal Trout" or "Scorpion Perch" or "Scarab Tang" or "Soda Swordtail" or "Rainbow Wrasse" or "Ribbon Oarfish" or "Anchor Grouper" or "Fire Fish" or "Teapot Snapper" or "Copper Catfish" or "Thunder Pike" => 1,
+            "Blind Cavefish" or "Deaf Drumfish" or "Silent Moth" or "Dune Worm" or "Bubble Whale" or "Moonlight Coelacanth" or "Storm Marlin" => 2,
             _ => 0,
         };
 
@@ -165,6 +165,8 @@ namespace LanternCove
             Live(WaterZone.Dune, "Sand Dab", "Camel Carp", "Scorpion Perch", "Scarab Tang", "Dune Worm");
             Live(WaterZone.Bubble, "Fizz Minnow", "Soap Bream", "Soda Swordtail", "Rainbow Wrasse", "Bubble Whale");
             Live(WaterZone.Deep, "Button Sprat", "Slipper Sole", "Ribbon Oarfish", "Anchor Grouper");
+            Live(WaterZone.Volt, "Static Sprat", "Copper Catfish", "Thunder Pike", "Storm Marlin");
+            Live(WaterZone.City, "Pillow Puffer", "Keyhole Angel", "Teapot Snapper", "Moonlight Coelacanth");
             Junk.zones = ZoneMask.Any; all.Add(Junk);
             return all.ToArray();
         }
@@ -319,6 +321,9 @@ namespace LanternCove
             new FishSpecies { name = "Anchor Grouper", value = 68, weight = 3f, strength = 0.6f, size = 0.7f, color = new Color(0.5f, 0.58f, 0.67f), accent = new Color(0.79f, 0.39f, 0.24f), flavor = "Has stayed in one place for thirty years. Regrets nothing." },
             new FishSpecies { name = "Teapot Snapper", value = 118, weight = 1.2f, strength = 0.7f, size = 0.52f, color = new Color(0.98f, 0.97f, 0.93f), accent = new Color(0.25f, 0.44f, 0.78f), flavor = "Short, stout, and it has heard the song." },
             new FishSpecies { name = "Moonlight Coelacanth", value = 820, weight = 1f, strength = 0.86f, size = 0.95f, color = new Color(0.29f, 0.37f, 0.75f), accent = new Color(0.95f, 0.94f, 0.82f), flavor = "Everyone was sure it had died out. It was sure they had." },
+            // Thunder Isle (the pike and the marlin are further up)
+            new FishSpecies { name = "Static Sprat", value = 14, weight = 8f, strength = 0.28f, size = 0.34f, color = new Color(0.66f, 0.65f, 0.84f), accent = new Color(0.95f, 0.91f, 0.65f), flavor = "Every one of them has its scales standing up." },
+            new FishSpecies { name = "Copper Catfish", value = 40, weight = 5f, strength = 0.5f, size = 0.58f, color = new Color(0.66f, 0.4f, 0.24f), accent = new Color(0.82f, 0.54f, 0.32f), flavor = "Lift it by the rubber glove. You didn't bring a glove." },
             // the story's fish
             new FishSpecies { name = "Blind Cavefish", value = 70, weight = 1f, strength = 0.5f, size = 0.5f, color = new Color(0.95f, 0.73f, 0.77f), accent = new Color(0.88f, 0.5f, 0.61f), quest = true, flavor = "Has never seen the sea. Says it sounds big." },
             new FishSpecies { name = "Deaf Drumfish", value = 70, weight = 1f, strength = 0.55f, size = 0.6f, color = new Color(0.31f, 0.65f, 0.63f), accent = new Color(0.85f, 0.28f, 0.24f), quest = true, flavor = "Sees everything. Hears nothing. Shouts." },

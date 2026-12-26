@@ -88,7 +88,7 @@ namespace LanternCove
             // near the lens or near your feet: in a film the camera can be far away, and the dock must still hold you
             var s = Isles.All[isle]; var p = PlayerController.I.transform.position; float d = Isles.Away(s, p.x, p.z);
             if (Camera.main != null) { var c = Camera.main.transform.position; d = Mathf.Min(d, Isles.Away(s, c.x, c.z)); }
-            bool now = d < (on ? 185f : 170f);
+            float wide = Mathf.Clamp((s.radius - 66f) * 4f, 0f, 90f); bool now = d < (on ? 185f : 170f) + (s.sunk ? 0f : wide);
             if (now == on) return;
             on = now;
             foreach (Transform t in transform) t.gameObject.SetActive(on);

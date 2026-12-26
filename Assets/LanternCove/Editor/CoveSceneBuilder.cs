@@ -1573,13 +1573,13 @@ namespace LanternCove.EditorTools
 
             mOutline = Mat("Outline", "LanternCove/CozyOutline");
             mOutline.SetColor("_OutlineColor", OutlineInk);
-            mOutline.SetFloat("_OutlineWidth", 2.2f);
+            mOutline.SetFloat("_OutlineWidth", 3.4f);
             mOutline.SetFloat("_FarWidthScale", 0.4f);
             mOutline.SetFloat("_FarDistance", 70f);
             mOutline.SetFloat("_WindStrength", 0f);
             mOutlineFoliage = Mat("OutlineFoliage", "LanternCove/CozyOutline");
             mOutlineFoliage.SetColor("_OutlineColor", OutlineInk);
-            mOutlineFoliage.SetFloat("_OutlineWidth", 1.9f);
+            mOutlineFoliage.SetFloat("_OutlineWidth", 2.7f);
             mOutlineFoliage.SetFloat("_FarWidthScale", 0.3f);
             mOutlineFoliage.SetFloat("_FarDistance", 60f);
             mOutlineFoliage.SetFloat("_VertexColorAmount", 1f);

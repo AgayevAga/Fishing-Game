@@ -32,6 +32,8 @@ namespace LanternCove
             WaterZone.Frost => new[] { 2, 2, 4, 4 },
             WaterZone.Dune => new[] { 3, 2, 4, 3 },
             WaterZone.Bubble => new[] { 2, 3, 5, 2 },
+            WaterZone.City => new[] { 1, 2, 4, 5 },
+            WaterZone.Volt => new[] { 3, 2, 3, 5 },
             WaterZone.Deep => new[] { 3, 2, 4, 4 },
             _ => new[] { 4, 4, 0, 0 },
         };

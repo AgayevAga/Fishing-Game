@@ -24,7 +24,7 @@ name=namo word=bawo book=libo thing=tito time=tima way=wayo road=wayo east=esuta
 rod=liga line=lina net=neta wood=wodu rope=lopa coin=dinu coins=dinumi price=dina heart=toto hand=pawa paw=pawa eyes=nolimi eye=nolu ear=yolu nose=nupi tooth=tika hat=kapo tail=liwo
 don't=nu can't=nuke won't=nuyo isn't=nu didn't=nu i'm=mi you're=tu it's=o that's=ta there's=tala i'll=miyo we're=mina they're=lomi what's=keta let's=mina");
 
-        static readonly HashSet<string> Names = new HashSet<string>("besbu barnaby tilda fen marlow juniper nettie nib mango bram lulu sol kiki olga sigrid halvar yuki pim pom zahra tarik bruno pearl suds blip fizz parrot snowdrift dune tern".Split(' '));
+        static readonly HashSet<string> Names = new HashSet<string>("besbu barnaby tilda fen marlow juniper nettie nib mango bram lulu sol kiki olga sigrid halvar yuki pim pom zahra tarik bruno pearl suds blip fizz parrot snowdrift dune tern dorsa ori coral bosun dot sepia quill rook amber wick sable tama otto finn marina fathom biscuit".Split(' '));
 
         static Dictionary<string, string> Read(string s)
         {

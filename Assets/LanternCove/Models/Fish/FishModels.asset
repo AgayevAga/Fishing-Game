@@ -55,6 +55,12 @@ MonoBehaviour:
     glow: {fileID: 0}
     tailPivot: {x: -0, y: 0, z: -0.47000003}
     art: {fileID: 21300000, guid: b61090cf5e28e47eda9517e5c3558234, type: 3}
+  - id: CopperCatfish
+    body: {fileID: 48795688617078672, guid: 4723eae28577a4834be44afe643b30fd, type: 3}
+    tail: {fileID: 2916212712765746284, guid: 4723eae28577a4834be44afe643b30fd, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.49}
+    art: {fileID: 21300000, guid: 38380a81e41d644c9a6ba0da0041b3e8, type: 3}
   - id: CoralClownfin
     body: {fileID: 4848499865517625570, guid: 1f40e1735afa03009b3c7058407a2bd4, type: 3}
     tail: {fileID: 794905319833133708, guid: 1f40e1735afa03009b3c7058407a2bd4, type: 3}
@@ -80,7 +86,7 @@ MonoBehaviour:
     tailPivot: {x: 0, y: 0, z: 0}
     art: {fileID: 21300000, guid: 12cff4394bd90bebdacd41fb880bf9cb, type: 3}
   - id: DuneWorm
-    body: {fileID: 4197385238403270836, guid: d3070a4444bd86415910534f58952c6c, type: 3}
+    body: {fileID: 4300000, guid: c617ef0e358104d849a27069aa26db45, type: 2}
     tail: {fileID: 0}
     glow: {fileID: 0}
     tailPivot: {x: 0, y: 0, z: 0}
@@ -103,18 +109,24 @@ MonoBehaviour:
     glow: {fileID: 0}
     tailPivot: {x: -0, y: 0, z: -0.53000003}
     art: {fileID: 21300000, guid: 62aef0649184c1625bc7fec1b56c6cf2, type: 3}
-  - id: GreatWhale
-    body: {fileID: 6222388349587266992, guid: ebc997d8b2ac4e2579c247252bc04881, type: 3}
-    tail: {fileID: 3797261150009751822, guid: ebc997d8b2ac4e2579c247252bc04881, type: 3}
+  - id: KeyholeAngel
+    body: {fileID: 424389287871002438, guid: 07ff95952e3d89d22945d7ed37234a6e, type: 3}
+    tail: {fileID: -4559346927291116158, guid: 07ff95952e3d89d22945d7ed37234a6e, type: 3}
     glow: {fileID: 0}
-    tailPivot: {x: -0, y: 0, z: -0.66}
-    art: {fileID: 21300000, guid: d8c0c1e37dcbd63649aaf4984030dbfe, type: 3}
+    tailPivot: {x: -0, y: 0, z: -0.37}
+    art: {fileID: 21300000, guid: a120b113aeb8e9f378f937bce8001dcc, type: 3}
   - id: MessageBottle
     body: {fileID: -8957630678570802148, guid: 45d8421f75906f7a1a067f3d433f1d13, type: 3}
     tail: {fileID: 0}
     glow: {fileID: 0}
     tailPivot: {x: 0, y: 0, z: 0}
     art: {fileID: 21300000, guid: d7da655e728cab92194fd84bacffab32, type: 3}
+  - id: MoonlightCoelacanth
+    body: {fileID: -6172432228733099178, guid: 8a3f0907b993c7b92a7319fa98fb1686, type: 3}
+    tail: {fileID: 1488156643635278213, guid: 8a3f0907b993c7b92a7319fa98fb1686, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.53000003}
+    art: {fileID: 21300000, guid: cd0c3352b4ed93eeca9e3e9be2b527df, type: 3}
   - id: MudLoach
     body: {fileID: 5574784685795402856, guid: 6faabd299da4b2f81b2b2a11b7480427, type: 3}
     tail: {fileID: -824454095313579360, guid: 6faabd299da4b2f81b2b2a11b7480427, type: 3}
@@ -133,6 +145,12 @@ MonoBehaviour:
     glow: {fileID: 0}
     tailPivot: {x: -0, y: 0, z: -0.49}
     art: {fileID: 21300000, guid: 36e2642655ab3d55e9a73074fb87c08d, type: 3}
+  - id: PillowPuffer
+    body: {fileID: -1413339627889155570, guid: e9c0b9f971e4155e8b95b53cd2b23a6a, type: 3}
+    tail: {fileID: 2533672575397550133, guid: e9c0b9f971e4155e8b95b53cd2b23a6a, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.39}
+    art: {fileID: 21300000, guid: c715cf64e641716698d3d10cfc5a9dfa, type: 3}
   - id: RainbowWrasse
     body: {fileID: 3355201209725976945, guid: 89216a9d1c338a0c6b1c45e0bdcdbe8f, type: 3}
     tail: {fileID: 7342130948768847295, guid: 89216a9d1c338a0c6b1c45e0bdcdbe8f, type: 3}
@@ -223,6 +241,18 @@ MonoBehaviour:
     glow: {fileID: 0}
     tailPivot: {x: -0, y: 0, z: -0.43}
     art: {fileID: 21300000, guid: ad5f79b6501b83edfa08d16bbc3948ce, type: 3}
+  - id: StaticSprat
+    body: {fileID: -6163996915953409449, guid: 69751a956ce5e402fb2b7f747d58b028, type: 3}
+    tail: {fileID: 6857044957442533874, guid: 69751a956ce5e402fb2b7f747d58b028, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.49}
+    art: {fileID: 21300000, guid: 1c2e908c2a275432d8d59522938dddce, type: 3}
+  - id: StormMarlin
+    body: {fileID: 1028522456371623795, guid: e6b4369c3b406e37687a8ac4458e0a5c, type: 3}
+    tail: {fileID: 3508365233058120919, guid: e6b4369c3b406e37687a8ac4458e0a5c, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.61}
+    art: {fileID: 21300000, guid: 8442206ba46065ddf9f45df014ec4cb6, type: 3}
   - id: SunkenChest
     body: {fileID: 4558775347285088244, guid: d0a9be7d59f0a5fd8b01ad6222d21b81, type: 3}
     tail: {fileID: 0}
@@ -235,6 +265,18 @@ MonoBehaviour:
     glow: {fileID: 0}
     tailPivot: {x: -0, y: 0, z: -0.49}
     art: {fileID: 21300000, guid: 1df9046e067d51bd5868768f452bbb83, type: 3}
+  - id: TeapotSnapper
+    body: {fileID: -562602954056437981, guid: 282117150b56314f7b69b1f8273bc80e, type: 3}
+    tail: {fileID: 5793142267868636443, guid: 282117150b56314f7b69b1f8273bc80e, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.49}
+    art: {fileID: 21300000, guid: dcf5c1b42fad01e6a8c2b5c3505f6f34, type: 3}
+  - id: ThunderPike
+    body: {fileID: 2335598748493263096, guid: f74ca1ffdf7a81793a08e2855920df09, type: 3}
+    tail: {fileID: 3657442613176091352, guid: f74ca1ffdf7a81793a08e2855920df09, type: 3}
+    glow: {fileID: 0}
+    tailPivot: {x: -0, y: 0, z: -0.57}
+    art: {fileID: 21300000, guid: 45b9545b9a11e423f946f198c95f03f6, type: 3}
   - id: WoollyCod
     body: {fileID: 8973427234120129772, guid: 86a9bd0790e1704f9a70c44f6b087c50, type: 3}
     tail: {fileID: 7867279852786784520, guid: 86a9bd0790e1704f9a70c44f6b087c50, type: 3}
@@ -244,3 +286,7 @@ MonoBehaviour:
   skin: {fileID: 2100000, guid: e0ab97b7fc5789dadb25b440b6b17ef6, type: 2}
   glow: {fileID: 2100000, guid: 72c1f3c4332aaa7e8ae7e1d1e5904abc, type: 2}
   outline: {fileID: 2100000, guid: bf50d08008f002d828b07fbf71aa3703, type: 2}
+  whale: {fileID: 919132149155446097, guid: ec889574e34654dcd80bbd82090e8e33, type: 3}
+  shark: {fileID: 919132149155446097, guid: 2a79bcb5de28f4bd891e4353060e11f5, type: 3}
+  ray: {fileID: 919132149155446097, guid: b6afcefcb226d4bf7ba89b2932468f54, type: 3}
+  whaleSkin: {fileID: 2100000, guid: 6d056a450cdde4e6a8dcee76e973e3f9, type: 2}

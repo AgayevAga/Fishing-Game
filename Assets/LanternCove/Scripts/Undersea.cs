@@ -14,7 +14,8 @@ namespace LanternCove
         class Bead { public Transform t; public float speed, r, seed; }
         readonly List<Bead> beads = new List<Bead>();
         Whale whale; float whaleIn = 25f, whaleA, tapped;
-        static Isle Deep => Isles.Named("deep");
+        /// Which sunken island this is the sea of.
+        public string isle = "deep"; Isle Deep => Isles.Named(isle);
 
         void Awake() { I = this; }
         void OnDestroy() { if (I == this) I = null; }
@@ -31,7 +32,7 @@ namespace LanternCove
             for (int k = 0; k < Kinds.Length; k++)
             {
                 var d = Kinds[k]; var f = FishTable.Find(d.fish); if (f == null) continue;
-                var s = new School { fish = new Transform[d.n], seed = new float[d.n], r = d.r, y = d.y, speed = d.speed, a = k * 1.37f, wide = Mathf.Sqrt(d.n) * 1.5f };
+                var s = new School { fish = new Transform[d.n], seed = new float[d.n], r = d.r + Deep.Wider, y = d.y + Deep.Wider * (0.1f + 0.35f * Hash(k * 3)), speed = d.speed, a = k * 1.37f, wide = Mathf.Sqrt(d.n) * 1.5f };
                 for (int i = 0; i < d.n; i++)
                 {
                     var g = d.n > 2 ? Light(f) : fc.BuildFish(f); g.transform.SetParent(transform, false); g.transform.localScale = Vector3.one * (d.scale * (0.8f + 0.4f * Hash(i * 7 + k)));
@@ -65,13 +66,13 @@ namespace LanternCove
         }
         static readonly Dictionary<string, Mesh> plain = new Dictionary<string, Mesh>();
         static float Hash(int i) => Mathf.Repeat(Mathf.Sin(i * 127.1f + 3.7f) * 43758.5453f, 1f);
-        void Place(Bead b) { float a = Random.value * Mathf.PI * 2f, r = Random.Range(76f, 98f); var c = Deep.centre; var p = new Vector3(c.x + Mathf.Cos(a) * r, 0f, c.y + Mathf.Sin(a) * r); p.y = Island.Height(p.x, p.z); b.t.position = p; }
+        void Place(Bead b) { float a = Random.value * Mathf.PI * 2f, r = Random.Range(76f, 98f) + Deep.Wider; var c = Deep.centre; var p = new Vector3(c.x + Mathf.Cos(a) * r, 0f, c.y + Mathf.Sin(a) * r); p.y = Island.Height(p.x, p.z); b.t.position = p; }
 
         void Update()
         {
             var pc = PlayerController.I; if (pc == null) return;
             var s = Deep; var c = s.Centre3; var cam = Camera.main != null ? Camera.main.transform.position : pc.transform.position;
-            if (Isles.Away(s, cam.x, cam.z) > 170f) return;
+            if (Isles.Away(s, cam.x, cam.z) > 170f + s.Wider) return;
             if (schools.Count == 0) Build();
             float dt = Mathf.Min(Time.deltaTime, 0.05f), t = Time.time;
             foreach (var k in schools)
@@ -98,7 +99,7 @@ namespace LanternCove
             }
             else
             {
-                whaleA += dt * 0.052f; float r = 88f + 10f * Mathf.Cos(whaleA * 2f); whale.Glide(c + new Vector3(Mathf.Cos(whaleA) * r, 21f + 5f * Mathf.Sin(whaleA * 1.7f), Mathf.Sin(whaleA) * r));
+                whaleA += dt * 0.052f; float r = 88f + s.Wider + 10f * Mathf.Cos(whaleA * 2f); whale.Glide(c + new Vector3(Mathf.Cos(whaleA) * r, 21f + 5f * Mathf.Sin(whaleA * 1.7f), Mathf.Sin(whaleA) * r));
                 if (Mathf.Abs(Mathf.DeltaAngle(whaleA * Mathf.Rad2Deg, Mathf.Atan2(cam.z - c.z, cam.x - c.x) * Mathf.Rad2Deg)) > 150f && t > whale.Born + 40f) { Destroy(whale.gameObject); whale = null; whaleIn = Random.Range(60f, 110f); }
             }
         }
@@ -107,8 +108,8 @@ namespace LanternCove
         {
             // the skin of the bubble gives a little, and then it doesn't
             var pc = PlayerController.I; if (pc == null || pc.Carrier != null || Cutscene.I != null && Cutscene.I.Blocking) return;
-            var s = Deep; var p = pc.transform.position; float r = Isles.Away(s, p.x, p.z); if (r > 200f || r < Isle.Film - 1.6f) return;
-            var home = new Vector3(s.centre.x - p.x, 0f, s.centre.y - p.z).normalized; float over = r - (Isle.Film - 1.6f);
+            var s = Deep; var p = pc.transform.position; float r = Isles.Away(s, p.x, p.z); if (r > 200f + s.Wider || r < s.Film - 1.6f) return;
+            var home = new Vector3(s.centre.x - p.x, 0f, s.centre.y - p.z).normalized; float over = r - (s.Film - 1.6f);
             if (over > 6f) { pc.Warp(s.Landing, s.Yaw); return; }
             pc.Slide(home * Mathf.Min(over, 0.4f));
             if (Time.time > tapped) { tapped = Time.time + 0.9f; AudioHub.Play(AudioHub.Plop, 0.3f, 0.5f); }

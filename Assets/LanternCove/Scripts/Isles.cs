@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace LanternCove
 {
-    public enum Climate { Meadow, Jungle, Snow, Sand, Bubble, Deep }
+    public enum Climate { Meadow, Jungle, Snow, Sand, Bubble, Deep, Volt }
 
     /// One island of the chain. Every island is laid out in its own frame: the dock is at local -y, so the
     /// same layout code works whichever way its dock faces. Add another entry to Isles.All to add an island
@@ -21,6 +21,8 @@ namespace LanternCove
         public float worth, harder;          // fish sell for this much more, and fight this much harder
         public string seller, keeper;        // who buys fish, who looks after boats
         public bool sunk;                    // on the sea floor: no boat gets there, only a bubble
+        public bool lone;                    // cut off by its storms: no boat of yours gets there or away
+        public bool Boatless => sunk || lone;
         public Vector2[][] paths = new Vector2[0][];
         public Vector2[] route = new Vector2[0];   // how you sail here from the island before
 
@@ -46,7 +48,9 @@ namespace LanternCove
             }
         }
         /// How far out the skin of the air bubble hangs round a sunken island.
-        public const float Film = 71f;
+        public float Film => radius + 25f;
+        /// How much wider than the village Under a sunken island is: its air, its sea floor and its fish move out by this much.
+        public float Wider => radius - 46f;
         /// Where your boat waits, beside the dock, and which way she points.
         public Vector3 Berth { get { var p = World(3.6f, DockY - 15f); return new Vector3(p.x, 0.1f, p.y); } }
         public float BerthYaw => Yaw + 180f;
@@ -88,8 +92,16 @@ namespace LanternCove
                 route = new[] { V(1085f, 232f), V(1150f, 197f), V(1200f, 142f), V(1240f, 108f) } },
             // straight down. It is far off to the side in the world, but nobody can tell: you only get there by bubble
             new Isle { id = "deep", name = "Under", hint = "The sea is the sky here. It leaks a little.", climate = Climate.Deep, water = WaterZone.Deep, sunk = true,
-                centre = V(2100f, -600f), outward = V(0f, -1f), radius = 46f, village = V(0f, -14f), hull = 4, worth = 5.2f, harder = 0.27f, seller = "Marina", keeper = "Otto",
-                paths = new[] { new[] { V(0f, -40f), V(0f, -14f) }, new[] { V(5f, -8f), V(16f, 4f), V(14f, 18f), V(3f, 26f) }, new[] { V(-7f, -11f), V(-21f, -3f), V(-25f, 12f) } } },
+                centre = V(2100f, -600f), outward = V(0f, -1f), radius = 60f, village = V(0f, -14f), hull = 4, worth = 5.2f, harder = 0.27f, seller = "Marina", keeper = "Otto",
+                paths = new[] { new[] { V(0f, -54f), V(0f, -14f) }, new[] { V(5f, -8f), V(16f, 4f), V(14f, 18f), V(3f, 26f) }, new[] { V(-7f, -11f), V(-21f, -3f), V(-25f, 12f) }, new[] { V(3f, -36f), V(14f, -29f), V(24f, -20f), V(23f, -2f), V(16f, 4f) }, new[] { V(-3f, -36f), V(-13f, -29f), V(-27f, -22f), V(-31f, -13f) } } },
+            // Fathom, the great city under its glass: the lower town round the locks, the upper town on the hill (CityLand)
+            new Isle { id = "city", name = "Fathom", hint = "A city that never sees the sun and never goes to bed.", climate = Climate.Deep, water = WaterZone.City, sunk = true,
+                centre = V(2900f, -1000f), outward = V(0f, -1f), radius = 116f, village = V(0f, -62f), hull = 4, worth = 6f, harder = 0.29f, seller = "Coral", keeper = "Bosun",
+                paths = new[] { new[] { V(0f, -108f), V(0f, -62f) }, new[] { V(0f, -52f), V(0f, -20f), V(0f, 6f), V(0f, 40f) }, new[] { V(-10f, -62f), V(-46f, -52f), V(-78f, -22f), V(-72f, 22f), V(-40f, 44f), V(0f, 40f) }, new[] { V(10f, -62f), V(46f, -52f), V(78f, -22f), V(72f, 22f), V(40f, 44f), V(0f, 40f) } } },
+            // and up again, where the shark lets you go: the city of storms (VoltLand)
+            new Isle { id = "volt", name = "Thunder Isle", hint = "The sky never sleeps here. Neither do the lamps.", climate = Climate.Volt, water = WaterZone.Volt, lone = true,
+                centre = V(1760f, 420f), outward = V(-0.6f, -0.8f), radius = 84f, village = V(0f, -44f), hull = 4, worth = 6.6f, harder = 0.31f, seller = "Amber", keeper = "Rook",
+                paths = new[] { new[] { V(0f, -80f), V(0f, -61f) }, new[] { V(0f, -37f), V(0f, -23f), V(8f, -14.5f), V(15.8f, -9f) }, new[] { V(12f, 6f), V(0f, 8.5f), V(0f, 40f) }, new[] { V(-8f, -43f), V(-21f, -39.6f), V(-36f, -32f), V(-49f, -10f), V(-50f, 4f), V(-41f, 21f), V(-28f, 32f), V(-12f, 37f) }, new[] { V(8f, -42f), V(17f, -39.6f), V(27f, -36f), V(37.25f, -31.1f) }, new[] { V(53.75f, -23.9f), V(61f, -16f), V(64f, -6f), V(62f, 4f) }, new[] { V(-27f, -12.5f), V(-13f, -17.5f), V(0f, -19.2f), V(13f, -17.5f), V(24f, -13.5f) }, new[] { V(-26f, 15.2f), V(-13f, 8.2f), V(0f, 7f), V(12f, 6f), V(24f, 13.5f) }, new[] { V(-13f, -65f), V(0f, -65f), V(13f, -65f) } } },
         };
 
         static Isles() { for (int i = 0; i < All.Length; i++) { All[i].index = i; All[i].outward.Normalize(); } }
@@ -135,7 +147,7 @@ namespace LanternCove
         public static bool Been(Isle s) => s.index == 0 || Visited.Contains(s.id);
         /// The next island you have not set foot on, or null.
         public static Isle Next { get { foreach (var s in All) if (!Been(s)) return s; return null; } }
-        public static bool CanReach(Isle s) => s.index == 0 || Been(s) || s.sunk && Chapter.Done("dive") || !s.sunk && (Tackle.I != null && Tackle.I.Tier(Tackle.Hull) >= s.hull);
+        public static bool CanReach(Isle s) => s.index == 0 || Been(s) || s.id == "deep" && Chapter.Done("dive") || !s.Boatless && (Tackle.I != null && Tackle.I.Tier(Tackle.Hull) >= s.hull);
 
         /// The island under your feet or close by.
         public static Isle Here
@@ -149,7 +161,7 @@ namespace LanternCove
         public static Isle Refuge(Vector3 p, bool yard = false)
         {
             Isle best = All[0]; float bd = float.MaxValue;
-            foreach (var s in All) { if (!Been(s) || yard && (s.id == "library" || s.sunk)) continue; float d = Away(s, p.x, p.z); if (d < bd) { bd = d; best = s; } }
+            foreach (var s in All) { if (!Been(s) || yard && (s.id == "library" || s.Boatless)) continue; float d = Away(s, p.x, p.z); if (d < bd) { bd = d; best = s; } }
             return best;
         }
 
@@ -184,7 +196,7 @@ namespace LanternCove
         public static float Blend(Climate c, Vector3 p)
         {
             float most = 0f;
-            foreach (var s in All) if (s.climate == c) most = Mathf.Max(most, Mathf.InverseLerp(190f, 118f, Away(s, p.x, p.z)));
+            foreach (var s in All) if (s.climate == c) most = Mathf.Max(most, Mathf.InverseLerp(190f, 118f, Away(s, p.x, p.z) - Mathf.Max(0f, s.radius - 66f)));
             return Mathf.SmoothStep(0f, 1f, most);
         }
 
@@ -202,7 +214,8 @@ namespace LanternCove
             void Try(Vector2 at, float reach) { float d = Vector2.Distance(q, at) - reach; if (d < best) { best = d; to = at; } }
             foreach (var s in All)
             {
-                if (s.sunk || s.index > 0 && !CanReach(s) && !CanReach(All[s.index - 1])) continue;
+                if (s.lone && Been(s)) { Try(s.centre, 215f); continue; }
+                if (s.Boatless || s.index > 0 && !CanReach(s) && !CanReach(All[s.index - 1])) continue;
                 Try(s.centre, 215f);
                 if (s.index == 0) continue;
                 var from = All[s.index - 1].Berth;

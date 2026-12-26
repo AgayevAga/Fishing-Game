@@ -71,7 +71,7 @@ namespace LanternCove
             var s = Isles.Named(id);
             if (s.index == 0) { Stand(Island.Village + new Vector2(0.5f, -18f), Island.Village + new Vector2(0f, -80f)); return; }
             var l = s.Landing; Stand(new Vector2(l.x, l.z), s.World(s.village));
-            if (Tackle.I.HasBoat && Boat.I != null) Boat.I.Warp(s.Berth, s.BerthYaw);
+            if (Tackle.I.HasBoat && Boat.I != null) { var h = Boat.Harbour(s); Boat.I.Warp(h.Berth, h.BerthYaw); }
         }
 
         static void GoSea(Vector3 at, float yaw)
@@ -82,13 +82,20 @@ namespace LanternCove
             else { Pc.Flying = true; Pc.Warp(at + Vector3.up * 6f, yaw, 4f); }
         }
 
+        /// The shark without the story: null is the fight in the square of Under, otherwise a course of SharkRide.
+        static void TestRide(string course)
+        {
+            Test(); GoIsle(course == null ? "deep" : "city"); GameLoop.I.SetTool(false);
+            if (course == null) Fc.SharkBite(() => { if (Shark.I != null) Shark.I.Sink(); }); else SharkRide.Play(course, ok => { if (Shark.I != null) Destroy(Shark.I.gameObject); });
+        }
+
         static void GoStorm() => GoSea(new Vector3(600f, 0f, -5f), 50f);
         static void GoRocks() => GoSea(new Vector3(Isles.FireRock.x - 22f, 0f, Isles.FireRock.y + 20f), 130f);
         static void GoPit() { var s = Isles.Named("sand"); Stand(s.World(Island.SandPit + new Vector2(13f, 0f)), s.World(Island.SandPit)); }
 
         static void GoHorn() { var s = Isles.Named("bubble"); Stand(s.World(5f, 12f), s.World(4f, 25f)); }
 
-        static readonly string[] JungleKeys = { "way1", "jungle", Chapter.Blind, Chapter.Deaf, Chapter.Silent, "lulu" }, SnowKeys = { "way2", "snowask", "snow" }, DuneKeys = { "way3", "dune" }, WordKeys = { "way5", "fizz", "ga", "gb", "gc", "w1", "w2", "w3" }, SoapKeys = { "words" }, WhaleKeys = { "soap" }, DiveKeys = { "whale", "dive", "wobble" };
+        static readonly string[] JungleKeys = { "way1", "jungle", Chapter.Blind, Chapter.Deaf, Chapter.Silent, "lulu" }, SnowKeys = { "way2", "snowask", "snow" }, DuneKeys = { "way3", "dune" }, WordKeys = { "way5", "fizz", "ga", "gb", "gc", "w1", "w2", "w3" }, SoapKeys = { "words" }, WhaleKeys = { "soap" }, DiveKeys = { "whale", "dive" };
 
         /// Sets the whole story to one point: what has happened, the boat and the line you would have by then.
         static void Story(int stage, int hull, int line, string isle, params string[][] done)
@@ -113,6 +120,16 @@ namespace LanternCove
         static void Ray(int stage) { Story(3, 4, Chapter.AnchorLine, "sand", JungleKeys, SnowKeys, new[] { "way3" }); GoPit(); Fc.WormStage = stage; Fc.Notify("Cast into the sand pit.", true); }
 
         static void Bub(params string[][] more) { var l = new List<string[]> { JungleKeys, SnowKeys, DuneKeys }; l.AddRange(more); Story(3, 4, Chapter.AnchorLine, "bubble", l.ToArray()); }
+        /// Into the story of the shark. n: how many of its keys have already happened.
+        static readonly string[] SharkKeys = { "feast", "lampson", "shark", "lost", "fathom", "pip", "no1", "no2", "dorsa", "ride1", "ride2", "notch", "ori", "hum1", "hum2", "hum3", "truth", "dark", "ridden", "surface", "volt" };
+        static void Landlord(string upTo, string isle, Func<Vector3> at = null)
+        {
+            Chapter.I.UnderReset(); int n = upTo == null ? 0 : Array.IndexOf(SharkKeys, upTo) + 1;
+            Story(3, 4, Chapter.AnchorLine, isle, JungleKeys, SnowKeys, DuneKeys, WordKeys, SoapKeys, WhaleKeys, DiveKeys, new ArraySegment<string>(SharkKeys, 0, n).ToArray());
+            if (at != null) { var p = at(); var c = Isles.Named(isle).Centre3; Pc.Warp(p + Vector3.up * 0.2f, Mathf.Atan2(c.x - p.x, c.z - p.z) * Mathf.Rad2Deg, 6f); }
+        }
+        static void Feast() { Landlord("feast", "deep", () => Chapter.InUnder("table")); var f = FishTable.Find(Chapter.Sprat); for (int i = 0; i < Chapter.SpratNeed; i++) GameLoop.I.Bag.Take(new BagItem { fish = f, coins = f.Price }); }
+
         static void GoShore() { var s = Isles.Named("bubble"); var p = Chapter.Planks(20f, 0f); Ashore(); Pc.Warp(p + Vector3.up * 0.2f, Mathf.Atan2(s.outward.x, s.outward.y) * Mathf.Rad2Deg, 6f); }
 
         static void Hull(int tier)
@@ -208,7 +225,7 @@ namespace LanternCove
 
         // ------------------------------------------------------------------ UI
 
-        const float W = 1640f, H = 904f, ColW = 304f;
+        const float W = 1640f, H = 904f, ColW = 251f;
 
         void Build()
         {
@@ -239,7 +256,7 @@ namespace LanternCove
 
             Column(0, "Go to",
                 ("Lantern Cove", () => GoIsle("cove"), null), ("Parrot Isle", () => GoIsle("jungle"), null), ("Snowdrift Isle", () => GoIsle("snow"), null),
-                ("The Smoking Rocks", GoRocks, null), ("The Stormy Seas", GoStorm, null), ("Dune Isle", () => GoIsle("sand"), null), ("The sand pit", GoPit, null), ("The Library", () => GoIsle("library"), null), ("Bubble Isle", () => GoIsle("bubble"), null), ("Under", () => GoIsle("deep"), null), ("The bubble horn", GoHorn, null));
+                ("The Smoking Rocks", GoRocks, null), ("The Stormy Seas", GoStorm, null), ("Dune Isle", () => GoIsle("sand"), null), ("The sand pit", GoPit, null), ("The Library", () => GoIsle("library"), null), ("Bubble Isle", () => GoIsle("bubble"), null), ("Under", () => GoIsle("deep"), null), ("The bubble horn", GoHorn, null), ("Fathom", () => GoIsle("city"), null), ("Thunder Isle", () => GoIsle("volt"), null));
             Column(1, "Story: start from",
                 ("The very beginning", () => Story(0, 0, 0, "cove"), null), ("The fire dream", () => { Test(); GameLoop.I.SetTool(false); Chapter.I.PlayDream(); }, null),
                 ("The golden fish", () => Story(1, 0, 0, "cove"), null), ("Your first boat", () => Story(3, 1, 0, "cove"), null),
@@ -247,7 +264,8 @@ namespace LanternCove
                 ("Into the Stormy Seas", () => { Story(3, 4, 3, "snow", JungleKeys, SnowKeys); GoStorm(); }, null), ("Dune Isle", () => Story(3, 4, 3, "sand", JungleKeys, SnowKeys), null),
                 ("Dune Worm, stage 1", () => Ray(0), null), ("Dune Worm, stage 2", () => Ray(1), null), ("Dune Worm, stage 3", () => Ray(2), null),
                 ("The Library", () => Story(3, 4, 4, "library", JungleKeys, SnowKeys, DuneKeys), null),
-                ("Bubble Isle, Fizz", () => Bub(), null), ("Bubble Whale", () => { Bub(WordKeys, SoapKeys, WhaleKeys); GoShore(); }, null));
+                ("Bubble Isle, Fizz", () => Bub(), null), ("Bubble Whale", () => { Bub(WordKeys, SoapKeys, WhaleKeys); GoShore(); }, null),
+                ("The Landlord bites", () => TestRide(null), null), ("Ride: lesson 1", () => TestRide("lesson1"), null), ("Ride: lesson 2", () => TestRide("lesson2"), null), ("Ride: the Landlord", () => TestRide("landlord"), null));
             Column(2, "Boat and gear",
                 ("+500 coins", () => { Test(); GameLoop.I.AddCoinsDebug(500); }, null), ("+5 of each material", () => { Test(); for (int i = 0; i < 5; i++) Tackle.I.Store(new List<FishSpecies>(Finds.All)); }, null),
                 ("No boat", () => Hull(0), () => Tackle.I.Tier(Tackle.Hull) == 0), ("The Tern", () => Hull(1), () => Tackle.I.Tier(Tackle.Hull) == 1), ("The Ice Tern", () => Hull(3), () => Tackle.I.Tier(Tackle.Hull) == 3), ("The Storm Tern", () => Hull(4), () => Tackle.I.Tier(Tackle.Hull) == 4),
@@ -260,19 +278,24 @@ namespace LanternCove
                 ("Dawn", () => Hour(6f), null), ("Noon", () => Hour(12f), null), ("Dusk", () => Hour(19f), null), ("Night", () => Hour(23f), null),
                 ("Clear", () => Sky(WeatherKind.Clear), () => Weather.I.Current == WeatherKind.Clear), ("Rain", () => Sky(WeatherKind.Rain), () => Weather.I.Current == WeatherKind.Rain), ("Storm", () => Sky(WeatherKind.Storm), () => Weather.I.Current == WeatherKind.Storm), ("Fog", () => Sky(WeatherKind.Fog), () => Weather.I.Current == WeatherKind.Fog),
                 ("Stop the clock", () => Speed(0f), () => clockSpeed == 0f), ("Normal clock", () => Speed(1f), () => clockSpeed == 1f), ("Fast clock", () => Speed(60f), () => clockSpeed == 60f));
+            Column(5, "Story: the shark",
+                ("Lamps for Under", () => Landlord(null, "deep"), null), ("The Lamp Feast", Feast, null), ("The attack", () => Landlord("lampson", "deep", () => Chapter.InUnder("table")), null), ("Arrival in Fathom", () => Landlord("lost", "deep", () => Chapter.InUnder("bell")), null),
+                ("Dorsa", () => Landlord("pip", "city", () => Chapter.InFathom("noodles")), null), ("First lesson", () => Landlord("dorsa", "city", () => Chapter.InFathom("rail")), null), ("The Great Ring", () => Landlord("ride1", "city", () => Chapter.InFathom("rail")), null),
+                ("Ori", () => Landlord("notch", "city", () => Chapter.InFathom("tower")), null), ("Lamp at the glass", () => Landlord("ori", "city", () => Chapter.InFathom("tower")), null), ("The blackout", () => Landlord("truth", "city", () => Chapter.InFathom("cafe")), null), ("Ride the Landlord", () => Landlord("dark", "city", () => Chapter.InFathom("locks")), null),
+                ("The surface", () => Landlord("ridden", "city"), null), ("Waking up", () => Landlord("surface", "city"), null), ("Thunder Isle, after", () => Landlord("volt", "volt"), null));
             Label(window, font, 19, Palette.Cocoa, new Vector2(34f, -H + 46f), new Vector2(1400f, 30f), TextAnchor.MiddleLeft).text = "F1 or Esc closes.  Flying: WASD, Space up, Ctrl down, Shift fast, mouse wheel changes the speed.";
             root.SetActive(false); badgeBox.SetActive(false);
         }
 
         void Column(int n, string title, params (string name, Action act, Func<bool> on)[] items)
         {
-            float x = 34f + n * (ColW + 13f);
+            float x = 34f + n * (ColW + 13f), step = Mathf.Min(54f, 716f / items.Length);      // a long column stands closer together
             Label(window, titleFont, 25, Palette.Cocoa, new Vector2(x + 4f, -88f), new Vector2(ColW, 36f), TextAnchor.MiddleLeft).text = title;
             for (int i = 0; i < items.Length; i++)
             {
-                var bg = Img(window, UiArt.Bubble(16), Color.white, new Vector2(x, -130f - i * 54f), new Vector2(ColW, 47f)); bg.type = Image.Type.Sliced;
-                bg.rectTransform.pivot = new Vector2(0.5f, 0.5f); bg.rectTransform.anchoredPosition += new Vector2(ColW * 0.5f, -23.5f);
-                var t = Label(bg.rectTransform, titleFont, 21, Palette.Cocoa, new Vector2(16f, 0f), new Vector2(ColW - 32f, 45f), TextAnchor.MiddleLeft);
+                var bg = Img(window, UiArt.Bubble(16), Color.white, new Vector2(x, -130f - i * step), new Vector2(ColW, step - 7f)); bg.type = Image.Type.Sliced;
+                bg.rectTransform.pivot = new Vector2(0.5f, 0.5f); bg.rectTransform.anchoredPosition += new Vector2(ColW * 0.5f, -(step - 7f) * 0.5f);
+                var t = Label(bg.rectTransform, titleFont, 18, Palette.Cocoa, new Vector2(16f, 0f), new Vector2(ColW - 32f, step - 9f), TextAnchor.MiddleLeft);
                 t.text = items[i].name;
                 buttons.Add(new Btn { rt = bg.rectTransform, bg = bg, text = t, act = items[i].act, on = items[i].on });
             }

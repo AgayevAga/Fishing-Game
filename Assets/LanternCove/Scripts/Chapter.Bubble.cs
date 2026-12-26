@@ -6,7 +6,7 @@ namespace LanternCove
 {
     /// Bubble Isle's own story (Design/Story.md). It has nothing to do with Besbu: it is about two sisters who
     /// have not spoken for nine years, one at each end of the same bubbles. It leads to the island below.
-    /// way5 Suds -> fizz -> w1 w2 w3 (words in the golden bubbles) -> words -> soap -> whale -> dive -> wobble
+    /// way5 Suds -> fizz -> w1 w2 w3 (words in the golden bubbles) -> words -> soap -> whale -> dive
     public partial class Chapter
     {
         public const string WhaleFish = "Bubble Whale", Soap = "Soap Bream";
@@ -32,7 +32,6 @@ namespace LanternCove
             if (who != "Fizz" && who != "Blip" && who != "Suds" || !Done("way5")) return null;
             if (Done("dive"))
             {
-                if (who == "Fizz" && !Done("wobble")) { if (asking) return null; asking = true; StartCoroutine(WobbleScene()); return new[] { "Well?" }; }
                 return null;                                  // Villager.Talk has their new everyday
             }
             if (who == "Fizz")
@@ -375,13 +374,16 @@ namespace LanternCove
             Two(cs, y, y, 3f, 40f); y.Do(Gest.LookDown, 1.2f); if (b != null) { Two(cs, y, b, 1.8f, 40f); } yield return new WaitForSeconds(1.3f);
             // an eye the size of a plate comes up, right in front of you
             var near = middle - dir * 2f + right * 0.5f; near.y = 0f; w.Place(near, near + right * 5f); w.Still = true; FxLibrary.Splash(near, 2f); AudioHub.Play(AudioHub.Splash, 0.7f, 0.6f);
-            var ey = w.EyeOn(y.Face); cs.Look(ey - dir * 2.6f + right * 0.6f + Vector3.up * 0.55f, ey, 36f); cs.Focus = ey; cs.Blur = 0.5f; y.Look(ey); yield return new WaitForSeconds(1.7f);
+            var ey = w.EyeOn(y.Face); cs.Look(ey - dir * 2.6f + right * 0.6f + Vector3.up * 0.55f, ey, 36f); cs.Blur = 0.5f; y.Look(ey);
+            for (float t = 0f; t < 1.9f; t += Time.deltaTime) { ey = Vector3.Lerp(ey, w.EyeOn(y.Face), 1f - Mathf.Exp(-7f * Time.deltaTime)); cs.Drive(ey - dir * 2.6f + right * 0.6f + Vector3.up * 0.35f, ey, 36f); cs.Focus = ey; yield return null; }      // the lens comes up with her
             Close(cs, y, ey, 1.2f); y.Feel(Mood.Calm).Do(Gest.Wave, 1.6f); yield return new WaitForSeconds(1.5f);
             // she sneezes
             cs.Look(At(-2.6f, 2.8f, 2.4f), near + Vector3.up * 1f, 40f); cs.Blur = 0.15f; cs.Hand = 0.6f; yield return new WaitForSeconds(0.5f); Cutscene.Sfx("sfx_whale", 0.6f, 1.35f); yield return new WaitForSeconds(0.55f);
             for (int i = 0; i < 4; i++) { w.Breathe(9); FxLibrary.Splash(y.Feet + dir * 1.5f, 1f); PlayerController.Shake(0.25f); yield return new WaitForSeconds(0.13f); } y.Do(Gest.Cover, 1.3f); if (b != null) b.Do(Gest.Laugh, 2f); yield return new WaitForSeconds(1.1f);
             // and now she has seen the line
-            w.Still = false; w.Weary = false; w.Beach(middle); w.Weary = false; w.Leap(2.1f, 5.4f, middle + dir * 6f - right * 6f); cs.Look(At(-3.4f, 1.6f, 1f), near + Vector3.up * 3f, 50f); cs.Follow(() => Vector3.Lerp(middle, w.Head, 0.6f) + Vector3.up * 1.6f); cs.Hand = 0.9f; Cutscene.Sfx("sfx_whale", 1f, 1.1f);
+            w.Still = false; w.Weary = false; w.Beach(middle); w.Weary = false; var there = middle + dir * 6f + right * 6f; w.Gather(there); cs.Look(near + right * 7f - dir * 1.5f + Vector3.up * 1.3f, near + Vector3.up * 0.4f, 46f); cs.Hand = 0.3f; if (b != null) b.Feel(Mood.Worried); yield return new WaitForSeconds(1.15f);      // gone. The water begins to swell
+            w.Leap(2.1f, 5f, there); cs.Look(At(-3.4f, 2.2f, 1.4f), near + Vector3.up * 3f, 50f);      // she jumps on the lens's side, so the bear is never in the way
+            cs.Follow(() => Vector3.Lerp(middle, w.Head, 0.6f) + Vector3.up * 1.6f); cs.Hand = 0.9f; Cutscene.Sfx("sfx_whale", 1f, 1.1f);
             for (float k = 0f; k < 2.6f; k += Time.deltaTime) { y.Look(w.Head); yield return null; }
             y.Feel(Mood.Stern); Hero(cs, y, middle); y.Do(Gest.Offer, 1.5f); yield return new WaitForSeconds(1.2f); cs.Score(null); w.Rise(middle, 0.7f); PlayerController.I.LookAtPoint(middle + Vector3.up * 1.2f);
         }
@@ -546,35 +548,27 @@ namespace LanternCove
             moved_ = true; PlayerController.I.Warp(s.Landing + into * 3f, s.Yaw); yield return Exit(cs, s.Centre3 + Vector3.up * 4f); asking = false; SaveGame.Save();
         }
 
-        IEnumerator WobbleScene()
-        {
-            var cs = Cutscene.I; Mark("wobble"); if (cs == null) { asking = false; yield break; } yield return new WaitForSeconds(1.3f); yield return Clear(cs);
-            var f = AtHorn(cs, out var y, out var b, out var horn); if (f == null) { cs.End(); asking = false; yield break; } cs.Look(Cutscene.Tone.Warm); cs.Score("cue_hum", 0.4f); Two(cs, y, f, 1.7f); Open(cs); f.Feel(Mood.Worried); yield return cs.Hold(1f);
-            yield return Talk(cs, L("Fizz", "Did it wobble?").M(Mood.Worried).To("You").C(Cutscene.Cut.Close), L("You", "No.").M(Mood.Happy).To("Fizz").C(Cutscene.Cut.Close), L("Fizz", "And Marina? What did she say?").M(Mood.Shy).To("You").C(Cutscene.Cut.Close), L("You", "She won't let anybody use your cup.").M(Mood.Happy).To("Fizz").C(Cutscene.Cut.Close), L("Fizz", "Hm.").M(Mood.Calm).C(Cutscene.Cut.Close));
-            f.Ahead(); f.Look(horn + Vector3.up * 4f); yield return cs.Hold(1.6f); f.Feel(Mood.Happy); f.Hop(0.12f); yield return Talk(cs, L("Fizz", "HM!").M(Mood.Proud).G(Gest.Hips).To("You").C(Cutscene.Cut.Close)); if (b != null) { b.Do(Gest.Laugh, 2f); } y.Do(Gest.Laugh, 1.6f); Two(cs, y, f, 1.7f); yield return cs.Hold(1.6f);
-            yield return Exit(cs, horn + Vector3.up * 3f); asking = false; SaveGame.Save();
-        }
-
         // ------------------------------------------------------------------ every other time
 
-        public void TakeBubble(bool down) { StartCoroutine(Trip(down)); }
+        /// Down again, for anybody still up on Bubble Isle (old saves). Nobody comes back up from Under.
+        public void TakeBubble() { StartCoroutine(Trip()); }
 
-        IEnumerator Trip(bool down)
+        IEnumerator Trip()
         {
-            var cs = Cutscene.I; var pc = PlayerController.I; var deep = Isles.Named("deep"); var s = down ? deep : Isles.Named("bubble"); var blue = new Color(0.04f, 0.14f, 0.24f);
+            var cs = Cutscene.I; var pc = PlayerController.I; var s = Isles.Named("deep"); var blue = new Color(0.04f, 0.14f, 0.24f);
             cs.Begin(); yield return cs.FadeTo(1f, 0.5f, blue);
-            if (down) pc.Warp(deep.Landing, deep.Yaw); yield return new WaitForSeconds(down ? 1f : 0.2f);
-            var y = Enter(cs, deep.Centre3); y.Pinned = true; y.Feel(Mood.Calm); cs.Look(Cutscene.Tone.None); cs.Lit(null); cs.Hand = 0.3f; cs.Blur = 0f; var into = new Vector3(deep.Inward.x, 0f, deep.Inward.y); var r = Vector3.Cross(Vector3.up, into); var low = deep.Landing + Vector3.up * 2.1f; var high = low - into * 14f + Vector3.up * 52f; var big = FloatBubble.Plain("Diving", 2f);
-            y.At((down ? high : low) + Vector3.down * 1.55f, low + into * 5f, false); y.Look(down ? deep.Centre3 : high + Vector3.up * 20f); StartCoroutine(cs.FadeTo(0f, 0.7f)); AudioHub.Play(AudioHub.Whoosh, 0.4f, 0.6f);
+            pc.Warp(s.Landing, s.Yaw); yield return new WaitForSeconds(1f);
+            var y = Enter(cs, s.Centre3); y.Pinned = true; y.Feel(Mood.Calm); cs.Look(Cutscene.Tone.None); cs.Lit(null); cs.Hand = 0.3f; cs.Blur = 0f; var into = new Vector3(s.Inward.x, 0f, s.Inward.y); var r = Vector3.Cross(Vector3.up, into); var low = s.Landing + Vector3.up * 2.1f; var high = low - into * 14f + Vector3.up * 52f; var big = FloatBubble.Plain("Diving", 2f);
+            y.At(high + Vector3.down * 1.55f, low + into * 5f, false); y.Look(s.Centre3); StartCoroutine(cs.FadeTo(0f, 0.7f)); AudioHub.Play(AudioHub.Whoosh, 0.4f, 0.6f);
             const float Long = 7.5f; bool dark = false;
             for (float t = 0f; t < Long && !cs.Skipping; t += Time.deltaTime)
             {
-                float k = t / Long, e = down ? 1f - (1f - k) * (1f - k) : k * k; var p = Vector3.Lerp(down ? high : low, down ? low : high, e) + r * (Mathf.Sin(k * 5f) * 2.5f * (down ? 1f - k : k)); big.position = p; y.transform.position = p + Vector3.down * 1.55f;
-                if (k < 0.55f) cs.Drive(p - into * 5.5f + r * 1.5f + Vector3.up * (down ? 2.2f : -1.2f), down ? Vector3.Lerp(p, deep.Centre3 + Vector3.up * 4f, 0.45f) : p + Vector3.up * 1.6f, 58f); else cs.Drive(p + into * 4f + r * 1.6f + Vector3.up * 0.3f, y.Face, 42f);
+                float k = t / Long, e = 1f - (1f - k) * (1f - k); var p = Vector3.Lerp(high, low, e) + r * (Mathf.Sin(k * 5f) * 2.5f * (1f - k)); big.position = p; y.transform.position = p + Vector3.down * 1.55f;
+                if (k < 0.55f) cs.Drive(p - into * 5.5f + r * 1.5f + Vector3.up * 2.2f, Vector3.Lerp(p, s.Centre3 + Vector3.up * 4f, 0.45f), 58f); else cs.Drive(p + into * 4f + r * 1.6f + Vector3.up * 0.3f, y.Face, 42f);
                 if (!dark && t > Long - 0.7f) { dark = true; StartCoroutine(cs.FadeTo(1f, 0.6f, blue)); }
                 yield return null;
             }
-            cs.Dark(1f, blue); Destroy(big.gameObject); if (!down) { pc.Warp(s.Landing, s.Yaw); yield return new WaitForSeconds(0.8f); } else pc.Warp(s.Landing, s.Yaw);
+            cs.Dark(1f, blue); Destroy(big.gameObject); pc.Warp(s.Landing, s.Yaw);
             AudioHub.Play(AudioHub.Plop, 0.8f, 0.55f); moved_ = true; yield return Exit(cs, s.Centre3 + Vector3.up * 4f); SaveGame.Save();
         }
     }

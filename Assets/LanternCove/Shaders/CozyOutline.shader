@@ -42,6 +42,7 @@ Shader "LanternCove/CozyOutline"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 half4 color : COLOR;
+                float2 fade : TEXCOORD3;      // x 1: no outline here (sleeves where they run into the body, Paws.cs)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -79,7 +80,7 @@ Shader "LanternCove/CozyOutline"
                 float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
                 float2 normalCS = mul((float3x3)UNITY_MATRIX_VP, normalWS).xy;
                 float len = max(length(normalCS), 1e-4);
-                float width = _OutlineWidth * lerp(1.0, _FarWidthScale, saturate((positionCS.w - 6.0) / max(_FarDistance, 1.0)));
+                float width = (1.0 - saturate(v.fade.x)) * _OutlineWidth * lerp(1.0, _FarWidthScale, saturate((positionCS.w - 6.0) / max(_FarDistance, 1.0)));
                 positionCS.xy += (normalCS / len) * (width * 2.0 / _ScreenParams.xy) * positionCS.w;
                 o.positionCS = positionCS;
                 o.fogFactor = ComputeFogFactor(positionCS.z);

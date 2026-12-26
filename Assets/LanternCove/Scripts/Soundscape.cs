@@ -20,7 +20,7 @@ namespace LanternCove
         /// 1: the island's tune is silent under a film score (Cutscene.Score).
         public float Duck { get; set; }
 
-        [System.Serializable] public class IsleMusic { public Climate climate; public AudioClip day, night, air; }
+        [System.Serializable] public class IsleMusic { public Climate climate; public string isle = ""; public AudioClip day, night, air; }
         public IsleMusic[] islands = new IsleMusic[0];
         AudioSource[,] isleSrc;
         float[] isleMix;
@@ -85,7 +85,7 @@ namespace LanternCove
             for (int i = 0; i < islands.Length; i++)
             {
                 var m = islands[i];
-                float k = Isles.Blend(m.climate, at);
+                float k = Isles.Blend(m.climate, at); if (m.climate == Climate.Deep && (Isles.At(at).id == "city") != (m.isle == "city")) k = 0f;      // the city has its own tune
                 isleMix[i] = Mathf.MoveTowards(isleMix[i], k, dt * 0.25f);
                 home -= isleMix[i];
                 if (m.climate == Climate.Snow) snowy = isleMix[i]; else if (m.climate == Climate.Jungle) wild = isleMix[i];

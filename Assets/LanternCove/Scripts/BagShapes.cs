@@ -32,6 +32,8 @@ namespace LanternCove
             // Dune Isle and the story's fish
             ["Sand Dab"] = "XX", ["Cactus Puffer"] = "XX/XX", ["Camel Carp"] = ".X./XXX", ["Scorpion Perch"] = "X../XXX", ["Mirage Angel"] = ".X/XX/.X", ["Scarab Tang"] = "XX/XX", ["Pharaoh Gar"] = "XXXXX/.XXX.",
             ["Blind Cavefish"] = "XXX", ["Deaf Drumfish"] = "XX/XX", ["Silent Moth"] = "XXX", ["Fire Fish"] = "XX", ["Dune Worm"] = "XXXX/XXXX/.XX.",
+            // Fathom and Thunder Isle
+            ["Pillow Puffer"] = "XX/XX", ["Keyhole Angel"] = "XX/XX", ["Teapot Snapper"] = "XXX/XX.", ["Moonlight Coelacanth"] = "XXXX/XXXX", ["Static Sprat"] = "XX", ["Copper Catfish"] = "XXX/XXX",
             // finds
             ["Driftwood"] = "XXX", ["Rope"] = "XXX/XXX", ["Sea Glass"] = "X", ["Brass"] = "XX",
         };

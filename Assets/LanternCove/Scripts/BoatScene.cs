@@ -224,13 +224,14 @@ namespace LanternCove
             fisher.rotation = Quaternion.Slerp(fisher.rotation, Quaternion.LookRotation(d), age < 0.05f ? 1f : 1f - Mathf.Exp(-rate * Time.deltaTime));
         }
 
+        Paws paws;
         void Pose(float crouch, float arms, float legs, float wave = 0f)
         {
             float sq = 1f - crouch * 0.18f; armL.localScale = armR.localScale = Vector3.one; rig.localRotation = Quaternion.identity;
             rig.localPosition = Vector3.zero; rig.localScale = new Vector3(1f / Mathf.Sqrt(sq), sq, 1f / Mathf.Sqrt(sq));
             float e = 1f - Mathf.Exp(-18f * Time.deltaTime);
-            armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(0f, 0f, -arms), e);
-            armR.localRotation = Quaternion.Slerp(armR.localRotation, Quaternion.Euler(0f, 0f, arms + wave), e);
+            paws ??= new Paws(armL, armR, head); var bd = new Poses.Body { l = Paw.Turned(new Vector3(0f, 0f, -arms), -1f), r = Paw.Turned(new Vector3(0f, 0f, arms), 1f) };
+            if (wave > 0f) Poses.Gesture(Gest.Wave, .5f, 1f, age, Vector3.zero, ref bd); paws.Pose(bd.l, bd.r, 3.4f, .6f, Time.deltaTime);
             legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(-legs, 0f, -4f), e);
             legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(-legs, 0f, 4f), e);
             head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.Euler(Mathf.Sin(age * 3f) * 3f, Mathf.Sin(age * 1.3f) * 8f, wave * 0.05f), e);
@@ -238,7 +239,7 @@ namespace LanternCove
 
         void Stand(float crouch) => Pose(crouch, 6f, 0f);
         void Jump(float k) => Pose(-0.5f * Mathf.Sin(k * Mathf.PI), 120f * Mathf.Sin(k * Mathf.PI) + 10f, 40f * Mathf.Sin(k * Mathf.PI * 2f));
-        void Sit(float t) { Pose(Mathf.Max(0f, 1f - t * 4f), 12f, 68f); rig.localPosition = Vector3.down * 0.16f; if (t > 0.3f) BoatCrew.Pose(rig, head, armL, armR, legL, legR, Time.deltaTime); }
+        void Sit(float t) { Pose(Mathf.Max(0f, 1f - t * 4f), 12f, 68f); rig.localPosition = Vector3.down * 0.16f; if (t > 0.3f) { paws?.Rest(); BoatCrew.Pose(rig, head, armL, armR, legL, legR, Time.deltaTime); } }
         void Wave(float t) => Pose(Mathf.Max(0f, 1f - t * 4f), 8f, 0f, t > 0.15f ? 128f + Mathf.Sin(t * 13f) * 22f : 0f);
         void Splash(float t) => Pose(0f, 80f + Mathf.Sin(t * 12f) * 45f, Mathf.Sin(t * 9f) * 30f);
 

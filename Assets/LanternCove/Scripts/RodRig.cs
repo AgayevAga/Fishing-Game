@@ -28,7 +28,7 @@ namespace LanternCove
         {
             foreach (var r in pivot.GetComponentsInChildren<Renderer>(true))
             {
-                bool paw = false; for (var t = r.transform; t != null && t != pivot; t = t.parent) paw |= t.name.StartsWith("Paw") || t.name.StartsWith("Finger") || t.name.StartsWith("Thumb") || t.name.StartsWith("Pad") || t.name.StartsWith("Sleeve") || t.name.StartsWith("Cuff") || t.name.StartsWith("Arm");
+                bool paw = false; for (var t = r.transform; t != null && t != pivot; t = t.parent) paw |= t.name.StartsWith("Paw") || t.name.StartsWith("Fist") || t.name.StartsWith("Finger") || t.name.StartsWith("Thumb") || t.name.StartsWith("Pad") || t.name.StartsWith("Sleeve") || t.name.StartsWith("Cuff") || t.name.StartsWith("Arm");
                 if (!paw) gear.Add(r);
             }
             this.pivot = pivot; this.tip = tip; this.crank = crank;
@@ -40,9 +40,11 @@ namespace LanternCove
                 if (c.name is "RodBlank" or "RodWraps" or "RodGuides" or "TipBead") Own(c);
                 else if (c.name is "PawL" or "FingerL" or "SleeveL") left.Add(c);
             }
+            fistL = pivot.Find("FistL"); fistR = pivot.Find("FistR"); Fists(false);
             handL = new GameObject("HandL").transform;
             handL.SetParent(pivot, false);
             foreach (var c in left) c.SetParent(handL, true);
+            sleeveL = handL.Find("SleeveL"); sleeveR = pivot.Find("SleeveR");
             if (crank != null)
             {
                 // the crank is on the left, where the free paw is
@@ -69,17 +71,53 @@ namespace LanternCove
             blank.Add((m, v, (Vector3[])v.Clone()));
         }
 
-        // where the free wrist goes at a run, in the camera's space, and which way its forearm points: the elbow
-        // always stays below the screen, so the sleeve never shows its end
-        static readonly Vector3 Fore = new Vector3(-0.2f, -0.27f, 0.6f), Aft = new Vector3(-0.36f, -0.62f, 0.34f);
-        static readonly Vector3 ForeArm = new Vector3(-0.3f, -0.8f, -0.42f), AftArm = new Vector3(-0.2f, -0.62f, -0.75f);
-        static readonly Vector3 Wrist = new Vector3(-0.045f, -0.04f, 0.17f), Sleeve = new Vector3(-0.36f, -0.36f, -0.16f) - Wrist;
+        // The forearms of the paws on the rod. Wrist and elbow as modelled (pivot space, ArtSource/rod.py). The elbows keep
+        // their place below the screen however high the rod goes, and each sleeve turns about its wrist to point at its own.
+        static readonly Vector3 WristL = new Vector3(-0.047f, -0.052f, 0.102f), ElbowL = new Vector3(-0.36f, -0.36f, -0.16f);
+        static readonly Vector3 WristR = new Vector3(0.045f, -0.06f, -0.112f), ElbowR = new Vector3(0.15f, -0.3f, -0.5f);
+        readonly Transform sleeveL, sleeveR;
 
-        /// Running: the free paw leaves the grip and pumps. dash 0..1, swing -1..1 (back and low .. forward and up).
-        /// move and turn carry the rod with the stride: added after the spring, so both arms keep the same time.
-        public void Pump(float dash, float swing, Vector3 move, Vector3 turn) { pump = Mathf.SmoothStep(0f, 1f, dash); pumpAt = swing; gaitMove = move; gaitTurn = turn; }
-        float pump, pumpAt;
+        void Forearm(Transform sleeve, Vector3 wrist, Vector3 elbow)
+        {
+            if (sleeve == null) return;
+            Vector3 at = rest + Quaternion.Euler(-24f, 0f, 0f) * elbow;                   // where it is with the rod held ready, in the camera's space
+            at.y += Mathf.Min(0f, pivot.localPosition.y - rest.y);                       // it goes down with the rod when that is put away
+            Vector3 to = Quaternion.Inverse(pivot.localRotation) * (at - pivot.localPosition);
+            if (sleeve.parent != pivot) to = Quaternion.Inverse(sleeve.parent.localRotation) * (to - sleeve.parent.localPosition);
+            var q = Quaternion.FromToRotation(elbow - wrist, to - wrist);
+            sleeve.localRotation = q; sleeve.localPosition = wrist - q * wrist;
+        }
+
+        // Running has its own pair of loose fists, seen only while the rod is put away. All in the camera's space, for the
+        // right arm (the left is its mirror). The elbow stays below the screen and the sleeve goes on past it, so an arm
+        // always comes from the edge of the picture.
+        static readonly Vector3 Fore = new Vector3(0.2f, -0.25f, 0.54f), Aft = new Vector3(0.31f, -0.5f, 0.4f), Elbow = new Vector3(0.38f, -0.72f, 0.04f);
+        readonly Transform fistL, fistR;
+        float run, runWant, runSwing, runBob; bool fists = true;
+
+        /// The stride. dash 0..1: how much the fists are up; swing -1..1: the left one back .. forward (the right one goes against it);
+        /// bob: both rise and sink with each step. move and turn carry the held rod, added after the spring.
+        public void Pump(float dash, float swing, float bob, Vector3 move, Vector3 turn) { runWant = dash; runSwing = swing; runBob = bob; gaitMove = move; gaitTurn = turn; }
         Vector3 gaitMove, gaitTurn;
+
+        void Fists(bool on)
+        {
+            if (on == fists) return; fists = on;
+            foreach (var f in new[] { fistL, fistR }) if (f != null) foreach (var r in f.GetComponentsInChildren<Renderer>(true)) r.enabled = on;
+        }
+
+        void Fist(Transform f, float side, float swing)
+        {
+            if (f == null) return;
+            float u = swing * 0.5f + 0.5f, up = Mathf.SmoothStep(0f, 1f, run);
+            Vector3 at = Vector3.Lerp(Aft, Fore, u) + new Vector3(0.035f, 0f, 0.03f) * (4f * u * (1f - u));      // an arc, out and round
+            at.y += runBob * 0.012f - (1f - up) * 0.42f;
+            Vector3 from = Elbow + Vector3.down * ((1f - up) * 0.3f);
+            at.x *= side; from.x *= side;
+            var look = Quaternion.LookRotation(at - from, Vector3.up) * Quaternion.Euler(0f, 0f, side * Mathf.Lerp(74f, 62f, u));   // the back of the paw up, the thumb inside
+            var back = Quaternion.Inverse(pivot.localRotation);
+            f.localRotation = back * look; f.localPosition = back * (at - pivot.localPosition);
+        }
 
         /// A quick jerk of the wrist (degrees).
         public void Flick(float deg) { vel.x += deg * 26f; bendVel += new Vector2(0f, -1.6f); }
@@ -117,20 +155,18 @@ namespace LanternCove
             spin = Mathf.Lerp(spin, crankSpeed, 1f - Mathf.Exp(-10f * dt));
             if (crank != null && spin > 1f) crank.Rotate(Vector3.right, spin * dt, Space.Self);
             hand = Mathf.MoveTowards(hand, fighting ? 1f : 0f, dt * 5f);
-            if (pump > 0f)
-            {
-                float u = pumpAt * 0.5f + 0.5f;
-                Vector3 at = Vector3.Lerp(Aft, Fore, u) + new Vector3(-0.03f, 0f, 0.05f) * (4f * u * (1f - u));     // an arc, out and round
-                Quaternion back = Quaternion.Inverse(pivot.localRotation), turn = Quaternion.FromToRotation(Sleeve, Vector3.Slerp(AftArm.normalized, ForeArm.normalized, u));
-                handL.localRotation = Quaternion.Slerp(Quaternion.identity, back * turn, pump);
-                handL.localPosition = Vector3.Lerp(Vector3.zero, back * (at - pivot.localPosition - turn * Wrist), pump);
-            }
-            else { handL.localRotation = Quaternion.identity; handL.localPosition = Vector3.zero; }
-            if (crank != null && pump <= 0f)
+            run = Mathf.MoveTowards(run, runWant, dt * (runWant > run ? 4.5f : 6f));
+            Fists(run > 0f);
+            if (run > 0f) { Fist(fistL, -1f, runSwing); Fist(fistR, 1f, -runSwing); }
+            if (crank != null)
             {
                 Vector3 knob = pivot.InverseTransformPoint(crank.TransformPoint(new Vector3(0.022f, 0.06f, 0f)));
-                handL.localPosition = Vector3.Lerp(Vector3.zero, knob - new Vector3(-0.02f, -0.015f, 0.2f) + new Vector3(-0.02f, 0f, 0f), Mathf.SmoothStep(0f, 1f, hand));
+// the fist turns off the rod and closes round the knob; the wrist gives a little as it goes round
+                float h1 = Mathf.SmoothStep(0f, 1f, hand); var c0 = crank.localPosition; Vector2 at = new Vector2(knob.y - c0.y, knob.z - c0.z) / 0.06f;
+                var q = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(at.x * -9f, 52f + at.y * 7f, 14f), h1); var mid = new Vector3(0f, 0f, 0.2f);
+                handL.localRotation = q; handL.localPosition = Vector3.Lerp(mid, knob + new Vector3(-0.012f, 0f, 0f), h1) - q * mid;
             }
+            Forearm(sleeveL, WristL, ElbowL); Forearm(sleeveR, WristR, ElbowR);
         }
 
         Vector3 Curve(Vector3 p)

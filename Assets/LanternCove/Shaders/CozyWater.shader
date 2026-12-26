@@ -20,6 +20,10 @@ Shader "LanternCove/CozyWater"
         _RippleLines ("Ripple Lines", Range(0, 1)) = 0.5
         _ShoreWaves ("Shore Waves", Range(0, 1)) = 0.8
         _Opacity ("Opacity", Range(0, 1)) = 0.86
+        // a sea of its own, away from the world and its weather (the fire dream, DreamSet.cs)
+        _OwnWaves ("Own Wave Height (0 = the weather's)", Float) = 0
+        _Glint ("Firelight Glints", Color) = (0, 0, 0, 0)
+        _Hull ("Rowboat: x, z, scale x, scale z (0 = none)", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -33,13 +37,14 @@ Shader "LanternCove/CozyWater"
             CBUFFER_START(UnityPerMaterial)
                 half4 _ShallowColor, _DeepColor, _HorizonColor, _FoamColor;
                 float _DepthRange, _FoamDistance, _WaveHeight, _CausticStrength, _SparkleStrength, _RippleLines, _ShoreWaves, _Opacity;
+                half4 _Glint; float4 _Hull; float _OwnWaves;
             CBUFFER_END
 
             // Globals from Weather / DayCycle (Waves.cs).
             float4 _LC_WindDir;
             float _LC_WaveAmp;
             float4 _LC_Swell;      // xy direction, z metres: the giant waves of the Stormy Seas
-            float4 _LC_Isles[8];   // xy centre, z radius: the sea is calmer in the lee of the land (Waves.Shelter)
+            float4 _LC_Lands[12];   // xy centre, z radius: the sea is calmer in the lee of the land (Waves.Shelter)
             float _LC_Whitecaps;
             float _LC_Time;        // the game's clock, so floating things ride the very same waves
             float4x4 _LC_BoatInv;  // the player's boat (Boat.cs): world to boat
@@ -56,6 +61,16 @@ Shader "LanternCove/CozyWater"
                 float w = _LC_BoatSize.y * pow(saturate(1.0 - (t > 0 ? pow(a, 2.8) : 0.62 * a * a * a * a)), 0.8) + 0.02;
                 w *= pow(saturate((l.y - keel) / (top - keel)), 0.375);
                 if (abs(l.x) < w && l.y < top + 1.6) discard;
+            }
+
+            // The same for the dream's rowboat (Rowboat in ArtSource/village.py, never turned).
+            void CutRowboat(float3 ws)
+            {
+                if (_Hull.w <= 0.0) return;
+                float2 l = (ws.xz - _Hull.xy) / _Hull.zw; float a = abs(l.y) / 1.65;
+                if (a >= 1.0) return;
+                float w = 0.72 * pow(1.0 - pow(a, 2.6), 0.75) * pow(saturate((0.3 - 0.2 * pow(a, 2.5)) / 0.58), 0.4235);
+                if (abs(l.x) < w) discard;
             }
 
             struct Attributes { float4 positionOS : POSITION; };
@@ -75,7 +90,7 @@ Shader "LanternCove/CozyWater"
             float Shelter(float2 p)
             {
                 float s = 1.0;
-                [unroll] for (int i = 0; i < 8; i++) if (_LC_Isles[i].z > 0.0) s = min(s, smoothstep(0.0, 1.0, saturate((distance(p, _LC_Isles[i].xy) - _LC_Isles[i].z - 6.0) / 60.0)));
+                [unroll] for (int i = 0; i < 12; i++) if (_LC_Lands[i].z > 0.0) s = min(s, smoothstep(0.0, 1.0, saturate((distance(p, _LC_Lands[i].xy) - _LC_Lands[i].z - 6.0) / 60.0)));
                 return s;
             }
 
@@ -145,6 +160,7 @@ Shader "LanternCove/CozyWater"
                 float amp = _LC_WaveAmp > 0.0 ? _LC_WaveAmp : _WaveHeight;
                 if (amp > 0.26) amp = lerp(0.26, amp, Shelter(positionWS.xz));
                 if (positionWS.y > 1.0) amp *= 0.18;                       // raised pond / crater lake: calm
+                if (_OwnWaves > 0.0) amp = _OwnWaves;
                 float dist = length(positionWS.xz - _WorldSpaceCameraPos.xz);
                 amp *= saturate(1.0 - (dist - 110.0) / 60.0);               // fade before the coarse far ring
 
@@ -212,7 +228,7 @@ Shader "LanternCove/CozyWater"
 
             half4 frag(Varyings i) : SV_Target
             {
-                CutBoat(i.positionWS);
+                CutBoat(i.positionWS); CutRowboat(i.positionWS);
                 float t = _LC_Time > 0 ? _LC_Time : _Time.y;
                 float2 uv = i.screenPos.xy / i.screenPos.w;
                 float sceneDepth = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
@@ -224,7 +240,7 @@ Shader "LanternCove/CozyWater"
 
                 float2 wind = dot(_LC_WindDir.xy, _LC_WindDir.xy) > 1e-4 ? normalize(_LC_WindDir.xy) : float2(0.8, 0.6);
                 float2 p = i.positionWS.xz;
-                float calm = i.restY > 1.0 ? 0.4 : 1.0;
+                float calm = i.restY > 1.0 && _OwnWaves <= 0.0 ? 0.4 : 1.0;
 
                 half3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, smoothstep(0.0, 1.0, depth01));
 
@@ -270,6 +286,13 @@ Shader "LanternCove/CozyWater"
                 half3 h = normalize(mainLight.direction + viewDir);
                 half sparkle = smoothstep(0.986, 0.99, dot(n, h)) * _SparkleStrength * mainLight.shadowAttenuation;
                 color += sparkle * mainLight.color;
+
+                // Firelight broken up on the ripples.
+                if (_Glint.a > 0.0)
+                {
+                    float g = ValueNoise(p * float2(0.55, 2.4) + float2(t * 0.25, -t * 0.7)) * 0.6 + ValueNoise(p * float2(1.3, 5.0) - float2(t * 0.4, t * 0.9)) * 0.4;
+                    color += _Glint.rgb * (smoothstep(0.66, 0.72, g + crest * 0.06) * _Glint.a * saturate(1.0 - camDist / 60.0) + 0.05 * crest);
+                }
 
                 // Whitecaps on the highest crests when it's windy.
                 float capNoise = ValueNoise(p * 2.6 + wind * t * 1.2) * 0.65 + ValueNoise(p * 0.5 - wind * t * 0.3) * 0.35;

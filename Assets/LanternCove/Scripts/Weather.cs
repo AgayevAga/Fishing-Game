@@ -147,7 +147,7 @@ namespace LanternCove
             Dry = cam != null ? Isles.Blend(Climate.Sand, cam.position) : 0f;
             tr *= 1f - Dry; ts *= 1f - Dry; tf *= 1f - Dry; tc *= 1f - 0.7f * Dry;
             // no weather at the bottom of the sea
-            Under = cam != null ? Isles.Blend(Climate.Deep, cam.position) : 0f;
+            Under = SharkRide.On ? 1f : cam != null ? Isles.Blend(Climate.Deep, cam.position) : 0f;      // no rain under the sea, not outside the glass either
             tr *= 1f - Under; ts *= 1f - Under; tf *= 1f - Under; tc *= 1f - Under; tw = Mathf.Lerp(tw, 0.12f, Under);
             // The storm belt past Snowdrift Isle: always a storm out there, whatever the sky does at home.
             if (cam != null)
@@ -158,7 +158,9 @@ namespace LanternCove
                 beltAge = belt > 0.02f ? 0f : beltAge + dt;
                 tc = Mathf.Max(tc, belt); tr = Mathf.Max(tr, belt); ts = Mathf.Max(ts, belt); tw = Mathf.Max(tw, belt);
             }
-            float k = dt / Mathf.Max(0.1f, Under > 0.5f ? 0.2f : beltAge < 12f || Dry > 0.3f ? 4f : blendSeconds);     // the storm is a place: you sail into it
+            float volt = VoltSky.Here;
+            if (volt > 0f && (Cutscene.I == null || !Cutscene.I.Blocking)) { tc = Mathf.Lerp(tc, 0.72f, volt); tr = Mathf.Lerp(tr, VoltSky.Shower * 0.38f, volt); ts *= 1f - volt; tf *= 1f - volt; tw = Mathf.Lerp(tw, 0.42f, volt); }
+            float k = dt / Mathf.Max(0.1f, Under > 0.5f ? 0.2f : beltAge < 12f || Dry > 0.3f || volt > 0.3f ? 4f : blendSeconds);     // the storm is a place: you sail into it
             Cloudiness = Mathf.MoveTowards(Cloudiness, tc, k);
             Rain = Mathf.MoveTowards(Rain, tr, k);
             Storm = Mathf.MoveTowards(Storm, ts, k);
@@ -216,7 +218,7 @@ namespace LanternCove
 
             // Lightning.
             Flash = Mathf.MoveTowards(Flash, 0f, dt * 5f);
-            if (Storm > 0.6f && Snow < 0.5f && running)
+            if (Storm > 0.6f && Snow < 0.5f && VoltSky.Here < 0.3f && running)
             {
                 flashTimer -= dt;
                 if (flashTimer <= 0f)
