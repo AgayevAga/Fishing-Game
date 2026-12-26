@@ -60,7 +60,8 @@ namespace LanternCove
         public static Vector3 InUnder(string n)
         {
             var s = Isles.Named("deep"); var l = n switch { "table" => new Vector2(0f, -13f), "switch" => new Vector2(4.6f, -9f), "bell" => new Vector2(5.5f, s.DockY + 5f), "landing" => new Vector2(2.4f, s.DockY + 5f), "film" => new Vector2(0f, -66f), _ => new Vector2(3.6f, -16f) };
-            return Place(UnderPlaces.At(n), "deep", l.x, l.y);
+            var p = Place(UnderPlaces.At(n), "deep", l.x, l.y); if (n == "table" || n == "switch") p.y = Island.Height(p.x, p.z);      // the floor under it, not its top
+            return p;
         }
         static Vector3 Dir3(Vector2 v) => new Vector3(v.x, 0f, v.y);
         static Vector3 Away(Isle s, Vector3 p) { var d = Flat(p - s.Centre3); return d.sqrMagnitude > 1f ? d.normalized : Dir3(s.outward); }
@@ -78,7 +79,7 @@ namespace LanternCove
             PropKit.Part(g, PrimitiveType.Cylinder, new Vector3(0f, -0.19f, 0f) * k, new Vector3(0.3f, 0.045f, 0.3f) * k, Vector3.zero, dark); PropKit.Part(g, PrimitiveType.Cylinder, new Vector3(0f, -0.12f, 0f) * k, new Vector3(0.23f, 0.04f, 0.23f) * k, Vector3.zero, brass);
             var b = PropKit.Part(g, PrimitiveType.Sphere, new Vector3(0f, 0.04f, 0f) * k, new Vector3(0.27f, 0.31f, 0.27f) * k, Vector3.zero, glass); b.name = "Bulb";
             PropKit.Part(g, PrimitiveType.Cylinder, new Vector3(0f, 0.2f, 0f) * k, new Vector3(0.17f, 0.03f, 0.17f) * k, Vector3.zero, brass);
-            for (int i = 0; i < 4; i++) { if (bitten && i == 1) continue; float a = i * 90f + 45f; var o = Quaternion.Euler(0f, a, 0f) * Vector3.forward; PropKit.Part(g, PrimitiveType.Capsule, (o * 0.165f + Vector3.up * 0.04f) * k, new Vector3(0.028f, 0.15f, 0.028f) * k, bitten && i == 2 ? new Vector3(24f, a, 0f) : Vector3.zero, brass, false); }
+            for (int i = 0; i < 4; i++) { if (bitten && i == 1) continue; float a = i * 90f + 45f; var o = Quaternion.Euler(0f, a, 0f) * Vector3.forward; PropKit.Part(g, PrimitiveType.Capsule, (o * 0.14f + Vector3.up * 0.04f) * k, new Vector3(0.028f, 0.15f, 0.028f) * k, bitten && i == 2 ? new Vector3(24f, a, 0f) : Vector3.zero, brass, false); }
             if (bitten) for (int i = 0; i < 4; i++) PropKit.Part(g, PrimitiveType.Sphere, new Vector3(-0.1f + i * 0.066f, -0.13f + 0.012f * (i % 2), 0.115f) * k, Vector3.one * (0.045f * k), Vector3.zero, dark, false);      // tooth marks, all in a row
             else PropKit.Part(g, PrimitiveType.Sphere, new Vector3(0f, 0.27f, 0f) * k, new Vector3(0.1f, 0.08f, 0.1f) * k, Vector3.zero, dark);
             light = new GameObject("Shine").AddComponent<Light>(); light.transform.SetParent(g, false); light.transform.localPosition = Vector3.up * 0.1f; light.type = LightType.Point; light.shadows = LightShadows.None; light.color = new Color(0.72f, 0.9f, 1f); light.range = 7f; light.intensity = 1.7f; return g;
@@ -93,7 +94,7 @@ namespace LanternCove
         IEnumerator React(Cutscene cs, Puppet p, Vector3 at, Mood m, Gest g, float hold, float tight = 1.05f)
         {
             if (p == null) yield break;
-            p.Look(at); p.Feel(m); if (g != Gest.None) p.Do(g, Mathf.Clamp(hold, 1.1f, 3f), at); framed = null; Close(cs, p, at, tight); yield return cs.Hold(hold);
+            p.Look(at); p.Feel(m); if (g != Gest.None) p.Do(g, Mathf.Clamp(hold, 1.1f, 3f), at); framed = null; if (Seated(p)) Across(cs, p); else Close(cs, p, at, tight); yield return cs.Hold(hold);
         }
         /// Black, everybody off the stage, you somewhere else, and the island there awake.
         IEnumerator Travel(Cutscene cs, Vector3 to, float yaw, float dark = 0.6f)
@@ -176,7 +177,7 @@ namespace LanternCove
 
         float restFor, restT, worldT; UnderWreck wreckSeen; bool wreckWas;
         /// The test menu has jumped: whatever was going on is over.
-        public void UnderReset() { StopAllCoroutines(); asking = false; restFor = 0f; restT = 1.5f; worldT = 0f; wreckSeen = null; NoShark(); DropLamp(); Dread = 0f; if (Cutscene.I != null && Cutscene.I.Blocking) Curtain(Cutscene.I); }
+        public void UnderReset() { StopAllCoroutines(); asking = false; restFor = 0f; restT = 1.5f; worldT = 0f; wreckSeen = null; across = null; NoShark(); RideMusic.Stop(0.3f); DropLamp(); Dread = 0f; if (Cutscene.I != null && Cutscene.I.Blocking) Curtain(Cutscene.I); }
 
         void UnderTick(bool idle)
         {
@@ -278,7 +279,7 @@ namespace LanternCove
                 if (i != 2) PropKit.Part(set, PrimitiveType.Cylinder, new Vector3(x - 0.3f, top + 0.015f, 0.12f), new Vector3(0.32f, 0.012f, 0.32f), Vector3.zero, new Color(0.9f, 0.95f, 0.97f));
             }
             // the pot, and three sprats that are mostly tail
-            PropKit.Part(set, PrimitiveType.Sphere, new Vector3(0.42f, top + 0.17f, -0.22f), new Vector3(0.42f, 0.36f, 0.42f), Vector3.zero, new Color(0.88f, 0.42f, 0.38f)); PropKit.Part(set, PrimitiveType.Sphere, new Vector3(0.42f, top + 0.38f, -0.22f), Vector3.one * 0.08f, Vector3.zero, new Color(0.98f, 0.9f, 0.7f)); PropKit.Part(set, PrimitiveType.Capsule, new Vector3(0.67f, top + 0.2f, -0.22f), new Vector3(0.08f, 0.13f, 0.08f), new Vector3(0f, 0f, -50f), new Color(0.88f, 0.42f, 0.38f));
+            PropKit.Part(set, PrimitiveType.Sphere, new Vector3(-1.3f, top + 0.17f, -0.22f), new Vector3(0.42f, 0.36f, 0.42f), Vector3.zero, new Color(0.88f, 0.42f, 0.38f)); PropKit.Part(set, PrimitiveType.Sphere, new Vector3(-1.3f, top + 0.38f, -0.22f), Vector3.one * 0.08f, Vector3.zero, new Color(0.98f, 0.9f, 0.7f)); PropKit.Part(set, PrimitiveType.Capsule, new Vector3(-1.05f, top + 0.2f, -0.22f), new Vector3(0.08f, 0.13f, 0.08f), new Vector3(0f, 0f, -50f), new Color(0.88f, 0.42f, 0.38f));
             var fish = FishTable.Find(Sprat); if (fish != null && FishingController.I != null) for (int i = 0; i < 3; i++) { var g = FishingController.I.BuildFish(fish); g.transform.SetParent(set, false); g.transform.localPosition = new Vector3(-0.55f + i * 0.2f, top + 0.07f, -0.15f); g.transform.localRotation = Quaternion.Euler(0f, 90f + i * 14f, 78f); }
             return set;
         }
@@ -290,8 +291,8 @@ namespace LanternCove
             var s = Isles.Named("deep"); var into = Dir3(s.Inward); var right = Vector3.Cross(Vector3.up, into); var t = InUnder("table"); var sw = InUnder("switch");
             cs.Begin(); yield return cs.FadeTo(1f, 0.5f, Cutscene.Night); for (int i = 1; i <= 3; i++) { GameLoop.I.Bag.TakeOne(fish); Mark("fish" + i); }
             var y = Enter(cs, t); moved_ = true; UnderWreck.I?.Lamps(0); var set = Supper_(t, right); var m = Cast("Marina"); var o = Cast("Otto"); var f = Cast("Finn"); var box = PropKit.Part(null, PrimitiveType.Cube, Puppet.Ground(t + into * 0.98f + right * 0.95f + Vector3.up) + Vector3.up * 0.19f, new Vector3(0.62f, 0.38f, 0.55f), Vector3.zero, new Color(0.8f, 0.6f, 0.4f)); box.transform.rotation = Quaternion.LookRotation(into);
-            Vector3 Seat(float x) => Puppet.Ground(t + into * 1.02f + right * x + Vector3.up); side = -into; Survey(t, side, 24f); clutter.Clear();
-            o?.At(Seat(-2f), t - into * 6f); m.At(Seat(-0.75f), t - into * 6f); f?.At(box.transform.position + Vector3.up * 0.19f, t - into * 6f, false); y.At(Seat(2.05f), t - into * 6f); var lamp = LampThing(1f, false, out _); Shine(lamp, false); lamp.position = Seat(0.95f) + Vector3.up; if (f != null) Carried.Give(lamp, f);
+            Vector3 Seat(float x) => Puppet.Ground(t + into * 1.02f + right * x + Vector3.up); side = -into; Survey(t, side, 24f); clutter.Clear(); across = -into; tableAt = t;
+            o?.At(Seat(-2.15f), t - into * 6f); m.At(Seat(-0.7f), t - into * 6f); f?.At(box.transform.position + Vector3.up * 0.19f, t - into * 6f, false); y.At(Seat(2.2f), t - into * 6f); var lamp = LampThing(0.8f, false, out _); Shine(lamp, false); lamp.position = t + right * 1.5f + into * 0.1f + Vector3.up * (0.73f + 0.19f);      // First Mate has a place at the table
             foreach (var p in Puppet.All) p.Feel(Mood.Happy).Look(t + Vector3.up * 0.8f); var mid = t + Vector3.up * 0.95f;
             // one long table, like a painting of one, and a cup where nobody sits
             cs.Score("cue_lamps", 0.4f); cs.Look(Cutscene.Tone.Warm); cs.Look(mid - into * 5.6f + Vector3.up * 0.5f, mid + Vector3.up * 0.12f, 42f, into * 0.12f); cs.Lit(null); cs.Blur = 0.25f; cs.Hand = 0.15f; yield return cs.FadeTo(0f, 0.8f); o?.Do(Gest.Belly, 2f); m.Do(Gest.Offer, 1.8f); yield return cs.Hold(2.2f);
@@ -306,25 +307,27 @@ namespace LanternCove
                 L("Finn", "...He's for later.").M(Mood.Shy).To("Marina").C(Cutscene.Cut.Close),
                 L("Marina", "Go on, then, Captain.").M(Mood.Happy).To("Finn").C(Cutscene.Cut.Two));
             // the switch is taller than he is
+            across = null;
             if (f != null)
             {
-                f.At(Puppet.Ground(sw + Flat(t - sw).normalized * 3f + Vector3.up), sw); f.Pinned = false; f.WalkTo(sw + Flat(t - sw).normalized * 0.75f, 2.6f); f.Feel(Mood.Excited); f.Look(sw + Vector3.up * 1.2f); var se = Eye(sw + Vector3.up * 0.8f, Flat(t - sw).normalized + right * 0.7f, 3.6f, 0.4f); cs.Look(se, sw + Vector3.up * 0.75f, 44f); cs.Lit(null); cs.Blur = 0.4f; yield return cs.Hold(1.5f);
+                Carried.Give(lamp, null); f.Let(); lamp.position = Puppet.Ground(sw + Flat(t - sw).normalized * 1.15f - right * 0.75f + Vector3.up) + Vector3.up * 0.19f; lamp.rotation = Quaternion.identity;      // First Mate waits on the ground: it takes both paws
+                f.At(Puppet.Ground(sw + Flat(t - sw).normalized * 3f + Vector3.up), sw); f.Pinned = false; f.WalkTo(sw + Flat(t - sw).normalized * 0.75f, 2.6f); f.Feel(Mood.Excited); f.Look(sw + Vector3.up * 1.2f); var sd = Flat(t - sw).normalized; var mid2 = sw + sd * 0.65f + Vector3.up * 0.85f; var se = Eye(mid2, sd * 0.6f + Vector3.Cross(Vector3.up, sd), 3.1f, 0.25f); cs.Look(se, mid2, 42f); cs.Lit(null); cs.Blur = 0.4f; yield return cs.Hold(1.5f);
                 for (int i = 0; i < 2; i++) { f.Hop(0.4f); f.Do(Gest.Reach, 0.8f, sw + Vector3.up * 1.4f); yield return cs.Hold(0.55f); }
             }
-            AudioHub.Play(AudioHub.Thud, 0.8f, 1.3f); cs.Score(null); AllLook(sw + Vector3.up * 2f); yield return cs.Hold(1.6f);
+            AudioHub.Play(AudioHub.Thud, 0.8f, 1.3f); cs.Score(null); AllLook(sw + Vector3.up * 2f); yield return cs.Hold(1.6f); across = -into;
             if (o != null) { yield return Talk(cs, L("Otto", "Well. That's that, then. Pass the...").M(Mood.Calm).To("Marina").C(Cutscene.Cut.Close)); }
             // and then: a cough, a hum, and one lamp
-            Cutscene.Sfx("sfx_spark", 0.6f); Cutscene.Sfx("sfx_hum", 0.5f); yield return cs.Hold(0.4f); Cutscene.Sfx("sfx_lampon", 0.8f, 1f, AudioHub.Ding); UnderWreck.I?.Lamps(1); Shine(lamp, true); if (UnderWreck.I != null) UnderWreck.I.Hum = 0.3f;
+            Cutscene.Sfx("sfx_spark", 0.6f); Cutscene.Sfx("sfx_hum", 0.5f); yield return cs.Hold(0.4f); Cutscene.Sfx("sfx_lampon", 0.8f, 1f, AudioHub.Ding); across = null; UnderWreck.I?.Lamps(1); Shine(lamp, true); if (UnderWreck.I != null) UnderWreck.I.Hum = 0.3f;
             if (f != null) { f.Feel(Mood.Excited); f.Look(lamp); Single(cs, f, t, 0.62f, 30f, 20f); cs.Lit(() => lamp != null ? lamp.position : t, 1.4f, new Color(0.75f, 0.92f, 1f)); f.Do(Gest.Gasp, 1.6f); yield return cs.Hold(1.9f); }
             yield return LampsGoOn(cs, t, into, right);
             // each of them, in a light they have never seen each other in
-            foreach (var p in Puppet.All) p.Feel(Mood.Happy).Look(s.Centre3 + Vector3.up * 16f); m.At(Seat(-0.75f), t - into * 6f); y.At(Seat(0.5f), t - into * 6f);
+            foreach (var p in Puppet.All) p.Feel(Mood.Happy).Look(s.Centre3 + Vector3.up * 16f); m.At(Seat(-0.7f), t - into * 6f); y.At(Seat(2.2f), t - into * 6f); across = -into;
             yield return React(cs, m, m.Face - into * 5f + Vector3.up * 3f, Mood.Calm, Gest.None, 1.6f); partner = "Marina";
             yield return Talk(cs, L("Marina", "Nine years, and I never knew the roof was green.").M(Mood.Happy).To("You").C(Cutscene.Cut.Keep));
             if (o != null) { yield return Talk(cs, L("Otto", "...All right. They're nice.").M(Mood.Happy).To("Marina").C(Cutscene.Cut.Close), L("Otto", "They still hum.").M(Mood.Calm).To("Marina").C(Cutscene.Cut.Keep)); }
-            y.Feel(Mood.Proud).Look(s.Centre3 + Vector3.up * 14f); Hero(cs, y, y.Face - into * 6f); yield return cs.Hold(1.6f); Mark("lampson"); SaveGame.Save();
-            yield return FishLeave(cs, s, t, into, right, y, f, m);
-            Destroy(box); yield return FortyOne(cs, s, t, into, right, y, m, o, f, lamp); if (set != null) Destroy(set.gameObject);
+            y.At(Seat(2.2f), t - into * 6f); y.Feel(Mood.Proud).Look(t - into * 14f + Vector3.up * 5f); Across(cs, y); yield return cs.Hold(1.6f); Mark("lampson"); SaveGame.Save();
+            if (f != null) f.At(box.transform.position + Vector3.up * 0.19f, t - into * 6f, false); yield return FishLeave(cs, s, t, into, right, y, f, m);
+            yield return FortyOne(cs, s, t, into, right, y, m, o, f, lamp); across = null; Destroy(box); if (set != null) Destroy(set.gameObject);
             if (lamp != null) Destroy(lamp.gameObject); yield return AttackFilm(cs);
         }
 
@@ -352,30 +355,30 @@ namespace LanternCove
         {
             var at = s.Centre3 - into * (s.Film + 7f) + Vector3.up * 11f; var sprats = Shoal.Make(false, 26, at + right * 14f, at, t + Vector3.up * 3f, 4.6f, 2.1f); y.Look(at); if (f != null) f.Look(at);
             cs.Look(at + into * 13f - right * 3f + Vector3.down * 1.5f, at, 46f, into * -0.2f); cs.Lit(null); cs.Blur = 0f; yield return cs.Hold(3.2f);
-            if (f != null) { f.At(Puppet.Ground(y.Feet - right * 1.3f - into * 0.5f + Vector3.up), at); f.Look(at); f.Do(Gest.Wave, 2f); Two(cs, f, y, 1.8f); yield return cs.Hold(1.4f); }
+            if (f != null) { f.Look(at); f.Do(Gest.Wave, 2f); if (Seated(f)) Across(cs, f, y); else Two(cs, f, y, 1.8f); yield return cs.Hold(1.4f); }
             cs.Look(at + into * 11f - right * 2f + Vector3.down * 1.5f, at, 42f); cs.Lit(null); sprats.Turn(at - into * 40f + right * 6f); yield return cs.Hold(1.7f); sprats.Leave(-into + right * 0.2f + Vector3.up * 0.15f); yield return cs.Hold(2.4f);
             if (f != null) { partner = "Finn"; framed = null; yield return Talk(cs, L("Finn", "Where are they all going?").M(Mood.Calm).To("Marina").C(Cutscene.Cut.Close), L("Marina", "Bed, I expect.").M(Mood.Calm).To("Finn").C(Cutscene.Cut.Close)); }
-            y.Feel(Mood.Worried); Close(cs, y, at, 1.05f); yield return cs.Hold(1.5f);
+            y.Feel(Mood.Worried); y.Look(at); if (Seated(y)) Across(cs, y); else Close(cs, y, at, 1.05f); yield return cs.Hold(1.5f);
         }
 
         /// Otto counts.
         IEnumerator FortyOne(Cutscene cs, Isle s, Vector3 t, Vector3 into, Vector3 right, Puppet y, Puppet m, Puppet o, Puppet f, Transform lamp)
         {
-            var at = s.Centre3 - into * (s.Film + 9f) + right * 11f + Vector3.up * 8f; at.y = Mathf.Max(at.y, Island.Height(at.x, at.z) + 4f); cs.Score(null);
+            var at = s.Centre3 - into * (s.Film + 9f) + right * 11f + Vector3.up * 8f; at.y = Mathf.Max(at.y, Island.Height(at.x, at.z) + 4f); cs.Score(null); if (f != null && lamp != null) lamp.position = t + right * 1.5f + into * 0.1f + Vector3.up * 0.92f;
             var glint = PropKit.Part(null, PrimitiveType.Sphere, at, Vector3.one * 0.9f, Vector3.zero, new Color(0.9f, 1f, 0.92f), false).transform;
             if (o != null)
             {
-                o.At(Puppet.Ground(t - into * 1.4f - right * 0.6f + Vector3.up), at); foreach (var p in Puppet.All) if (p != o) p.Look(o); partner = "Marina"; framed = null; side = right; Medium(cs, o, at); o.Look(t + into * 9f); yield return cs.Hold(0.5f);
+                o.At(Puppet.Ground(t - into * 1.5f - right * 2.9f + Vector3.up), at); foreach (var p in Puppet.All) if (p != o) p.Look(o); partner = "Marina"; framed = null; side = right; o.Turn(o.Feet + into * 5f); o.Look(t + into * 9f + right * 3f + Vector3.up * 3f); cs.Look(o.Face + into * 2.5f - right * 0.7f + Vector3.up * 0.15f, o.Face - Vector3.up * 0.1f, 38f, into * -0.08f); cs.Lit(null); cs.Focus = o.Face; cs.Blur = 0.3f; yield return cs.Hold(0.5f);
                 yield return Talk(cs, L("Otto", "Thirty-eight. Thirty-nine. Forty. They're all on, even the one by the privy.").M(Mood.Happy).To("Marina").C(Cutscene.Cut.Keep));
                 o.Look(at); Single(cs, o, at, 1.05f, 30f, 38f); yield return cs.Say(L("Otto", "Forty-one.")); o.Feel(Mood.Worried); yield return cs.Hold(1.3f);
                 yield return Talk(cs, L("Otto", "...We've only got forty.").M(Mood.Worried).To("Marina").C(Cutscene.Cut.Close));
             }
             if (UnderWreck.I != null) UnderWreck.I.Hum = 1f; Cutscene.Sfx("sfx_hum", 0.7f, 0.8f);
             // a light that is not a lamp
-            cs.Look(Cutscene.Tone.Cold); cs.Look(at + into * 26f + Vector3.down * 3f, at, 26f); cs.Lit(null); cs.Blur = 0f; cs.Hand = 0.2f; yield return cs.Hold(2f);
+            cs.Look(Cutscene.Tone.Cold); cs.Look(at + into * 26f + Vector3.down * 3f, at, 26f); cs.Lit(null); cs.Blur = 0f; cs.Hand = 0.2f; RideMusic.Play(true); RideMusic.Phase = 5; yield return cs.Hold(2f);
             glint.gameObject.SetActive(false); Vector3 By(float beyond, float across, float up) { var p = at - into * beyond + right * across + Vector3.up * up; p.y = Mathf.Max(p.y, Island.Height(p.x, p.z) + 3.6f); return p; } var k = Him(By(20f, 52f, 3f), By(23f, 26f, 2f), false);      // from the side, outside the picture
             StartCoroutine(Course(k, 5f, 1.6f, By(23f, 26f, 2f), By(16f, 6f, 1f), at - into * 3f)); yield return cs.Hold(1.7f); Destroy(glint.gameObject);
-            k?.Stare(y.Face); Cutscene.Sfx("sfx_shark", 0.4f, 0.8f); cs.Move(at + into * 9f + right * 3f + Vector3.down * 1.5f, at, 40f, 2.6f); yield return cs.Hold(3.5f);
+            RideMusic.Phase = 0; k?.Stare(y.Face); Cutscene.Sfx("sfx_shark", 0.4f, 0.8f); cs.Move(at + into * 9f + right * 3f + Vector3.down * 1.5f, at, 40f, 2.6f); yield return cs.Hold(3.5f);
             Dread = 1f; foreach (var p in Puppet.All) p.Feel(Mood.Worried).Look(at); if (o != null) { Two(cs, o, m, 1.6f); yield return cs.Hold(0.6f); }
             partner = "Otto"; framed = null; yield return Talk(cs, L("Otto", "Oh no. Oh no, no. It's the Landlord.").M(Mood.Worried).To("Marina").C(Cutscene.Cut.Close), L("You", "The who?").M(Mood.Worried).C(Cutscene.Cut.Close));
             yield return Talk(cs, L("Marina", "He's a shark. He comes round, he takes what he likes, and you never get it back.").M(Mood.Stern).To("You").C(Cutscene.Cut.Close));
@@ -395,21 +398,22 @@ namespace LanternCove
         {
             var s = Isles.Named("deep"); var into = Dir3(s.Inward); var right = Vector3.Cross(Vector3.up, into); var t = InUnder("table"); var film = InUnder("film"); var bell = InUnder("bell"); var c = s.Centre3;
             var y = You ?? Enter(cs, c); if (y == null) y = Enter(cs, c); moved_ = true; UnderWreck.I?.Lamps(UnderLamps); Vector3 Round(float a, float r, float up) => c + Quaternion.Euler(0f, a, 0f) * -into * r + Vector3.up * up;
-            Vector3 P(float ahead, float across) => Puppet.Ground(t + into * ahead + right * across + Vector3.up); var m = Put("Marina", P(-0.8f, -1f), film, Mood.Worried); var o = Put("Otto", P(-0.2f, 0.4f), film, Mood.Worried); var f = Put("Finn", P(-1.4f, 0.1f), film, Mood.Worried); y.At(P(-1.6f, 1.5f), film); y.Feel(Mood.Worried); side = right; Survey(t, side, 26f);
-            var lamp = LampThing(1f, false, out _); lamp.position = P(-1.4f, 0.1f) + Vector3.up; if (f != null) Carried.Give(lamp, f); if (cs.Fade > 0.5f) StartCoroutine(cs.FadeTo(0f, 0.5f));
-            cs.Score("cue_landlord", 0.9f); cs.Look(Cutscene.Tone.Cold); Dread = 1f; float R = s.Film + 8f; var k = Him(Round(-62f, R, 9f), Round(-50f, R, 9f), false);
+            Vector3 P(float ahead, float across) => Puppet.Ground(t + into * (ahead - 1.3f) + right * across + Vector3.up); /* before the table, not on it */ var m = Put("Marina", P(-0.8f, -1f), film, Mood.Worried); var o = Put("Otto", P(-0.2f, 0.4f), film, Mood.Worried); var f = Put("Finn", P(-1.4f, 0.1f), film, Mood.Worried); y.At(P(-2.5f, -2.3f), film); y.Feel(Mood.Worried); side = right;      /* on the far side: the camera stands to the right */ Survey(t, side, 26f);
+            var lamp = LampThing(0.8f, false, out _); lamp.position = P(-1.4f, 0.1f) + Vector3.up; if (f != null) Carried.Give(lamp, f); if (cs.Fade > 0.5f) StartCoroutine(cs.FadeTo(0f, 0.5f));
+            cs.Score(null); RideMusic.Play(true); RideMusic.Phase = 0; cs.Look(Cutscene.Tone.Cold); Dread = 1f; float R = s.Film + 8f; var k = Him(Round(-62f, R, 9f), Round(-50f, R, 9f), false);
             // he goes round once, slowly, the way you look at a house you mean to buy
-            cs.Look(t + into * 5f + Vector3.up * 0.7f, Round(-40f, R, 9f), 62f); cs.Lit(null); cs.Blur = 0f; cs.Hand = 0.3f;
-            for (float a = 0f; a < 1f; a += Time.deltaTime / 6.4f) { var h = Round(Mathf.Lerp(-62f, 40f, a), R, 9f + Mathf.Sin(a * 5f)); k?.Glide(h); if (k != null) k.Stare(t); foreach (var p in Puppet.All) p.Look(h); cs.Drive(t + into * 5.5f + Vector3.up * Mathf.Lerp(0.8f, 0.5f, a), Vector3.Lerp(t + Vector3.up * 3f, h, 0.72f), 60f); yield return null; }
+            cs.Look(t + into * 5f + Vector3.up * 1.5f, Round(-40f, R, 9f), 62f); cs.Lit(null); cs.Blur = 0f; cs.Hand = 0.3f;
+            for (float a = 0f; a < 1f; a += Time.deltaTime / 6.4f) { var h = Round(Mathf.Lerp(-62f, 40f, a), R, 9f + Mathf.Sin(a * 5f)); k?.Glide(h); if (k != null) k.Stare(t); foreach (var p in Puppet.All) p.Look(h); cs.Drive(t + into * 5.5f + Vector3.up * Mathf.Lerp(1.6f, 1.3f, a), Vector3.Lerp(t + Vector3.up * 3f, h, 0.72f), 60f); yield return null; }
             if (m != null) { framed = null; yield return Talk(cs, L("Marina", "Nobody move. Sometimes he only looks.").M(Mood.Worried).G(Gest.Secret).To("Finn").C(Cutscene.Cut.Close)); }
             // the lamp nearest the skin of the air. It hums
             var bite = film + Vector3.up * 2.4f; cs.Look(film + into * 6.5f + right * 3.4f + Vector3.up * 1.2f, bite, 48f); cs.Lit(null); cs.Hand = 0.15f;
             // a wide turn out there, and then straight at you
             if (k != null) { k.Place(bite - into * 42f - right * 58f + Vector3.up * 10f, bite - into * 34f - right * 20f + Vector3.up * 7f); StartCoroutine(Course(k, 3f, 0.55f, bite - into * 34f - right * 20f + Vector3.up * 7f, bite - into * 16f - right * 1.5f + Vector3.up * 1.8f, bite - into * 1.5f)); for (float a = 0f; a < 3f; a += Time.deltaTime) { k.Maw = Mathf.InverseLerp(2.5f, 2.9f, a); yield return null; } k.Bite(); } else yield return cs.Hold(1.2f);
-            Cutscene.Sfx("sfx_bite", 1f, 1f, AudioHub.Thud); Cutscene.Sfx("sfx_tear", 1f, 1f, AudioHub.Splash); PlayerController.Shake(1f); cs.Jolt(0.9f); UnderWreck.I?.Tear(bite); foreach (var p in Puppet.All) p.Do(Gest.Cover, 2f); yield return cs.Hold(1.1f);
+            RideMusic.Phase = 1; Cutscene.Sfx("sfx_bite", 1f, 1f, AudioHub.Thud); Cutscene.Sfx("sfx_tear", 1f, 1f, AudioHub.Splash); PlayerController.Shake(1f); cs.Jolt(0.9f); UnderWreck.I?.Tear(bite); foreach (var p in Puppet.All) p.Do(Gest.Cover, 2f); yield return cs.Hold(1.1f);
             // the sea comes in
-            Cutscene.Sfx("sfx_flood", 1f, 1f, AudioHub.Waves); cs.Look(t + into * 3f - right * 5f + Vector3.up * 1.1f, film + Vector3.up * 5f, 56f, into * 0.5f); cs.Hand = 0.7f; for (int i = 0; i < 7; i++) { FxLibrary.Water(film + into * (i * 1.1f) + Random.insideUnitSphere * 2f, 34); PlayerController.Shake(0.25f); yield return cs.Hold(0.24f); }
-            // three times over the roofs
+            Cutscene.Sfx("sfx_flood", 1f, 1f, AudioHub.Waves); cs.Look(t + into * 3f - right * 5f + Vector3.up * 1.8f, film + Vector3.up * 5f, 56f, into * 0.5f); cs.Hand = 0.7f; for (int i = 0; i < 7; i++) { FxLibrary.Water(film + into * (i * 1.1f) + Random.insideUnitSphere * 2f, 34); PlayerController.Shake(0.25f); yield return cs.Hold(0.24f); }
+            // three times over the roofs, and the sea with him (SeaSleeve)
+            if (o != null) { framed = null; yield return Talk(cs, L("Otto", "He's bringing the sea in with him!").M(Mood.Worried).To("Marina").C(Cutscene.Cut.Close)); } RideMusic.Phase = 3;
             var town = s.World(s.village + new Vector2(-7.2f, 3.2f)); var shop = OnGround(new Vector3(town.x, 0f, town.y)); town = s.World(s.village + new Vector2(15.5f, -3.5f)); var pot = OnGround(new Vector3(town.x, 0f, town.y)); town = s.World(-3f, 30f); var ship = OnGround(new Vector3(town.x, 0f, town.y));
             foreach (var (what, over, high, a0, a1, sec) in new[] { ("shop", shop, 4.2f, -20f, 150f, 2.7f), ("teapot", pot, 4.6f, 165f, 40f, 2.5f), ("ship", ship, 8.5f, 40f, -130f, 3f) })
             {
@@ -422,15 +426,17 @@ namespace LanternCove
                 });
                 // and after each of them: who it belonged to
                 if (what == "shop" && m != null) { m.At(P(-0.8f, -1f), shop); yield return React(cs, m, shop + Vector3.up * 3f, Mood.Sad, Gest.Gasp, 1.1f); m.Look(t + Vector3.up * 0.8f); m.Do(Gest.Reach, 1.2f, t + Vector3.up * 0.8f); Medium(cs, m, t); yield return cs.Hold(0.9f); }      // the two cups go into her apron
-                if (what == "ship" && f != null) { framed = null; yield return React(cs, f, ship + Vector3.up * 6f, Mood.Sad, Gest.Gasp, 0.8f); yield return Talk(cs, L("Finn", "My SHIP!").M(Mood.Sad).To("Otto").C(Cutscene.Cut.Close)); }
+                if (what == "ship" && f != null) { framed = null; f.At(P(-2.1f, 2.1f), ship); yield return React(cs, f, ship + Vector3.up * 6f, Mood.Sad, Gest.Gasp, 0.8f); yield return Talk(cs, L("Finn", "My SHIP!").M(Mood.Sad).To("Otto").C(Cutscene.Cut.Close)); }
             }
             if (o != null) { framed = null; yield return Talk(cs, L("Otto", "My bell! Everybody in my bell! NOW!").M(Mood.Stern).G(Gest.Point, bell + Vector3.up)); }
             // they run one way
-            var way = Flat(bell - t).normalized; foreach (var (p, i) in new[] { (o, 0), (m, 1), (f, 2) }) if (p != null) { p.At(Puppet.Ground(t + way * (3f - i * 1.3f) + right * (i - 1f) * 0.9f + Vector3.up), bell); p.WalkTo(bell, 3.6f); p.Look(bell); p.Dash = 1f; }
-            if (lamp != null) { var c0 = lamp.GetComponent<Carried>(); if (c0 != null) Destroy(c0); lamp.position = Puppet.Ground(t + way * 1.2f + Vector3.up) + Vector3.up * 0.24f; lamp.rotation = Quaternion.Euler(0f, 0f, 78f); }
-            cs.Look(t - way * 3.4f + Vector3.up * 0.5f, t + way * 5f + Vector3.up * 0.9f, 52f); cs.Lit(null); cs.Hand = 0.8f; cs.Blur = 0.2f; yield return cs.Hold(1.7f); foreach (var p in Puppet.All) if (p != y) p.Dash = 0f;
-            if (f != null) { f.Turn(lamp.position); yield return React(cs, f, lamp.position, Mood.Sad, Gest.Reach, 0.9f); framed = null; yield return Talk(cs, L("Finn", "First Mate!").M(Mood.Sad).To("Otto").C(Cutscene.Cut.Keep)); if (o != null) { o.Do(Gest.Beckon, 1.4f); } }
+            RideMusic.Phase = 1;
+            var way = Flat(bell - t).normalized; foreach (var (p, i) in new[] { (o, 0), (m, 1), (f, 2) }) if (p != null) { var off = Vector3.Cross(Vector3.up, way) * ((i - 1f) * 1.15f); p.At(Puppet.Ground(t + way * (4.7f - i * 1.3f) + off + Vector3.up), bell); p.WalkTo(i == 2 ? t + way * 4.4f + off : bell + off, i == 2 ? 1.9f : 3.6f); p.Look(bell); p.Dash = 1f; }
+            if (lamp != null) { var c0 = lamp.GetComponent<Carried>(); if (c0 != null) Destroy(c0); lamp.position = Puppet.Ground(t + way * 1.35f + Vector3.up) + Vector3.up * 0.24f; lamp.rotation = Quaternion.Euler(0f, 0f, 78f); }
+            cs.Look(t + way * 0.75f + Vector3.Cross(Vector3.up, way) * 1.3f + Vector3.up * 0.75f, t + way * 6f + Vector3.up * 0.9f, 52f); cs.Lit(null); cs.Hand = 0.8f; cs.Blur = 0.2f; yield return cs.Hold(1.7f); foreach (var p in Puppet.All) if (p != y) p.Dash = 0f;
+            if (f != null) { f.Turn(lamp.position); f.Look(lamp.position); f.Feel(Mood.Sad); f.Do(Gest.Reach, 1.4f, lamp.position); var back = Flat(lamp.position - f.Feet).normalized; cs.Look(f.Face + back * 2.1f + Vector3.Cross(Vector3.up, back) * 0.5f + Vector3.up * 0.1f, f.Face, 40f, back * -0.1f); cs.Lit(null); cs.Focus = f.Face; yield return cs.Hold(0.9f); framed = null; yield return Talk(cs, L("Finn", "First Mate!").M(Mood.Sad).To("Otto").C(Cutscene.Cut.Keep)); f.WalkTo(bell + Vector3.Cross(Vector3.up, way) * 1.15f, 3.6f); f.Look(bell); if (o != null) { o.Do(Gest.Beckon, 1.4f); } }
             // and you look at the bell, and at him, and at what you have in your paws
+            RideMusic.Phase = 5;
             y.At(P(-2.4f, 0.4f), film); y.Feel(Mood.Worried).Look(bell); Close(cs, y, film, 1.05f); yield return cs.Hold(0.9f); y.Look(film + Vector3.up * 8f); yield return cs.Hold(1f); y.Feel(Mood.Stern).Do(Gest.LookDown, 1f); yield return cs.Hold(1f);
             partner = "Marina"; framed = null; yield return Talk(cs, L("Marina", "What are you DOING?").M(Mood.Worried).To("You").C(Cutscene.Cut.Close), L("You", "The only thing I'm good at.").M(Mood.Proud).To("Marina").C(Cutscene.Cut.Close));
             Hero(cs, y, film); cs.Hand = 0.4f; y.WalkTo(y.Feet - into * 3.5f, 1.9f); yield return cs.Hold(1.5f);
@@ -459,7 +465,7 @@ namespace LanternCove
             // he comes to have a look at who that was. One long breath
             var nose = land + way * 5.4f + Vector3.up * 1.6f; var k = Him(land + way * 36f + Vector3.up * 8f, land + Vector3.up * 3f, false); cs.Look(Cutscene.Tone.Cold); cs.Look(y.Face - way * 1.5f + side * 0.9f + Vector3.up * 0.35f, nose, 46f); cs.Lit(null); cs.Hand = 0.12f; cs.Blur = 0.4f;
             if (k != null) y.Look(nose); StartCoroutine(Course(k, 4.2f, 1.75f, land + way * 18f + Vector3.up * 4.4f, nose)); yield return cs.FadeTo(0f, 0.8f); Cutscene.Sfx("sfx_heart", 0.5f); yield return cs.Hold(2.2f); k?.Stare(y.Face); Cutscene.Sfx("sfx_heart", 0.7f); yield return cs.Hold(1.6f);
-            y.Do(Gest.None); Close(cs, y, nose, 1.35f); y.Look(nose); yield return cs.Hold(2.4f);
+            RideMusic.Play(true); RideMusic.Phase = 4; y.Do(Gest.None); Close(cs, y, nose, 1.35f); y.Look(nose); yield return cs.Hold(2.4f);
             // Finn's lamp lies between you, still humming. He takes that. He doesn't want anything else
             var lamp = LampThing(1f, false, out _); lamp.position = Puppet.Ground(land + way * 2.3f - side * 0.7f + Vector3.up) + Vector3.up * 0.22f; lamp.rotation = Quaternion.Euler(0f, 20f, 74f); Cutscene.Sfx("sfx_hum", 0.5f); cs.Look(lamp.position - way * 1.1f + side * 1.6f + Vector3.up * 0.5f, lamp.position + way * 0.9f + Vector3.up * 0.4f, 42f); cs.Focus = lamp.position; yield return cs.Hold(1.5f);
             if (k != null) { k.Maw = 0.7f; for (float a = 0f; a < 1.1f; a += Time.deltaTime) { k.Glide(Vector3.Lerp(nose, lamp.position + way * 0.5f + Vector3.up * 0.9f, a / 1.1f)); yield return null; } k.Bite(); }
@@ -470,7 +476,7 @@ namespace LanternCove
             Vector3 By(float ahead, float across, float up) => land + way * ahead + side * across + Vector3.up * up;
             StartCoroutine(Course(k, 9.5f, 0.35f, By(-1f, -3.8f, 5f), By(0.5f, -10f, 7f), By(8f, -12.5f, 8f), By(20f, -9f, 9f), By(42f, -3f, 12f), By(68f, 0f, 17f), By(94f, 2f, 21f))); 
             Vector3 stand = y.Face - way * 3f + side * 1f + Vector3.up * 0.6f, see = land + way * 20f + Vector3.up * 5f; for (float a = 0f; a < 8.6f; a += Time.deltaTime) { if (k != null) see = Vector3.Lerp(see, stand + (k.Head - stand).normalized * 20f, 1f - Mathf.Exp(-2.6f * Time.deltaTime)); cs.Drive(stand, see, 50f); yield return null; }      // your eyes stay on him
-            Dread = 0f;
+            Dread = 0f; RideMusic.Stop(1.2f);
             // cue_lost begins where he ends: water dripping, nothing else
             cs.Score("cue_lost", 0.6f); cs.Look(Cutscene.Tone.Sad); var line = new GameObject("SnappedLine").transform; for (int i = 0; i < 9; i++) PropKit.Part(line, PrimitiveType.Capsule, y.Feet + way * (0.55f + i * 0.13f) + side * Mathf.Sin(i * 1.3f) * 0.16f + Vector3.up * 0.03f, new Vector3(0.018f, 0.085f, 0.018f), new Vector3(90f, YawAt(Vector3.zero, way) + Mathf.Cos(i * 1.3f) * 50f, 0f), new Color(0.95f, 0.95f, 0.9f), false);
             y.Feel(Mood.Sad); y.Do(Gest.LookDown, 5f); cs.Look(y.Feet + way * 2.6f + side * 0.7f + Vector3.up * 0.35f, y.Feet + way * 0.6f + Vector3.up * 0.42f, 44f); cs.Lit(null); NoShark(); cs.Focus = y.Feet + way * 0.9f; for (int i = 0; i < 4; i++) { AudioHub.Play(AudioHub.Plop, 0.25f, 0.8f + 0.1f * (i % 3)); yield return cs.Hold(0.85f); }

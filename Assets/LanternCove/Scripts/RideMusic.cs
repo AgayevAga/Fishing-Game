@@ -6,6 +6,7 @@ namespace LanternCove
     /// layers of one loop that run together, ride_shark_1..5, and Phase says which of them you hear:
     /// 0 black water, he comes and you get on; 1 he bucks; 2 along the city's glass; 3 the climb; 4 no air left, only a heart and a hum; 5 almost nothing: before he comes, and while he lies on his back;
     /// 6 the same heart from far away: those who wait. After the last ride it goes on into the film, which stops it (Chapter.Surface).
+    /// It is his music everywhere: in Under it comes with him too (Chapter.Under, FishingController.Shark).
     /// It fades, never jumps, and stops by itself when the ride is over.
     public class RideMusic : MonoBehaviour
     {
@@ -41,7 +42,7 @@ namespace LanternCove
         {
             if (!on) return;
             var loop = GameLoop.I; float dt = Time.unscaledDeltaTime, sum = 0f; int p = Mathf.Clamp(Phase, 0, 6); var film = Cutscene.I;
-            lone = SharkRide.On || film != null && film.Blocking ? 0f : lone + dt; if (lone > 4f && want) Stop(2f);      // nobody left whom it belongs to
+            lone = SharkRide.On || FishingController.I != null && FishingController.I.Sharking || film != null && film.Blocking ? 0f : lone + dt; if (lone > 4f && want) Stop(2f);      // nobody left whom it belongs to
             float all = (Soundscape.I != null ? Mathf.Clamp01(Soundscape.I.musicVolume / 0.3f) : 1f) * (loop != null && (loop.State == RunState.Running || loop.State == RunState.Cutscene) ? 0.9f : 0.25f) * (film != null && film.Skipping ? 0f : 1f);
             for (int i = 0; i < 5; i++)
             {

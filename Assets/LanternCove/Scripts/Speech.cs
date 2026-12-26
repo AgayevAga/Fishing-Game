@@ -53,14 +53,14 @@ namespace LanternCove
         // -------------------------------------------------------- recorded lines (Resources/Voice/Lines, made by ArtSource/voices)
 
         class Take { public string file, who; public float seconds; public int letters; public float[] at, strength; }
-        static Dictionary<string, Take> takes; static readonly Dictionary<string, List<Take>> byWho = new Dictionary<string, List<Take>>();
-        static Take lastTake; AudioSource lips;
+        static Dictionary<string, Take> takes; 
+        AudioSource lips;
 
         static string Key(string who, string text) { int cut = text.IndexOf("  ("); if (cut > 0) text = text.Substring(0, cut); /* the coins are for reading */ uint h = 2166136261; foreach (char c in who + "|" + text) h = (h ^ c) * 16777619; return h.ToString("x8"); }
 
         static void ReadTakes()
         {
-            takes = new Dictionary<string, Take>(); byWho.Clear();
+            takes = new Dictionary<string, Take>();
             var list = Resources.Load<TextAsset>("Voice/Lines/lines"); if (list == null) return;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             foreach (var row in list.text.Split('\n'))
@@ -69,25 +69,20 @@ namespace LanternCove
                 var beats = f[4].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var t = new Take { file = f[0], who = f[1], seconds = float.Parse(f[2], inv), letters = int.Parse(f[3]), at = new float[beats.Length], strength = new float[beats.Length] };
                 for (int i = 0; i < beats.Length; i++) { var b = beats[i].Split(':'); t.at[i] = float.Parse(b[0], inv); t.strength[i] = float.Parse(b[1], inv); }
-                takes[t.file] = t; if (!byWho.TryGetValue(t.who, out var l)) byWho[t.who] = l = new List<Take>(); l.Add(t);
+                takes[t.file] = t;
             }
         }
 
-        /// The recording of this line. A line that has none (new, or with a price in it) borrows one about as long from the same person.
+        /// The recording of this line. A line that has none is spoken syllable by syllable: never somebody's other line, you hear that it says something else.
         static Take Recording(string who, string text)
         {
             if (takes == null || takes.Count == 0) ReadTakes();
-            if (takes.TryGetValue(Key(who, text), out var t)) return t;
-            if (!byWho.TryGetValue(who, out var l)) return null;
-            Take best = null; float worst = 1e9f;
-            foreach (var k in l) { float d = Mathf.Abs(k.letters - text.Length) + (k == lastTake ? 40f : 0f) + UnityEngine.Random.value * 6f; if (d < worst) { worst = d; best = k; } }
-            return best;
+            return takes.TryGetValue(Key(who, text), out var t) ? t : null;
         }
 
         void Perform(Take t)
         {
             var clip = Resources.Load<AudioClip>("Voice/Lines/" + t.file); if (clip == null) return;
-            lastTake = t;
             if (lips == null) { lips = gameObject.AddComponent<AudioSource>(); lips.playOnAwake = false; lips.spatialBlend = 0f; }
             lips.clip = clip; lips.pitch = 1f; Place(); lips.Play();
             for (int i = 0; i < t.at.Length; i++) beats.Add(new Beat { at = t.at[i], strength = t.strength[i] });

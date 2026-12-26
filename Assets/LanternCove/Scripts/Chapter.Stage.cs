@@ -117,10 +117,35 @@ namespace LanternCove
             return s;
         }
 
+        /// How much room somebody takes: a hat is wider than a head.
+        static float Room(Puppet p) => (p.who == "You" || p.who == "Barnaby" ? 0.58f : 0.45f) * p.size;
+        /// Down here people are put next to each other from many places. At every cut, before the camera is set: nobody stands inside somebody else, or inside what he carries.
+        static void Apart()
+        {
+            if (!Isles.Here.sunk) return; var load = FindObjectsByType<Carried>(FindObjectsSortMode.None); bool Free(Puppet p) => !p.Pinned && !p.Sitting && !p.Walking && p.GetComponent<Rider>() == null;
+            float Load(Puppet p, Vector3 way) { foreach (var c in load) if (c.by == p && Vector3.Dot(p.Front, way) > 0.35f) return 0.2f; return 0f; }
+            for (int again = 0; again < 3; again++)
+            {
+                bool all = true;
+                foreach (var a in Puppet.All) foreach (var b in Puppet.All)
+                {
+                    if (string.CompareOrdinal(a.who, b.who) >= 0 || Mathf.Abs(a.Feet.y - b.Feet.y) > 0.9f) continue; var stay = a.who == "You" || !Free(a) ? a : b; var go = stay == a ? b : a; if (!Free(go)) { (stay, go) = (go, stay); if (!Free(go)) continue; }
+                    var d = Flat(go.Feet - stay.Feet); float far = d.magnitude; d = far > 0.05f ? d / far : stay.Front; float need = Room(a) + Room(b) + 0.1f + Load(stay, d) + Load(go, -d); if (far >= need - 0.01f) continue; all = false; var look = go.Feet + go.Front * 3f; var best = go.Feet; float score = 99f;
+                    for (int i = 0; i < 13; i++)
+                    {
+                        float turn = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 20f; var p = Puppet.Ground(stay.Feet + Quaternion.Euler(0f, turn, 0f) * d * need); float s = Mathf.Abs(turn) / 60f; if (Mathf.Abs(p.y - stay.Feet.y) > 0.35f) s += 6f; if (Physics.CheckSphere(p + Vector3.up * 0.75f, 0.32f, ~0, QueryTriggerInteraction.Ignore) && Blocked(p + Vector3.up * 0.75f)) s += 5f;
+                        foreach (var o in Puppet.All) if (o != go && o != stay && Flat(o.Feet - p).magnitude < Room(o) + Room(go)) s += 3f; if (s < score) { score = s; best = p; }
+                    }
+                    go.At(best, look, false);
+                }
+                if (all) return;
+            }
+        }
+
         /// One person. half: metres from the middle of the picture to its top (0.9 is head and shoulders).
         static bool Single(Cutscene cs, Puppet p, Vector3 towards, float half, float lens, float turn = 24f, float up = 0.05f)
         {
-            var f = p.Face; var line = Flat(towards - f); line = line.sqrMagnitude > 0.01f ? line.normalized : p.Front;
+            Apart(); var f = p.Face; var line = Flat(towards - f); line = line.sqrMagnitude > 0.01f ? line.normalized : p.Front;
             float s = Mathf.Sign(Vector3.Dot(Vector3.Cross(Vector3.up, line), side)); if (s == 0f) s = 1f;
             float far = half / Mathf.Tan(lens * 0.5f * Mathf.Deg2Rad), best = 99f, bestFar = far; Vector3 eye = f + line * far;
             for (int i = 0; i < 25; i++)
@@ -150,7 +175,7 @@ namespace LanternCove
         /// Over a's shoulder, at b.
         static bool Over(Cutscene cs, Puppet a, Puppet b)
         {
-            var d = Flat(b.Face - a.Face); float gap = d.magnitude; d.Normalize(); var r = Vector3.Cross(Vector3.up, d); float s = Mathf.Sign(Vector3.Dot(r, side));
+            Apart(); var d = Flat(b.Face - a.Face); float gap = d.magnitude; d.Normalize(); var r = Vector3.Cross(Vector3.up, d); float s = Mathf.Sign(Vector3.Dot(r, side));
             var eye = a.Face - d * (0.95f + 0.25f * a.size) + r * (s * (0.5f + 0.2f * a.size)) + Vector3.up * (0.1f + Mathf.Max(0f, (b.size - a.size) * 0.2f) + Mathf.Max(0f, a.size - b.size) * 0.5f);
             // far enough round that the head in front doesn't cover the face behind it
             for (int i = 0; i < 9; i++)
@@ -172,7 +197,7 @@ namespace LanternCove
         /// Both of them, from the side.
         static bool Two(Cutscene cs, Puppet a, Puppet b, float air = 1.5f, float lens = 34f)
         {
-            Vector3 fa = a.Face, fb = b.Face, mid = (fa + fb) * 0.5f, d = Flat(fb - fa); float wide = d.magnitude + air, half = Mathf.Max(0.95f, wide * 0.5f / 1.7f), far = half / Mathf.Tan(lens * 0.5f * Mathf.Deg2Rad), best = 99f; var eye = mid + side * far;
+            Apart(); Vector3 fa = a.Face, fb = b.Face, mid = (fa + fb) * 0.5f, d = Flat(fb - fa); float wide = d.magnitude + air, half = Mathf.Max(0.95f, wide * 0.5f / 1.7f), far = half / Mathf.Tan(lens * 0.5f * Mathf.Deg2Rad), best = 99f; var eye = mid + side * far;
             for (int i = 0; i < 17; i++)
                 foreach (float k in new[] { 1f, 0.75f })
                 {
@@ -209,6 +234,15 @@ namespace LanternCove
         string framed; int takes; string partner = "You";
 
         /// People talk. Every line says how it is felt, and the film cuts between who speaks and who listens.
+        /// At a table everybody is filmed from the empty side, over the cups: no neighbour in front of the one who talks, and no camera in the wood. Null when nobody sits at one.
+        static Vector3? across; static Vector3 tableAt;
+        static bool Seated(Puppet p) { if (!across.HasValue || p == null) return false; var d = Flat(p.Feet - tableAt); return d.magnitude < 3f && Vector3.Dot(d, across.Value) < -0.5f; }
+        static void Across(Cutscene cs, Puppet p, Puppet q = null)
+        {
+            var from = across.Value; var f = p.Face; float s = q != null ? Mathf.Clamp(Vector3.Dot(Flat(q.Face - f), Vector3.Cross(Vector3.up, from)), -1f, 1f) : 0f; var a = f + Vector3.down * 0.04f;
+            cs.Look(a + from * 2.15f + Vector3.Cross(Vector3.up, from) * (s * 0.95f) + Vector3.up * 0.3f, a, 34f, from * -0.05f);      /* from the side they talk to: the face, not the back of the head */ cs.Lit(null); cs.Focus = f; cs.Blur = 0.35f; cs.Hand = 0.12f;
+        }
+
         IEnumerator Talk(Cutscene cs, params Cutscene.Line[] lines)
         {
             cs.Syllable = (w, k) => { if (Actor.On != null && w.EndsWith("fish")) Actor.On.Syllable(k); else foreach (var o in Puppet.All) if (o.who == w) o.Syllable(k); };
@@ -224,7 +258,8 @@ namespace LanternCove
                 foreach (var o in Puppet.All) if (o != p) { if (l.gest == Gest.Point && o == q) o.Look(l.at); else o.Look(p); }
                 bool same = framed == l.who; if (!same) takes = 0; takes++; framed = l.who;
                 var face = q != null ? q.Face : to;
-                if (l.gest == Gest.Point) Single(cs, p, l.at, 1.05f * Mathf.Lerp(1f, p.size, 0.75f), 30f, 38f);          // from the front, the arm coming past the lens
+                if (Seated(p)) { if (q != null) { p.Look(q.Face + across.Value * 2.6f); q.Look(p.Face + (Seated(q) ? across.Value * 2.6f : Vector3.zero)); } if (l.cut != Cutscene.Cut.Keep) Across(cs, p, q); }
+                else if (l.gest == Gest.Point) Single(cs, p, l.at, 1.05f * Mathf.Lerp(1f, p.size, 0.75f), 30f, 38f);          // from the front, the arm coming past the lens
                 else switch (l.cut)
                 {
                     case Cutscene.Cut.Keep: break;

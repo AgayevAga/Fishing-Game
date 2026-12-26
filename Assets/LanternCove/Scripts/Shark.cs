@@ -56,7 +56,7 @@ namespace LanternCove
         public static Shark Create(Vector3 at, float facing)
         {
             if (I != null) Destroy(I.gameObject);
-            var s = new GameObject("Landlord").AddComponent<Shark>(); I = s; s.head = s.goal = s.was = at; s.yaw = facing; s.face = Quaternion.Euler(0f, facing, 0f); s.Build(); s.Straight(); s.Pose(0f); return s;
+            var s = new GameObject("Landlord").AddComponent<Shark>(); I = s; s.head = s.goal = s.was = at; s.yaw = facing; s.face = Quaternion.Euler(0f, facing, 0f); s.Build(); s.Straight(); s.Pose(0f); SeaSleeve.On(s); return s;
         }
         void OnDestroy() { if (I == this) I = null; }
 

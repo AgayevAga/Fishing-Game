@@ -33,7 +33,7 @@ namespace LanternCove
             Hooked = FishTable.Find(Chapter.WhaleFish); HookedGolden = false; HookedLegend = null; hookedNote = null; pending = null; pendingNote = null; pullSeed = 3f; sandCast = false;
             if (Hooked == null) { done?.Invoke(); return; }
             worm = k; castTo = sharkAt; shorePoint = you; Tension = 0.12f; Progress = 0f; Stamina = 1f; Tired = false; FishX = 0f; FishDepth = 0.2f; Fray = 0f; Lean = Vector2.zero; Move = FishMove.Rest;
-            sharkDone = done; sharkT = 0f; sharkSaid = 0; sharkSnapped = false; whine = 0f; sharkTone = 0f; Sharking = true; Go(FishState.Reeling); AudioHub.Play(AudioHub.Bite, 0.8f, 0.6f); rodKick = 1f; PlayerController.Shake(0.2f);
+            sharkDone = done; sharkT = 0f; sharkSaid = 0; sharkSnapped = false; whine = 0f; sharkTone = 0f; Sharking = true; RideMusic.Play(true); RideMusic.Phase = 5; Go(FishState.Reeling); AudioHub.Play(AudioHub.Bite, 0.8f, 0.6f); rodKick = 1f; PlayerController.Shake(0.2f);
         }
         static Vector3 Flat2(Vector3 v) { v.y = 0f; return v; }
         Vector3 SharkSpot(Isle s)
@@ -49,7 +49,7 @@ namespace LanternCove
             float was = sharkT; sharkT += dt; float t = sharkT; bool At(float when) => was < when && t >= when; var you = pc.transform.position; var eye = view.position;
             var toHim = Flat2(k.Head - you); var pull = toHim.normalized; float youA = Mathf.Atan2(you.z - s.centre.y, you.x - s.centre.x); if (Flat2(you - s.Centre3).magnitude < 8f) youA = Mathf.Atan2(pull.z, pull.x);
             float wantV = CalmSpeed, wantR = s.Film + PathOut + 8f, wantY = LineHigh, tight = 0.14f, drag = 0f, ease = 1.4f; ReelHeld = held && !sharkSnapped; bool leaning = Vector3.Dot(pc.transform.rotation * new Vector3(Act.Move.x, 0f, Act.Move.y), pull) < -0.3f; float hold = (leaning ? 0.6f : 0f) + (held ? 0.5f : 0f);
-            if (k.Effort > 1f && t > TTire && t < TLeave) k.Effort = 0.8f;
+            if (k.Effort > 1f && t > TTire && t < TLeave) k.Effort = 0.8f; RideMusic.Phase = t < TRun ? 5 : t < TRun + 5.2f ? 1 : t < TTire ? 2 : t < TLeave ? 0 : 3;
 
             if (t < TNotice)
             {
@@ -94,7 +94,7 @@ namespace LanternCove
             {
                 if (!sharkSnapped)
                 {
-                    sharkSnapped = true; Tension = 0f; AudioHub.Play(AudioHub.Snap, 1f, 0.85f); AudioHub.Play(AudioHub.Whoosh, 0.7f, 1.7f); PlayerController.Shake(0.9f); rig?.Flick(-46f); worm = null; Progress = 0f; Fray = 0f; ReelHeld = false; Go(FishState.Idle); k.Effort = 1f; k.Maw = 0f; sharkBack = -pull * 5f;
+                    sharkSnapped = true; RideMusic.Stop(0.35f); Tension = 0f; AudioHub.Play(AudioHub.Snap, 1f, 0.85f); AudioHub.Play(AudioHub.Whoosh, 0.7f, 1.7f); PlayerController.Shake(0.9f); rig?.Flick(-46f); worm = null; Progress = 0f; Fray = 0f; ReelHeld = false; Go(FishState.Idle); k.Effort = 1f; k.Maw = 0f; sharkBack = -pull * 5f;
                 }
                 // nothing. Only your own breath. Then he comes back out of the dark, to the glass, to see who that was
                 SharkVisit(pc, s, k, t, dt, eye); reelTick -= dt; if (t >= TEnd) SharkOver(); return;
