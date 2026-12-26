@@ -44,6 +44,8 @@ namespace LanternCove
         /// 0..1 of the bite: 1 at the moment the jaws meet.
         public bool Biting => biteT < 0.9f;
         public float Speed => speed;
+        /// Where his head is told to be: a new way begins here.
+        public Vector3 Goal => goal;
 
         public override bool Airborne => mode == Mode.Arc && t < time;
         public override Vector3 Head => rig != null ? At(0, new Vector3(0f, 0.02f, HeadZ)) : head;
@@ -129,7 +131,7 @@ namespace LanternCove
         float fall = 11f;
         public override void Rise(Vector3 at, float seconds) { from = at + Vector3.down * 14f; to = at; head = goal = from; pitch = -80f; face = Quaternion.Euler(pitch, yaw, 0f); Straight(); t = 0f; time = Mathf.Max(0.5f, seconds); mode = Mode.Rise; }
         public override void Beach(Vector3 at) { goal = head = at; pitch = 0f; face = Quaternion.Euler(0f, yaw, 0f); mode = Mode.Lie; Straight(); }
-        public override void Sink() { if (mode == Mode.Gone) return; mode = Mode.Gone; t = 0f; goal = head + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, -12f, 90f); }
+        public override void Sink() { if (mode == Mode.Gone) return; mode = Mode.Gone; t = 0f; goal = head + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, Isles.At(head.x, head.z).sunk ? 14f : -12f, 90f); }      // over a sea floor there is no down
 
         // ------------------------------------------------------------------ every frame
 
@@ -156,6 +158,14 @@ namespace LanternCove
             Move(dt); Pose(dt);
         }
 
+        /// Degrees he may point his nose up. Close over a sea floor he first rises flat: otherwise his tail goes into the ground.
+        float Climb()
+        {
+            room = 1f; if (mode != Mode.Glide || !Isles.At(head.x, head.z).sunk) return 90f; float ground = Mathf.Max(Island.Height(head.x, head.z), Island.Height(chain[N / 2].x, chain[N / 2].z), Island.Height(chain[N].x, chain[N].z));
+            room = Mathf.Clamp01((Mathf.Min(head.y, chain[N / 2].y) - ground - 1.8f) / 3.5f); return Mathf.Asin(Mathf.Clamp01((head.y - ground - 2.1f) / 9f)) * Mathf.Rad2Deg;
+        }
+        float room = 1f;      // 0..1: how far he may lie over in a turn before a fin touches the ground
+
         /// From where the head went: speed, facing, and the chain that follows it.
         void Move(float dt)
         {
@@ -165,7 +175,7 @@ namespace LanternCove
             {
                 // no faster than so big an animal can, and slower when he only drifts
                 var flat = new Vector2(vel.x, vel.z); float most = MostTurn * Mathf.Clamp01(0.15f + speed / 6f) * dt; if (flat.magnitude > 0.2f) yaw += Mathf.Clamp(Mathf.DeltaAngle(yaw, Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg) * K(9f, dt), -most, most);
-                pitch += Mathf.Clamp((-Mathf.Atan2(vel.y, Mathf.Max(0.3f, flat.magnitude)) * Mathf.Rad2Deg - pitch) * K(7f, dt), -most, most);
+                float nose = Mathf.Max(-Mathf.Atan2(vel.y, Mathf.Max(0.3f, flat.magnitude)) * Mathf.Rad2Deg, -Climb()); pitch += Mathf.Clamp((nose - pitch) * K(7f, dt), -most, most);
             }
             else if (Dead || mode == Mode.Lie) pitch = Mathf.Lerp(pitch, 0f, K(0.8f, dt));
             if (mode == Mode.Ride) turn = Mathf.Lerp(turn, -Mathf.DeltaAngle(0f, face.eulerAngles.z) * 0.8f, K(5f, dt)); else { face = Quaternion.Euler(pitch, yaw, 0f); turn = Mathf.Lerp(turn, Mathf.DeltaAngle(y0, yaw) / dt, K(6f, dt)); }
@@ -196,7 +206,7 @@ namespace LanternCove
             }
             float side = Mathf.Sin(beat) >= 0f ? 1f : -1f; if (coilT < dt * 1.5f) coilSide = side;
             // ---- the spine
-            float roll = Roll + (mode == Mode.Ride ? Mathf.DeltaAngle(0f, face.eulerAngles.z) : -Mathf.Clamp(turn * 0.42f, -38f, 38f)); if (Dead) { float k = Mathf.SmoothStep(0f, 1f, (deadT - 0.8f) / DieTime); roll = Mathf.Lerp(roll, 176f, k) + Mathf.Sin(now * 0.6f) * 3f * k; }
+            float roll = Roll + (mode == Mode.Ride ? Mathf.DeltaAngle(0f, face.eulerAngles.z) : -Mathf.Clamp(turn * 0.42f, -38f, 38f) * room); if (Dead) { float k = Mathf.SmoothStep(0f, 1f, (deadT - 0.8f) / DieTime); roll = Mathf.Lerp(roll, 176f, k) + Mathf.Sin(now * 0.6f) * 3f * k; }
             Vector3 up0 = mode == Mode.Ride ? Quaternion.LookRotation(face * Vector3.forward) * Vector3.up : face * Vector3.up; var frame = Quaternion.LookRotation(face * Vector3.forward, up0); var last = frame * Vector3.forward; line[0] = chain[0];
             for (int i = 0; i < N; i++)
             {

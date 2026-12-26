@@ -27,8 +27,9 @@ namespace LanternCove
         {
             var pc = PlayerController.I; var s = Isles.Named("deep"); if (pc == null || Sharking) { done?.Invoke(); return; }
             ResetLine(); var you = pc.transform.position; var mid = s.Centre3; var way = Flat2(you - mid); if (way.magnitude < 8f) way = Flat2(view.forward); way.Normalize();
-            float a = Mathf.Atan2(way.z, way.x); sharkA = a - 0.75f; sharkSide = 1f; sharkR = s.Film + PathOut + 8f; sharkY = LineHigh; sharkV = CalmSpeed; sharkAt = SharkSpot(s);
-            var k = Shark.I != null ? Shark.I : Shark.Create(sharkAt, 0f); k.Dead = false; k.Calm = 0f; k.Roll = 0f; k.Maw = 0f; k.Effort = 1f; k.Place(sharkAt, sharkAt + new Vector3(-Mathf.Sin(sharkA), 0f, Mathf.Cos(sharkA)));
+            float a = Mathf.Atan2(way.z, way.x); sharkA = a - 0.75f; sharkSide = 1f; sharkR = s.Film + PathOut + 8f; sharkY = LineHigh; sharkV = CalmSpeed; var k = Shark.I; var rel = k != null ? Flat2(k.Goal - mid) : Vector3.zero; bool here = rel.magnitude > s.Film && rel.magnitude < s.Film + 40f;
+            if (here) { sharkA = Mathf.Atan2(rel.z, rel.x); sharkR = rel.magnitude; sharkY = k.Goal.y - Island.Height(s.Landing.x, s.Landing.z); sharkAt = k.Goal; } else sharkAt = SharkSpot(s);      // you have seen him already: he goes on from there
+            if (k == null) k = Shark.Create(sharkAt, 0f); k.Dead = false; k.Calm = 0f; k.Roll = 0f; k.Maw = 0f; k.Effort = 1f; if (!here) k.Place(sharkAt, sharkAt + new Vector3(-Mathf.Sin(sharkA), 0f, Mathf.Cos(sharkA)));
             Hooked = FishTable.Find(Chapter.WhaleFish); HookedGolden = false; HookedLegend = null; hookedNote = null; pending = null; pendingNote = null; pullSeed = 3f; sandCast = false;
             if (Hooked == null) { done?.Invoke(); return; }
             worm = k; castTo = sharkAt; shorePoint = you; Tension = 0.12f; Progress = 0f; Stamina = 1f; Tired = false; FishX = 0f; FishDepth = 0.2f; Fray = 0f; Lean = Vector2.zero; Move = FishMove.Rest;
@@ -84,7 +85,7 @@ namespace LanternCove
             else if (t < TSnap)
             {
                 // he was only having a look at you. Straight out into the dark, and the line sings higher and higher
-                float u = (t - TLeave) / (TSnap - TLeave); Tired = false; k.Effort = 1.35f; k.Roll = Mathf.MoveTowards(k.Roll, 0f, dt * 60f); tight = Mathf.Lerp(0.82f, 1.08f, u); Fray = u * u; Progress = Mathf.MoveTowards(Progress, 0f, dt * 0.9f); drag = Mathf.Lerp(DragSpeed, LastDrag, u) * (1f - 0.5f * Mathf.InverseLerp(0.75f, 1f, u)); wantV = 2f; wantR = s.Film + PathOut + 34f; wantY = LineHigh + 9f * u; ease = 4f;
+                float u = (t - TLeave) / (TSnap - TLeave); Tired = false; k.Effort = 1.35f; k.Roll = Mathf.MoveTowards(k.Roll, 0f, dt * 60f); tight = Mathf.Lerp(0.82f, 1.08f, u); Fray = u * u; Progress = Mathf.MoveTowards(Progress, 0f, dt * 0.9f); drag = Mathf.Lerp(DragSpeed, LastDrag, u) * (1f - 0.5f * Mathf.InverseLerp(0.75f, 1f, u)); wantV = 2f; wantR = s.Film + PathOut + 19f; wantY = LineHigh + 9f * u; ease = 4f;
                 if (At(TLeave + 0.02f)) { Cutscene.Sfx("sfx_shark", 1f, 0.85f, AudioHub.Thunder); AudioHub.Play(AudioHub.Whoosh, 1f, 0.45f); PlayerController.Shake(0.7f); rodKick = 1f; }
                 whine -= dt; if (whine <= 0f) { whine = Mathf.Lerp(0.15f, 0.05f, u); AudioHub.Play(AudioHub.Tick, 0.3f + 0.5f * u, 1.2f + 1.9f * u); if (u > 0.3f) AudioHub.Play(AudioHub.Reel, 0.3f * u, 2.1f + u); } PlayerController.Shake(dt * (0.9f + 1.3f * u));
                 if (At(TLeave + 1.1f)) SharkLine(4, "Finn", "Let GO, he'll pull you out!");
@@ -107,7 +108,7 @@ namespace LanternCove
             pc.MovementLocked = drag > 2f; pc.Resist = 0f; if (drag > 0f) { float v = drag * (1f - LeanHelps * Mathf.Clamp01(hold)); if (Isles.Away(s, you.x, you.z) > s.Film - 4f) v *= 0.15f; pc.Slide(RoundTheFall(you, pull * (v * dt))); sharkTone -= dt * v; if (sharkTone < 0f) { sharkTone = 1.5f; AudioHub.Footstep(you, 0.35f, 0.7f); FxLibrary.Ripple(you + Vector3.up * 0.05f, 0.7f); } }
             var see = Vector3.Lerp(k.Head, k.Mouth, 0.5f); pc.EaseLook(see, ease); pc.HoldLook(see, 46f);
         }
-        Vector3 sharkBack;
+        Vector3 sharkBack, sharkFrom, sharkOut;
 
         /// Dragged past the falling water, not through it.
         static Vector3 RoundTheFall(Vector3 you, Vector3 by)
@@ -121,9 +122,11 @@ namespace LanternCove
             pc.MovementLocked = true; pc.Resist = 0f; pc.Slide(sharkBack * dt); sharkBack = Vector3.Lerp(sharkBack, Vector3.zero, 1f - Mathf.Exp(-5f * dt)); if (Soundscape.I != null) Soundscape.I.Duck = 1f;
             var out_ = Flat2(pc.transform.position - s.Centre3); if (out_.magnitude < 6f) out_ = Flat2(sharkAt - pc.transform.position); out_.Normalize(); var side = Vector3.Cross(Vector3.up, out_);
             // the last place he comes to: his eye just outside the film, a little to the side, so that you see the whole head
-            var at = s.Centre3 + out_ * (s.Film + 5.4f) + side * 1.2f; at.y = Mathf.Max(eye.y + 0.7f, Island.Height(at.x, at.z) + 2.6f); var far = at + out_ * 46f + side * 12f + Vector3.up * 9f; var near = at + out_ * 14f + side * 7f + Vector3.up * 2.5f;
-            float u = Mathf.InverseLerp(TSnap + 1.2f, TLook, t); if (t < TSnap + 1.2f) { sharkAt += Flat2(sharkAt - pc.transform.position).normalized * (15f * dt); k.Glide(sharkAt); return; }
-            float e = 1f - Mathf.Pow(1f - u, 1.8f); var p = Vector3.Lerp(Vector3.Lerp(far, near, e), Vector3.Lerp(near, at, e), e); sharkAt = p; k.Glide(p + Vector3.up * (Mathf.Sin(t * 1.1f) * 0.12f)); if (u > 0.55f) k.Stare(eye); k.Maw = 0.12f * Mathf.Clamp01((t - TLook) / 0.8f);
+            var at = s.Centre3 + out_ * (s.Film + 5.4f) + side * 1.2f; at.y = Mathf.Max(eye.y + 0.7f, Island.Height(at.x, at.z) + 2.6f); var near = at + out_ * 14f + side * 7f + Vector3.up * 2.5f;
+            float u = Mathf.InverseLerp(TSnap + 1.2f, TLook, t); if (t < TSnap + 1.2f) { sharkOut = Flat2(sharkAt - pc.transform.position).normalized; sharkAt += sharkOut * (13f * dt); k.Glide(sharkAt); sharkFrom = sharkAt; return; }
+            // he goes on the way he was going, comes round, and in: one curve from the place where he was
+            var turn = sharkFrom + sharkOut * 11f + side * (Vector3.Dot(sharkFrom - near, side) > 0f ? -9f : 9f);
+            float e = 1f - Mathf.Pow(1f - u, 1.8f); float h = 1f - e; var p = sharkFrom * (h * h * h) + turn * (3f * h * h * e) + near * (3f * h * e * e) + at * (e * e * e); sharkAt = p; k.Glide(p + Vector3.up * (Mathf.Sin(t * 1.1f) * 0.12f)); if (u > 0.55f) k.Stare(eye); k.Maw = 0.12f * Mathf.Clamp01((t - TLook) / 0.8f);
             pc.EaseLook(k.EyeOn(eye), u > 0.15f ? 2.2f : 0.9f); if (t % 1.25f < dt && u > 0.2f) Cutscene.Sfx("sfx_heart", 0.35f + 0.5f * u);
         }
 

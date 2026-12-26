@@ -82,11 +82,12 @@ namespace LanternCove
             else { Pc.Flying = true; Pc.Warp(at + Vector3.up * 6f, yaw, 4f); }
         }
 
-        /// The shark without the story: null is the fight in the square of Under, otherwise a course of SharkRide.
+        /// The shark by himself: null is the fight in the square of Under, otherwise a course of SharkRide.
         static void TestRide(string course)
         {
-            Test(); GoIsle(course == null ? "deep" : "city"); GameLoop.I.SetTool(false);
-            if (course == null) Fc.SharkBite(() => { if (Shark.I != null) Shark.I.Sink(); }); else SharkRide.Play(course, ok => { if (Shark.I != null) Destroy(Shark.I.gameObject); if (course == "landlord") { Landlord("ridden", "city"); Chapter.I.Surface(); } });      // and then the film of how it ends
+            if (course == null) { Landlord("shark", "deep"); return; }      // as in the story, with the film of how it ends
+            Test(); GoIsle("city"); GameLoop.I.SetTool(false);
+            SharkRide.Play(course, ok => { if (Shark.I != null) Destroy(Shark.I.gameObject); if (course == "landlord") { Landlord("ridden", "city"); Chapter.I.Surface(); } });      // and then the film of how it ends
         }
 
         static void GoStorm() => GoSea(new Vector3(600f, 0f, -5f), 50f);
