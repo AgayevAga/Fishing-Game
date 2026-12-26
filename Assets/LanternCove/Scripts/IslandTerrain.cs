@@ -19,6 +19,7 @@ namespace LanternCove
         const float SeaSnap = 40f;
 
         public bool Built { get; private set; }
+        public int BuildMs { get; private set; }
 
         void Awake()
         {
@@ -27,6 +28,7 @@ namespace LanternCove
 
         public void Build()
         {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             for (int i = transform.childCount - 1; i >= 0; i--)
             {
                 var c = transform.GetChild(i).gameObject;
@@ -38,7 +40,7 @@ namespace LanternCove
             if (!Island.VillageOnly) BuildDisc("Pond", Island.Pond, Island.PondLevel, Island.PondRadius + 2f);
             if (!Island.VillageOnly) BuildDisc("Lake", Island.Mountain, Island.LakeLevel, Island.LakeRadius + 5f);
             if (!Island.VillageOnly) BuildDisc("FallsPool", Island.FallsPool, Island.FallsPoolLevel, Island.FallsPoolRadius + 1.5f);
-            Built = true;
+            Built = true; BuildMs = (int)watch.ElapsedMilliseconds;
         }
 
         void LateUpdate()
@@ -51,6 +53,36 @@ namespace LanternCove
         }
 
         // ------------------------------------------------------------------ terrain
+
+        /// The ground's colour and kind at one corner of the grid. Where two kinds meet (a path through grass) it is the
+        /// average of the ground around, so the edge runs smoothly instead of in steps from corner to corner.
+        static void Soft(float x, float z, float h, float dx, float dz, float ny, float step, out Color c, out Vector4 a, out Vector4 b)
+        {
+            a = b = Vector4.zero; var own = Island.GroundAt(x, z, h, ny); bool edge = false;
+            for (int k = 0; k < 8 && !edge; k++) { float u = Around[k].x * step, v = Around[k].y * step; edge = Island.GroundAt(x + u, z + v, h + dx * u + dz * v, ny) != own; }
+            if (!edge) { c = Island.ColorAt(x, z, h, ny); c.a = 0f; Count(own, x, z, 1f, ref a, ref b); return; }
+            c = Color.clear; float all = 0f;
+            for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++)
+            {
+                float u = i * step / 3f, v = j * step / 3f, w = (4 - Mathf.Abs(i)) * (4 - Mathf.Abs(j)), y = h + dx * u + dz * v;
+                c += Island.ColorAt(x + u, z + v, y, ny) * w; Count(Island.GroundAt(x + u, z + v, y, ny), x, z, w, ref a, ref b); all += w;
+            }
+            c /= all; a /= all; b /= all; c.a = 0f;
+        }
+
+        static readonly Vector2[] Around = { new Vector2(1, 0), new Vector2(-1, 0), new Vector2(0, 1), new Vector2(0, -1), new Vector2(.7f, .7f), new Vector2(-.7f, .7f), new Vector2(.7f, -.7f), new Vector2(-.7f, -.7f) };
+
+        static void Count(Ground g, float x, float z, float w, ref Vector4 a, ref Vector4 b)
+        {
+            switch (g)
+            {
+                case Ground.Grass: if (Island.VillageOnly && Isles.At(x, z).climate == Climate.Bubble) b.y += w; else a.x += w; break;
+                case Ground.Rock: a.z += w; break;
+                case Ground.Snow: a.w += w; break;
+                case Ground.Path: b.x += w; break;
+                default: a.y += w; break;
+            }
+        }
 
         void BuildTerrain(string title, Vector2 mid, float ext, float step)
         {
@@ -91,16 +123,7 @@ namespace LanternCove
                     int i = z * vx + x;
                     verts[i] = new Vector3(wx, h, wz);
                     norms[i] = nrm;
-                    var c = Island.ColorAt(wx, wz, h, nrm.y);
-                    c.a = 0f;
-                    switch (Island.GroundAt(wx, wz, h, nrm.y))
-                    {
-                        case Ground.Grass: if (Island.VillageOnly && Isles.At(wx, wz).climate == Climate.Bubble) kindB[i].y = 1f; else kindA[i].x = 1f; break;
-                        case Ground.Rock: kindA[i].z = 1f; break;
-                        case Ground.Snow: kindA[i].w = 1f; break;
-                        case Ground.Path: kindB[i].x = 1f; break;
-                        default: kindA[i].y = 1f; break;
-                    }
+                    Soft(wx, wz, h, dx, dz, nrm.y, step, out var c, out kindA[i], out kindB[i]);
                     cols[i] = c;
                     maxH = Mathf.Max(maxH, h);
                 }
