@@ -124,14 +124,15 @@ namespace LanternCove
         void Begin() { vs.Clear(); ns.Clear(); us.Clear(); cs.Clear(); ts.Clear(); }
         void End(Mesh m) { m.Clear(); m.SetVertices(vs); m.SetNormals(ns); m.SetUVs(0, us); m.SetColors(cs); m.SetTriangles(ts, 0); m.RecalculateBounds(); var b = m.bounds; b.Expand(8f); m.bounds = b; }
 
-        /// A zigzag into line[0..n]: long strokes and sharp corners, not noise.
+        /// A zigzag into line[0..n]: long strokes and sharp corners, not noise. It swings across the view: a stroke that runs
+        /// straight at the lens has no width to show and tears the ribbon.
         void Zig(Vector3 a, Vector3 b, int n, float wild)
         {
-            var d = b - a; float L = d.magnitude; d /= Mathf.Max(0.001f, L); var x = Vector3.Cross(d, Mathf.Abs(d.y) > 0.9f ? Vector3.right : Vector3.up).normalized; var y = Vector3.Cross(d, x); float turn = Random.value * 6.28f, swing = Random.value < 0.5f ? 1f : -1f;
+            var d = b - a; float L = d.magnitude; d /= Mathf.Max(0.001f, L); var see = cam != null ? Vector3.Cross(d, (a + b) * 0.5f - cam.position) : Vector3.zero; var x = see.sqrMagnitude > 0.01f ? see.normalized : Vector3.Cross(d, Mathf.Abs(d.y) > 0.9f ? Vector3.right : Vector3.up).normalized; var y = Vector3.Cross(d, x) * 0.25f; float turn = Random.Range(-0.6f, 0.6f), swing = Random.value < 0.5f ? 1f : -1f;
             for (int i = 0; i <= n; i++)
             {
-                float u = (float)i / n; if (i > 0 && i < n) u += Random.Range(-0.32f, 0.32f) / n;
-                float off = i == 0 || i == n ? 0f : swing * Random.Range(0.45f, 1f) * wild * L * (0.35f + 0.65f * Mathf.Sin(u * 3.1f)); swing = -swing; turn += Random.Range(-0.7f, 0.7f);
+                float u = (float)i / n; if (i > 0 && i < n) u += Random.Range(-0.2f, 0.2f) / n;
+                float off = i == 0 || i == n ? 0f : swing * Random.Range(0.45f, 1f) * wild * L * (0.35f + 0.65f * Mathf.Sin(u * 3.1f)); swing = -swing; turn = Mathf.Clamp(turn + Random.Range(-0.7f, 0.7f), -0.9f, 0.9f);
                 line[i] = a + d * (L * u) + (x * Mathf.Cos(turn) + y * Mathf.Sin(turn)) * off;
             }
         }
