@@ -168,7 +168,7 @@ namespace LanternCove
             var cs = Cutscene.I; if (cs == null) { Mark("fathom"); Isles.Visited.Add("city"); PlayerController.I.Warp(InFathom("locks"), City.Yaw); asking = false; yield break; }
             yield return Clear(cs); var s = Isles.Named("deep"); var into = Dir3(s.Inward); var b = InUnder("bell"); var way = Flat(s.Centre3 - b).normalized; cs.Begin(); yield return cs.FadeTo(1f, 0.4f, Cutscene.Night); UnderWreck.I?.Clear(b, 9f);
             var y = Enter(cs, b); moved_ = true; side = Vector3.Cross(Vector3.up, way); Survey(b, side, 24f); Vector3 P(float ahead, float across) => Spot(b, way * ahead + side * across, new Vector2(ahead, across).magnitude, 0.3f);
-            var o = Put("Otto", P(2f, 1f), b, Mood.Worried); y.At(P(2.6f, -0.5f), b); var m = Put("Marina", P(3.1f, 0.9f), b, Mood.Sad); var f = Put("Finn", P(4f, 0.1f), b, Mood.Sad); var ship = s.Centre3 + into * 30f + Vector3.up * 5f; f?.Turn(ship); f?.Look(ship);
+            var o = Put("Otto", P(2f, 1f), b, Mood.Worried); y.At(P(2.6f, -0.5f), b); var m = Put("Marina", P(2.3f, -2f), b, Mood.Sad); var f = Put("Finn", P(4f, 0.1f), b, Mood.Sad); var ship = s.Centre3 + into * 30f + Vector3.up * 5f; f?.Turn(ship); f?.Look(ship);
             cs.Score("cue_lost", 0.4f); cs.Look(Cutscene.Tone.Sad); Two(cs, y, o ?? y, 2f); yield return cs.FadeTo(0f, 0.6f); yield return cs.Hold(0.8f); partner = "Otto";
             if (f != null)
             {
