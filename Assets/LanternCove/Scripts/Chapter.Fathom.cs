@@ -300,12 +300,12 @@ namespace LanternCove
             // you have nothing left to say, so you put down what you have
             var mid = Vector3.Lerp(y.Face, p.Face, 0.5f) + Vector3.down * 0.42f; var line = new GameObject("Line").transform; line.position = mid; Vector3 Bend(float u) => side * ((u - 0.5f) * 0.62f) + way * (Mathf.Sin(u * 7f) * 0.05f) + Vector3.down * (Mathf.Sin(u * Mathf.PI) * 0.07f);
             for (int i = 0; i < 16; i++) { Vector3 a = Bend(i / 16f), b = Bend((i + 1) / 16f); PropKit.Part(line, PrimitiveType.Capsule, (a + b) * 0.5f, new Vector3(0.02f, (b - a).magnitude * 0.62f, 0.02f), Quaternion.FromToRotation(Vector3.up, b - a).eulerAngles, new Color(0.96f, 0.95f, 0.88f), false); }
-            y.HoldL = new Vector3(-62f, 0f, 8f); y.HoldR = new Vector3(-62f, 0f, -8f); y.Look(mid); cs.Look(mid + side * 1.35f + Vector3.up * 0.6f - way * 0.3f, mid, 34f); cs.Focus = mid; cs.Lit(null); cs.Blur = 0.8f; yield return cs.Hold(2.2f); framed = null; partner = "Dorsa";
+            y.Cup(0.68f, 0.12f, 0.42f); y.Look(mid); cs.Look(mid + side * 1.35f + Vector3.up * 0.6f - way * 0.3f, mid, 34f); cs.Focus = mid; cs.Lit(null); cs.Blur = 0.8f; yield return cs.Hold(2.2f); framed = null; partner = "Dorsa";
             yield return Talk(cs, L("Dorsa", "You want a fork with...").M(Mood.Stern).C(Cutscene.Cut.Close)); cs.Score("cue_dorsa", 0.65f); p.Feel(Mood.Calm).Look(mid); yield return cs.Hold(2f);
             p.Do(Gest.Reach, 2.4f, mid); yield return Talk(cs, L("Dorsa", "That's anchor-line. Nothing snaps that.").M(Mood.Worried).C(Cutscene.Cut.Close), L("You", "He didn't even hurry.").M(Mood.Sad).C(Cutscene.Cut.Close));
             // the mark across your paws. She holds hers beside it. It's the same mark, only older
-            var paw = mid + Vector3.up * 0.12f; p.HoldL = new Vector3(-62f, 0f, 8f); p.HoldR = new Vector3(-62f, 0f, -8f); y.Look(paw); p.Look(paw); cs.Look(paw + side * 0.9f + Vector3.up * 0.75f, paw, 40f, side * -0.03f); cs.Focus = paw; cs.Lit(() => mid + Vector3.up * 0.4f, 0.7f); yield return cs.Hold(3f);
-            Close(cs, p, y.Face, 1.25f); yield return cs.Hold(1.7f); y.HoldL = y.HoldR = p.HoldL = p.HoldR = null;
+            var paw = mid + Vector3.up * 0.12f; p.Cup(0.68f, 0.12f, 0.42f); y.Look(paw); p.Look(paw); cs.Look(paw + side * 0.9f + Vector3.up * 0.75f, paw, 40f, side * -0.03f); cs.Focus = paw; cs.Lit(() => mid + Vector3.up * 0.4f, 0.7f); yield return cs.Hold(3f);
+            Close(cs, p, y.Face, 1.25f); yield return cs.Hold(1.7f); y.Let(); p.Let();
             yield return Talk(cs, L("Dorsa", "...You tried to PULL him?").M(Mood.Worried).C(Cutscene.Cut.Keep), L("You", "It's what I do.").M(Mood.Shy).C(Cutscene.Cut.Close), L("Dorsa", "Nobody pulls him. I've seen a tugboat try. You get ON. Then he has to listen.").M(Mood.Stern).C(Cutscene.Cut.Over));
             y.Feel(Mood.Calm); Close(cs, y, p.Face, 1.2f); yield return cs.Hold(1.5f);
             yield return Talk(cs, L("You", "You rode him.").M(Mood.Calm).C(Cutscene.Cut.Keep)); p.Look(p.Face + side * 4f); p.Feel(Mood.Sad); Close(cs, p, p.Face + side * 4f, 1.1f); yield return cs.Hold(2.2f);
@@ -441,10 +441,10 @@ namespace LanternCove
         {
             var cs = Cutscene.I; if (cs == null) { Mark("hum" + n); asking = false; yield break; }
             yield return Clear(cs); var g = InFathom("glass" + n); var sea = Away(City, g); var pc = PlayerController.I; var y = Enter(cs, g + sea * 8f); moved_ = false; side = Vector3.Cross(Vector3.up, sea); Survey(g, side, 20f); if (Spoiled(g + Vector3.up, g + side * 4f + Vector3.up * 1.2f) > Spoiled(g + Vector3.up, g - side * 4f + Vector3.up * 1.2f)) side = -side;
-            var o = Cast("Ori"); y.At(g, g + sea * 8f); moved_ = true; cs.Dark(1f, Cutscene.Night); StartCoroutine(cs.FadeTo(0f, 0.5f)); o?.At(Spot(g, -side - sea * 0.2f, 1.25f), g + sea * 8f).Feel(Mood.Calm); var bit = LampThing(1f, true, out _); bit.position = y.Face + sea * 0.6f; var hold = Carried.Give(bit, y); hold.off = new Vector3(0f, -0.12f, 0.66f); y.HoldL = new Vector3(-88f, 0f, 12f); y.HoldR = new Vector3(-88f, 0f, -12f);
+            var o = Cast("Ori"); y.At(g, g + sea * 8f); moved_ = true; cs.Dark(1f, Cutscene.Night); StartCoroutine(cs.FadeTo(0f, 0.5f)); o?.At(Spot(g, -side - sea * 0.2f, 1.25f), g + sea * 8f).Feel(Mood.Calm); var bit = LampThing(1f, true, out _); bit.position = y.Face + sea * 0.6f; var hold = Carried.Give(bit, y); hold.off = new Vector3(0f, -0.12f, 0.66f);
             var at = Outside(City, g, 2.6f, 1.35f); var gaze = y.Face + sea * 0.6f; var s = Shoal.Make(true, n == 1 ? 1 : n == 2 ? 9 : 14, at + sea * 22f + side * 6f + Vector3.up * 5f, at, gaze, n == 1 ? 0.8f : n == 2 ? 2.6f : 3.6f, 1.6f); Mark("hum" + n); partner = "Ori"; framed = null; y.Look(at); o?.Look(at);
             cs.Look(n == 3 ? Cutscene.Tone.Cold : Cutscene.Tone.Warm); Cutscene.Sfx("sfx_hum", 0.6f); cs.Look(g - sea * 3.4f + side * 2.6f + Vector3.up * 1.7f, at + Vector3.up * 0.1f, 48f); cs.Lit(() => bit != null ? bit.position : g, 0.7f, new Color(0.75f, 0.92f, 1f)); cs.Blur = 0.1f; yield return cs.Hold(2.6f);
-            void Lower() { hold.off = new Vector3(0f, -0.52f, 0.56f); y.HoldL = new Vector3(-60f, 0f, 12f); y.HoldR = new Vector3(-60f, 0f, -12f); }      // while they talk, the lamp is not before anybody's face
+            void Lower() { hold.off = new Vector3(0f, -0.52f, 0.56f); }      // while they talk, the lamp is not before anybody's face
             if (n == 1)
             {
                 // it cannot stop in time
@@ -596,12 +596,12 @@ namespace LanternCove
             var cs = Cutscene.I; if (cs == null) { yield return Played(done => SharkRide.Play("landlord", done)); if (won) Mark("ridden"); asking = false; yield break; }
             if (cold) { if (Villager.Line.Length > 0) yield return new WaitForSeconds(1.6f); yield return Clear(cs); cs.Begin(); yield return cs.FadeTo(1f, 0.4f, Color.black); }
             var k = InFathom("locks"); var sea = Away(City, k); var y = Enter(cs, k + sea * 8f); moved_ = true; side = Vector3.Cross(Vector3.up, sea); Survey(k, side, 20f); y.At(k, k + sea * 8f); y.Feel(Mood.Stern); var b = Cast("Bosun"); b?.At(Spot(k, -side - sea * 0.4f, 1.5f), k).Look(y).Feel(Mood.Stern);
-            var lamp = LampThing(0.95f, false, out var li); li.range = 6f; li.intensity = 2.2f; lamp.position = y.Feet + Vector3.up * 0.92f - y.Front * 0.52f; lamp.SetParent(y.rig, true); y.held.Add(lamp.gameObject); Cutscene.Sfx("sfx_hum", 0.5f); cs.Look(Cutscene.Tone.Cold); partner = "Bosun"; framed = null;
+            var lamp = LampThing(0.95f, false, out var li); li.range = 6f; li.intensity = 2.2f; lamp.position = y.Feet + Vector3.up * 0.92f - y.Front * 0.56f; lamp.SetParent(y.rig, true); y.held.Add(lamp.gameObject); Cutscene.Sfx("sfx_hum", 0.5f); cs.Look(Cutscene.Tone.Cold); partner = "Bosun"; framed = null;
             if (b != null) { b.Look(y); y.Look(b); Two(cs, y, b, 1.8f, 36f); yield return cs.FadeTo(0f, 0.6f); yield return cs.Hold(1f); yield return Talk(cs, L("Bosun", "Purpose of visit?").M(Mood.Calm).C(Cutscene.Cut.Close), L("You", "Shark.").M(Mood.Stern).C(Cutscene.Cut.Close)); b.Do(Gest.Nod, 1.5f); b.Feel(Mood.Proud); Close(cs, b, y.Face, 1.1f); yield return cs.Hold(1.2f); yield return Talk(cs, L("Bosun", "Business, then.").M(Mood.Proud).C(Cutscene.Cut.Keep)); } else yield return cs.FadeTo(0f, 0.6f);
             // the door, and behind it nothing
             y.Look(k + sea * 12f + Vector3.up * 2f); y.Turn(k + sea * 12f); cs.Look(k - sea * 3f + Vector3.up * 1.9f + side * 0.7f, k + sea * 10f + Vector3.up * 1.5f, 50f); cs.Lit(null); cs.Blur = 0.1f; AudioHub.Play(AudioHub.Thud, 0.9f, 0.5f); Cutscene.Sfx("sfx_flood", 0.35f, 0.8f); y.WalkTo(k + sea * 3f, 1.1f); Cutscene.Sfx("sfx_heart", 0.6f); yield return cs.Hold(2.6f); yield return cs.FadeTo(1f, 0.8f, Color.black);
-            Curtain(cs); cs.Dark(1f, Color.black); StartCoroutine(Lift(cs)); yield return Played(done => SharkRide.Play("landlord", done)); cs.Begin(); cs.Dark(1f, Color.black); if (!won) { yield return RideOver("locks"); yield break; }
-            Mark("ridden"); SaveGame.Save(); yield return SurfaceScene();
+            Curtain(cs); cs.Dark(1f, Color.black); StartCoroutine(Lift(cs)); yield return Played(done => SharkRide.Play("landlord", done)); cs.Begin(); cs.Dark(1f, won ? Light : Color.black); if (!won) { yield return RideOver("locks"); yield break; }
+            Mark("ridden"); SaveGame.Save(); rode = true; yield return SurfaceScene();
         }
     }
 }

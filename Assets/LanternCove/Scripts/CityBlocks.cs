@@ -12,7 +12,7 @@ namespace LanternCove
         [System.Serializable] public class Piece { public string name; public Mesh hi, hiLit, lo, loLit; public bool air; }      // air: nothing to bump into
         [System.Serializable] public struct Put { public int piece; public Vector3 at, size; public float yaw, street; public Color32 wall, accent; }
         public Piece[] kit; public Put[] puts; public Material body, lit, outline;
-        const float Block = 22f, Near = 15f, Away = 21f, Line = 62f;
+        const float Block = 22f, Near = 42f, Away = 50f, Line = 110f;
 
         class Cell { public readonly List<int> puts = new List<int>(); public Bounds box; public MeshRenderer lo, loLit, hi, hiLit; public bool lined; }
         readonly List<Cell> cells = new List<Cell>(); Material[] plain, lined; int turn; Vector2 tower;

@@ -10,6 +10,11 @@ namespace LanternCove
     {
         readonly List<Vector3> v = new List<Vector3>(); readonly List<Color> c = new List<Color>(); readonly List<int> q = new List<int>();
         public int Count => v.Count;
+        static Material body, glow;
+        /// Things in the sea take more of the light round them than things on land: down there is hardly any sun.
+        static Material Body { get { if (body == null) { var l = FishModels.I; body = new Material(l.whaleSkin != null ? l.whaleSkin : l.skin) { name = "SeaBody", enableInstancing = true }; body.SetFloat("_AmbientStrength", 0.95f); } return body; } }
+        /// Shines in its own colour. (FishGlow adds cream to everything, and brass turned white.)
+        public static Material Glow { get { if (glow == null) { glow = new Material(Body) { name = "SeaGlow", enableInstancing = true }; glow.SetColor("_BaseColor", new Color(2.3f, 2.2f, 2.05f)); glow.SetFloat("_RimStrength", 0.12f); } return glow; } }
         static Color Skin(Color k) { k.a = 0f; return k; }
 
         void Close(int v0, int q0)
@@ -65,7 +70,7 @@ namespace LanternCove
         {
             var g = new GameObject(name); g.transform.SetParent(parent, false); if (v.Count == 0) return g;
             var m = new Mesh { name = name }; if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; m.SetVertices(v); m.SetColors(c); m.SetTriangles(q, 0); m.RecalculateNormals(); m.RecalculateBounds(); v.Clear(); c.Clear(); q.Clear();
-            g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); var lib = FishModels.I; r.sharedMaterials = new[] { glows && lib.glow != null ? lib.glow : lib.whaleSkin != null ? lib.whaleSkin : lib.skin, lib.outline }; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; return g;
+            g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); var lib = FishModels.I; r.sharedMaterials = new[] { glows ? Glow : Body, lib.outline }; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; return g;
         }
     }
 }

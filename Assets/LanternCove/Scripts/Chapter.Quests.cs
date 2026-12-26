@@ -449,7 +449,7 @@ namespace LanternCove
             var book = new GameObject("WordBook").transform; var f = hal.Front; book.position = hal.Face + f * 0.55f + Vector3.down * 0.42f; book.rotation = Quaternion.LookRotation(-f) * Quaternion.Euler(-24f, 0f, 0f);
             PropKit.Part(book, PrimitiveType.Cube, new Vector3(0f, -0.03f, 0f), new Vector3(0.62f, 0.03f, 0.42f), Vector3.zero, Palette.Roof);
             for (int i = -1; i <= 1; i += 2) PropKit.Part(book, PrimitiveType.Cube, new Vector3(0.145f * i, 0f, 0f), new Vector3(0.27f, 0.04f, 0.37f), new Vector3(0f, 0f, 8f * i), Palette.Cream);
-            hal.HoldL = new Vector3(-62f, 0f, 8f); hal.HoldR = new Vector3(-62f, 0f, -8f); hal.Look(book.position); y.Look(book.position); Medium(cs, hal, book.position);
+            hal.Cup(0.7f, 0.16f, 0.42f); hal.Look(book.position); y.Look(book.position); Medium(cs, hal, book.position);
             for (int i = 0; i < 3; i++) { Cutscene.Sfx("sfx_page", 0.8f, 0.9f + i * 0.08f, AudioHub.Page); yield return cs.Hold(0.55f); }
             yield return Talk(cs,
                 L("Halvar", "Barley... bell... here. BESBU. I wrote it down once, long ago.").To("You").M(Mood.Excited).C(Cutscene.Cut.Close));
@@ -457,7 +457,7 @@ namespace LanternCove
             yield return Talk(cs,
                 L("Halvar", "What it means... no. I only wrote down where I read it. The old library. I had to stand on a chair.").M(Mood.Calm).G(Gest.Shrug).C(Cutscene.Cut.Close),
                 L("Halvar", "It's out past the sand people. Wear something you don't mind sneezing in.").M(Mood.Happy).G(Gest.Nod).C(Cutscene.Cut.Over));
-            Destroy(book.gameObject); hal.HoldL = hal.HoldR = null; hal.Look(y); y.Feel(Mood.Proud).Do(Gest.Nod, 1.3f); Close(cs, y, hal.Face, 1.1f); yield return cs.Hold(1.1f); side = sv;
+            Destroy(book.gameObject); hal.Let(); hal.Look(y); y.Feel(Mood.Proud).Do(Gest.Nod, 1.3f); Close(cs, y, hal.Face, 1.1f); yield return cs.Hold(1.1f); side = sv;
         }
 
         /// The first time you meet it. You have a rod; it has the rest of the pit.

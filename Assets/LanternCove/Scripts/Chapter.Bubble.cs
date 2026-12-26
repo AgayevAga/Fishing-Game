@@ -210,11 +210,11 @@ namespace LanternCove
                 L("You", "But she got there.").M(Mood.Calm).C(Cutscene.Cut.Close),
                 L("Fizz", "She did. And I was too ashamed to answer. Then it was a year. Then it was nine.").M(Mood.Sad).C(Cutscene.Cut.Over),
                 L("You", "Blow one now. I'll take your answer down to her.").M(Mood.Happy).C(Cutscene.Cut.Close));
-            yield return cs.Hold(0.9f); f.HoldL = new Vector3(-58f, 0f, 12f); f.HoldR = new Vector3(-58f, 0f, -12f); f.Look(f.Face + f.Front * 0.6f + Vector3.down * 0.7f); Close(cs, f, y.Face, 0.85f);
+            yield return cs.Hold(0.9f); f.Cup(0.66f, 0.1f, 0.36f); f.Look(f.Face + f.Front * 0.6f + Vector3.down * 0.7f); Close(cs, f, y.Face, 0.85f);
             yield return Talk(cs,
                 L("Fizz", "With these? They've shaken ever since. Anything bigger than a bucket goes pop.").M(Mood.Sad).C(Cutscene.Cut.Keep),
                 L("Fizz", "There's nothing wrong with the horn. It's me.").M(Mood.Calm).C(Cutscene.Cut.Keep));
-            f.HoldL = f.HoldR = null; y.Feel(Mood.Sad); Close(cs, y, f.Face, 1.1f); yield return cs.Hold(1.7f);
+            f.Let(); y.Feel(Mood.Sad); Close(cs, y, f.Face, 1.1f); yield return cs.Hold(1.7f);
             if (b != null)
             {
                 b.At(Spot(f.Feet, y.Feet - f.Feet + side * 2f, 1.3f), f.Feet); b.Hop(0.35f); partner = "Fizz";
@@ -437,17 +437,17 @@ namespace LanternCove
             {
                 float r = Mathf.Lerp(0.1f, 2.3f, Mathf.SmoothStep(0f, 1f, t)); big.localScale = Vector3.one * (r * 2f); big.position = top + Vector3.up * r * 0.94f;
                 if ((puff -= Time.deltaTime) < 0f && t < 0.9f) { puff = 0.07f; var h = w.Hole; FloatBubble.Make(h, (horn.position + Vector3.up * 1f - h) * 1.35f + Vector3.up * 2.4f, 0.12f + Random.value * 0.14f, 1.7f); }
-                if (!cut && t > 0.55f) { cut = true; cs.Hand = 0.2f; f.HoldL = new Vector3(-88f, 0f, 24f); f.HoldR = new Vector3(-88f, 0f, -24f); Close(cs, f, y.Face, 0.9f); }
+                if (!cut && t > 0.55f) { cut = true; cs.Hand = 0.2f; f.Cup(0.88f, 0.2f, 0.4f); Close(cs, f, y.Face, 0.9f); }
                 if (cs.Skipping) break; yield return null;
             }
-            f.HoldL = f.HoldR = null; big.localScale = Vector3.one * 4.6f; big.position = top + Vector3.up * 2.16f; Crane(cs, at + Vector3.up * 2.6f, -d + side * 0.8f, 12f, 1.6f, 3.4f, 4f, 56f, 12f); foreach (var p in Puppet.All) p.Feel(Mood.Calm); yield return cs.Hold(2.6f);
+            f.Let(); big.localScale = Vector3.one * 4.6f; big.position = top + Vector3.up * 2.16f; Crane(cs, at + Vector3.up * 2.6f, -d + side * 0.8f, 12f, 1.6f, 3.4f, 4f, 56f, 12f); foreach (var p in Puppet.All) p.Feel(Mood.Calm); yield return cs.Hold(2.6f);
             if (b != null) yield return Talk(cs, L("Blip", "It isn't wobbling.").M(Mood.Calm).G(Gest.Secret).To("Fizz").C(Cutscene.Cut.Close), L("Fizz", "Ssh. Don't tell it.").M(Mood.Worried).G(Gest.Secret).To("Blip").C(Cutscene.Cut.Close));
             // she blows a small one herself, into her own two paws
-            y.At(Spot(f.Feet, y.Feet - f.Feet, 1.7f), f.Feet).Look(f); f.Look(y).Feel(Mood.Calm); var small = WordBubble.Gold("Answer", 0.02f); f.HoldL = new Vector3(-66f, 0f, 10f); f.HoldR = new Vector3(-66f, 0f, -10f); Close(cs, f, y.Face, 0.85f);
+            y.At(Spot(f.Feet, y.Feet - f.Feet, 1.7f), f.Feet).Look(f); f.Look(y).Feel(Mood.Calm); var small = WordBubble.Gold("Answer", 0.02f); f.Cup(); Close(cs, f, y.Face, 0.85f);
             for (float t = 0f; t < 1f; t += Time.deltaTime / 2.2f) { small.localScale = Vector3.one * Mathf.Lerp(0.04f, 0.42f, t); small.position = f.Face + f.Front * 0.62f + Vector3.down * 0.32f; if (cs.Skipping) break; yield return null; }
             small.localScale = Vector3.one * 0.42f; small.position = f.Face + f.Front * 0.62f + Vector3.down * 0.32f;
             yield return Talk(cs, L("Fizz", "This is for Marina. It's my answer. Don't pop it.").M(Mood.Shy).To("You").C(Cutscene.Cut.Keep), L("Fizz", "...And don't listen to it. It's for her.").M(Mood.Stern).To("You").C(Cutscene.Cut.Close));
-            y.HoldL = new Vector3(-66f, 0f, 10f); y.HoldR = new Vector3(-66f, 0f, -10f); f.HoldL = f.HoldR = null; Two(cs, y, f, 1.5f); { var a0 = small.position; for (float t = 0f; t < 1f; t += Time.deltaTime / 1.1f) { small.position = Vector3.Lerp(a0, y.Face + y.Front * 0.62f + Vector3.down * 0.32f, Mathf.SmoothStep(0f, 1f, t)); yield return null; } } y.Do(Gest.Nod, 1.2f); yield return cs.Hold(1f);
+            y.Cup(); f.Let(); Two(cs, y, f, 1.5f); { var a0 = small.position; for (float t = 0f; t < 1f; t += Time.deltaTime / 1.1f) { small.position = Vector3.Lerp(a0, y.Face + y.Front * 0.62f + Vector3.down * 0.32f, Mathf.SmoothStep(0f, 1f, t)); yield return null; } } y.Do(Gest.Nod, 1.2f); yield return cs.Hold(1f);
             if (b != null)
             {
                 partner = "Fizz"; yield return Talk(cs,
@@ -455,19 +455,19 @@ namespace LanternCove
             }
             // in you go. They roll you down the beach
             yield return cs.FadeTo(1f, 0.35f, Cutscene.Night); y.Pinned = true; var c0 = at + Vector3.up * 2.3f; big.position = c0; y.At(c0 + Vector3.down * 1.7f, c0 + d * 9f, false); y.Look(nose); Destroy(horn.gameObject);
-            var line = new[] { (f, -0.5f), (b, 1.3f), (s, -2f) }; foreach (var (p, x) in line) if (p != null) { p.At(P(-2.7f, x), nose); p.HoldL = new Vector3(-84f, 0f, 6f); p.HoldR = new Vector3(-84f, 0f, -6f); p.Look(big); p.Feel(Mood.Stern); }
+            var line = new[] { (f, -0.5f), (b, 1.3f), (s, -2f) }; foreach (var (p, x) in line) if (p != null) { p.At(P(-2.7f, x), nose); p.PoseL = p.PoseR = new Paw(0.2f, 0.86f, 0.42f, new Vector3(0f, 0f, 1f), curl: 0.1f, fingers: new Vector3(0f, 1f, 0.2f)); p.Look(big); p.Feel(Mood.Stern); }
             w.Place(at + d * (bay + 2f) + side * 8f, at); w.Still = true; cs.Look(at + d * 5f + side * 9f + Vector3.up * 1.6f, at + d * 1f + Vector3.up * 1.8f, 52f); cs.Lit(null); cs.Hand = 0.4f; yield return cs.FadeTo(0f, 0.4f); bool said = false;
             var bob = Vector3.zero;
             for (float t = 0f; t < 1f; t += Time.deltaTime / 5.2f)
             {
                 float k = t * t * (3f - 2f * t), go = k * 9f; var c = c0 + d * go; float ground = Island.Height(c.x, c.z); c.y = Mathf.Max(ground + 2.3f, 0.7f); float j = Mathf.Sin(t * 20f) * 0.03f; big.position = c; big.localScale = new Vector3(1f + j, 1f - j, 1f + j) * 4.6f; y.transform.position = c + Vector3.down * 1.7f; small.position = y.Face + y.Front * 0.62f + Vector3.down * 0.32f;
                 foreach (var (p, x) in line) if (p != null) { float ahead = Mathf.Min(-2.7f + go, 1.6f); p.transform.position = P(ahead, x); p.Trudge = go < 4.2f ? 1f : 0f; }
-                if (!said && t > 0.5f) { said = true; foreach (var (p, _) in line) if (p != null) { p.HoldL = p.HoldR = null; p.Trudge = 0f; p.Do(Gest.Wave, 3f); p.Feel(p == f ? Mood.Worried : Mood.Happy); } FxLibrary.Splash(c, 2f); AudioHub.Play(AudioHub.Splash, 0.6f, 0.8f); }
+                if (!said && t > 0.5f) { said = true; foreach (var (p, _) in line) if (p != null) { p.Let(); p.Trudge = 0f; p.Do(Gest.Wave, 3f); p.Feel(p == f ? Mood.Worried : Mood.Happy); } FxLibrary.Splash(c, 2f); AudioHub.Play(AudioHub.Splash, 0.6f, 0.8f); }
                 yield return null;
             }
             Single(cs, f, big.position, 1f, 30f); yield return cs.Hold(1.2f);
             // out over the bay, with her swimming alongside
-            y.HoldL = new Vector3(-66f, 0f, 10f); y.HoldR = new Vector3(-66f, 0f, -10f); w.Still = false;
+            y.Cup(); w.Still = false;
             void Ride(Vector3 c, float wob) { float j = Mathf.Sin(Time.time * 3f) * wob; big.position = c; big.localScale = new Vector3(1f + j, 1f - j, 1f + j) * 4.6f; y.transform.position = c + Vector3.down * 1.7f; small.position = y.Face + y.Front * 0.62f + Vector3.down * 0.32f; }
             Vector3 Out(float far, float up) { var p = at + d * far; p.y = up; return p; }
             for (float t = 0f; t < 1f && !cs.Skipping; t += Time.deltaTime / 5.5f)
@@ -493,7 +493,7 @@ namespace LanternCove
             if (w != null) Destroy(w.gameObject); Puppet.ReleaseAll(); var s = Isles.Named("deep"); var pc = PlayerController.I; flames.Clear();
             pc.Warp(s.Landing, s.Yaw); yield return new WaitForSeconds(1.2f);
             var y = Enter(cs, s.Centre3); y.Pinned = true; cs.Score("cue_dive", 0.9f); cs.Look(Cutscene.Tone.None); cs.Hand = 0.3f; cs.Lit(() => y != null ? y.Face : s.Landing, 0.9f, new Color(0.8f, 0.95f, 1f)); cs.Blur = 0f;
-            var into = new Vector3(s.Inward.x, 0f, s.Inward.y); var r = Vector3.Cross(Vector3.up, into); var land = s.Landing; var big = FloatBubble.Plain("Diving", 2f); var small = WordBubble.Gold("Answer", 0.21f); y.HoldL = new Vector3(-66f, 0f, 10f); y.HoldR = new Vector3(-66f, 0f, -10f); y.Feel(Mood.Calm);
+            var into = new Vector3(s.Inward.x, 0f, s.Inward.y); var r = Vector3.Cross(Vector3.up, into); var land = s.Landing; var big = FloatBubble.Plain("Diving", 2f); var small = WordBubble.Gold("Answer", 0.21f); y.Cup(); y.Feel(Mood.Calm);
             var glow = new GameObject("Glow").AddComponent<Light>(); glow.type = LightType.Point; glow.range = 9f; glow.intensity = 1.5f; glow.color = new Color(1f, 0.85f, 0.5f);
             var top = land - into * 20f + Vector3.up * FromHigh; Vector3 Way(float t) { var p = Vector3.Lerp(top, land + Vector3.up * 2.1f, t); return p + r * (Mathf.Sin(t * 5f) * 5f * (1f - t)); }
             Vector3 At(float t) { var p = Way(t); big.position = p; float j = Mathf.Sin(Time.time * 2.4f) * 0.025f; big.localScale = new Vector3(1f + j, 1f - j, 1f + j) * 4f; y.transform.position = p + Vector3.down * 1.55f; small.position = y.Face + y.Front * 0.62f + Vector3.down * 0.32f; glow.transform.position = p; return p; }
@@ -534,7 +534,7 @@ namespace LanternCove
                 m.At(Puppet.Ground(tab + into * 0.95f + Vector3.up), land).Feel(Mood.Calm).Look(tab + Vector3.up * 0.7f); y.At(Puppet.Ground(tab - into * 1.35f + Vector3.up), tab).Look(m); if (o != null) o.At(Puppet.Ground(tab - into * 0.6f - side * 2.6f + Vector3.up), tab).Look(m); Survey(tab, side, 24f); clutter.Clear(); Carry();
                 cs.Score("cue_hum", 0.6f); cs.Look(Cutscene.Tone.Warm); Crane(cs, tab + Vector3.up * 1f, side * 0.55f - into, 4.7f, 1.2f, 1.7f, 4f, 50f, 8f); yield return cs.FadeTo(0f, 0.7f); m.Do(Gest.LookDown, 1.5f); yield return cs.Hold(1.6f); m.Look(y); m.Do(Gest.Gasp, 1.2f); Close(cs, m, y.Face); yield return cs.Hold(1.2f); partner = "Marina"; framed = null;
                 yield return Talk(cs, L("Marina", "...You came down in a bubble?").M(Mood.Calm).To("You").C(Cutscene.Cut.Close), L("Marina", "Nobody can blow one that big. Only my sister.").M(Mood.Worried).To("You").C(Cutscene.Cut.Over)); Carry();
-                y.Do(Gest.None); y.Look(small); Two(cs, y, m, 1.5f); var from = small.position; var to = Vector3.Lerp(y.Face, m.Face, 0.62f) + Vector3.up * 0.05f; y.HoldL = y.HoldR = null; y.Do(Gest.Offer, 2f); m.Look(small); for (float t = 0f; t < 1f; t += Time.deltaTime / 2.6f) { small.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t)) + Vector3.up * Mathf.Sin(t * 7f) * 0.05f; if (cs.Skipping) break; yield return null; }
+                y.Do(Gest.None); y.Look(small); Two(cs, y, m, 1.5f); var from = small.position; var to = Vector3.Lerp(y.Face, m.Face, 0.62f) + Vector3.up * 0.05f; y.Let(); y.Do(Gest.Offer, 2f); m.Look(small); for (float t = 0f; t < 1f; t += Time.deltaTime / 2.6f) { small.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t)) + Vector3.up * Mathf.Sin(t * 7f) * 0.05f; if (cs.Skipping) break; yield return null; }
                 Close(cs, m, small.position, 1.15f); m.Do(Gest.Reach, 1.8f, small.position); yield return cs.Hold(1.1f); FxLibrary.Sparkle(small.position, 1.2f); AudioHub.Play(AudioHub.Plop, 0.5f, 1.4f); Destroy(small.gameObject); m.Feel(Mood.Calm);
                 yield return cs.Say(L("Fizz", "Marina? It's Fizz. I heard you. Every night.")); yield return cs.Hold(0.8f); m.Feel(Mood.Sad); yield return cs.Say(L("Fizz", "I'm sorry I told you not to come back. I miss you too.")); m.Do(Gest.Sigh, 2.2f); yield return cs.Hold(2.4f);
                 yield return Talk(cs, L("Marina", "...She answered.").M(Mood.Sad).To("You").C(Cutscene.Cut.Close), L("You", "And it didn't wobble.").M(Mood.Happy).To("Marina").C(Cutscene.Cut.Close));

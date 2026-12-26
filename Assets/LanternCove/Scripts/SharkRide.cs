@@ -11,18 +11,18 @@ namespace LanternCove
     public partial class SharkRide : MonoBehaviour
     {
         // ------------------------------------------------------------------ numbers to tune
-        const float LeanSpeed = 9f, PullSpeed = 6.5f, Quick = 3.2f;            // m/s sideways and up; how fast the animal answers (higher is snappier)
+        const float LeanSpeed = 15f, PullSpeed = 10.5f, Quick = 4.2f;            // m/s sideways and up; how fast the animal answers (higher is snappier)
         const float MouseLean = 0.05f, MouseBack = 1.5f;                        // how much a mouse move leans you, and how fast it comes back by itself
         const float SinkBy = 0.28f;                                             // without pulling the animal sinks, this part of PullSpeed
-        const float HitAir = 0.12f, HitSlow = 0.55f, HitRest = 1.1f;            // a knock costs this much air and speed; seconds before the next can hurt
-        const float NearBy = 1.7f, NearBoost = 3f;                              // metres that count as a near miss, and the speed it gives
+        const float HitAir = 0.08f, HitSlow = 0.6f, HitRest = 0.9f;            // a knock costs this much air and speed; seconds before the next can hurt
+        const float NearBy = 2.2f, NearBoost = 5f;                              // metres that count as a near miss, and the speed it gives
         const float BellCatch = 4.6f, BellPull = 9f;                            // you breathe inside this radius; from this far the bell draws you in
-        const float DrainFirst = 1f / 26f, DrainRing = 1f / 21f, DrainHim = 1f / 32f;       // air a second
+        const float DrainFirst = 1f / 26f, DrainRing = 1f / 15f, DrainHim = 1f / 27f;       // air a second
         const float Mercy = 0.45f;                                              // after every blackout at the same place the air lasts this much longer and the bells pull harder
         const float GripTime = 2.6f;                                            // seconds you can let go at the very end
-        const float EyeUp = 1.72f, EyeBack = 0.15f, Fov = 74f, FovFast = 88f;   // the camera over his back
+        const float EyeUp = 1.72f, EyeBack = 0.15f, Fov = 74f, FovFast = 99f;   // the camera over his back
         const float LeanDeg = 36f, ViewRoll = 0.42f;                            // how far the animal lies over in a turn, and how much of that the picture does (motion sickness!)
-        const float BuckPush = 0.8f, BuckHold = 1.5f, BuckTime = 2.2f, BuckRoll = 58f;      // he throws himself over: his push, your lean against it, seconds, degrees
+        const float BuckPush = 1.05f, BuckHold = 2f, BuckTime = 1.7f, BuckRoll = 66f;      // he throws himself over: his push, your lean against it, seconds, degrees
 
         public static bool On { get; private set; }
         public static float Air { get; private set; } = 1f;
@@ -37,7 +37,7 @@ namespace LanternCove
         public static event Action<Vector3, float> Knock;
 
         static SharkRide me; enum Phase { Wait, Ride, Turn, Black, End }
-        string course; Action<bool> done; Phase phase; float phaseT, s, sp, aimIdle, hurtT, shake, boost, heartT, grip = 1f, turnK, cpS, tilt, buckT = 99f, buckSide, slip, slipV, mount = 1f, camRoll, hintT, clock, lastBellS, blackAir, growl; bool him, finale, zeroSaid, turned;
+        string course; Action<bool> done; Phase phase; float phaseT, s, sp, aimIdle, hurtT, shake, boost, heartT, surge, grip = 1f, turnK, cpS, tilt, buckT = 99f, buckSide, slip, slipV, mount = 1f, camRoll, hintT, clock, lastBellS, blackAir, growl; bool him, finale, zeroSaid, turned;
         Vector2 off, offV, aim, steer; Vector3 middle, eyeP; Quaternion eyeQ = Quaternion.identity; Biscuit ray; Shark shark; Transform back, hold;
         PlayerController pc; FishingController fc; Transform cam; Camera lens; Vector3 homeP; float homeYaw, homePitch, homeNear, homeSun; Transform carrier, pawL, pawR; Light lamp; Transform sea; readonly List<Renderer> hidden = new List<Renderer>(); AudioSource rush;
         Biscuit[] rivals = new Biscuit[0]; readonly Vector2[] rivalOff = new Vector2[2]; readonly float[] rivalS = new float[2]; Whale whale; float whaleA; bool ended;
@@ -57,7 +57,7 @@ namespace LanternCove
             fc?.ResetLine(); if (fc != null) { fc.enabled = false; if (fc.line != null) fc.line.enabled = false; if (fc.bobber != null) fc.bobber.gameObject.SetActive(false); }
             // a carrier keeps everybody else (the skin of the air bubble, swimming, bubbles) from moving the player meanwhile
             carrier = new GameObject("Seat").transform; carrier.SetParent(transform, false); pc.Carrier = carrier; pc.enabled = false; var cc = pc.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false;
-            Rail(); Things(); Paws(); Sea(); Specks(); var l = new GameObject("RideLamp"); l.transform.SetParent(transform, false); lamp = l.AddComponent<Light>(); lamp.type = LightType.Point; lamp.shadows = LightShadows.None; lamp.range = 30f; lamp.intensity = him ? 2.6f : 1.5f; lamp.color = him ? new Color(0.7f, 0.88f, 1f) : new Color(1f, 0.9f, 0.72f);
+            Rail(); if (OpenSea.I == null) { foreach (var u in FindObjectsByType<Undersea>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (u.isle == "city") OpenSea.Make(u.isle, u.transform, u.ball, u.bubble); } if (him) OpenSea.Climb(helix); Things(); Paws(); Sea(); Specks(); var l = new GameObject("RideLamp"); l.transform.SetParent(transform, false); lamp = l.AddComponent<Light>(); lamp.type = LightType.Point; lamp.shadows = LightShadows.None; lamp.range = 30f; lamp.intensity = him ? 2.6f : 1.5f; lamp.color = him ? new Color(0.7f, 0.88f, 1f) : new Color(1f, 0.9f, 0.72f);
             Frame(0f, out var p, out var q); s = 0f; sp = 0f; middle = p;
             if (him) { shark = Shark.I != null ? Shark.I : Shark.Create(p + Vector3.down * 20f, q.eulerAngles.y); shark.Dead = false; shark.Calm = shark.Roll = shark.Maw = 0f; shark.Lamp.SetActive(true); back = shark.Back; hold = shark.Notch; mount = 0f; phase = Phase.Wait; eyeP = p + Vector3.up * 5f; eyeQ = Quaternion.LookRotation(q * Vector3.forward + Vector3.down * 0.35f); ShowAir = false; }
             else { ray = Biscuit.Create(p, q.eulerAngles.y); ray.Ride(p, q, 0f); back = ray.Back; hold = ray.Hold; phase = Phase.Ride; ShowAir = true; eyeQ = q; }
@@ -67,7 +67,7 @@ namespace LanternCove
 
         void Finish()
         {
-            if (ended) return; ended = true; RideMusic.Stop(him ? 0.4f : 1.5f); if (Soundscape.I != null) Soundscape.I.Duck = 0f; foreach (var r in hidden) if (r != null) r.enabled = true; if (DayCycle.I != null && DayCycle.I.sun != null) DayCycle.I.sun.intensity = homeSun;
+            if (ended) return; ended = true; OpenSea.ClimbOver(); if (!him) { RideMusic.Stop(1.5f); if (Soundscape.I != null) Soundscape.I.Duck = 0f; } foreach (var r in hidden) if (r != null) r.enabled = true; if (DayCycle.I != null && DayCycle.I.sun != null) DayCycle.I.sun.intensity = homeSun;
             if (ray != null) Destroy(ray.gameObject); foreach (var r in rivals) if (r != null) Destroy(r.gameObject); if (whale != null) Destroy(whale.gameObject);
             if (shark != null) { shark.Effort = 1f; shark.Calm = shark.Roll = shark.Maw = 0f; shark.Lamp.SetActive(false); }          // he stays: the film goes on with him
             if (lens != null) lens.nearClipPlane = homeNear; pc.enabled = true; pc.Release(); pc.Warp(homeP, homeYaw, homePitch); if (fc != null) fc.enabled = true; On = false; me = null; HintKey = HintWord = ""; Dark = Knocked = 0f; ShowAir = false; var d = done; done = null; Destroy(gameObject); d?.Invoke(true);
@@ -86,7 +86,7 @@ namespace LanternCove
         {
             MeshRenderer near = null; float best = 1e9f; foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (r.name == "DeepSea") { float d = (r.transform.position - middle).sqrMagnitude; if (d < best) { best = d; near = r; } if (r.enabled) { hidden.Add(r); r.enabled = false; } }
             homeSun = DayCycle.I != null && DayCycle.I.sun != null ? DayCycle.I.sun.intensity : 1f; if (near == null) return;
-            var g = new GameObject("RideSea"); g.transform.SetParent(transform, false); var m = near.GetComponent<MeshFilter>().sharedMesh; g.AddComponent<MeshFilter>().sharedMesh = m; var q = g.AddComponent<MeshRenderer>(); q.sharedMaterial = near.sharedMaterial; q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; g.transform.localScale = Vector3.one * (420f / Mathf.Max(0.01f, m.bounds.extents.x)); sea = g.transform;
+            var g = new GameObject("RideSea"); g.transform.SetParent(transform, false); var m = near.GetComponent<MeshFilter>().sharedMesh; g.AddComponent<MeshFilter>().sharedMesh = m; var q = g.AddComponent<MeshRenderer>(); q.sharedMaterial = near.sharedMaterial; q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; g.transform.localScale = Vector3.one * (900f / Mathf.Max(0.01f, m.bounds.extents.x)); sea = g.transform;
         }
 
         // ------------------------------------------------------------------ every frame
@@ -98,7 +98,7 @@ namespace LanternCove
         {
             if (ended || pc == null) return; var loop = GameLoop.I; float dt = Mathf.Min(Time.deltaTime, 0.05f); bool go = dt > 0f && (loop == null || loop.State == RunState.Running || loop.State == RunState.Cutscene);
             if (!go) { if (rush != null) rush.volume = 0f; return; }
-            clock += dt; phaseT += dt; hurtT -= dt; if ((hintT -= dt) < 0f) HintKey = HintWord = ""; Knocked = Mathf.MoveTowards(Knocked, 0f, dt * 1.6f); shake = Mathf.MoveTowards(shake, 0f, dt * 1.5f); boost = Mathf.MoveTowards(boost, 0f, dt * 2.2f);
+            clock += dt; phaseT += dt; hurtT -= dt; if ((hintT -= dt) < 0f) HintKey = HintWord = ""; Knocked = Mathf.MoveTowards(Knocked, 0f, dt * 1.6f); shake = Mathf.MoveTowards(shake, 0f, dt * 1.5f); boost = Mathf.MoveTowards(boost, 0f, dt * 3f); surge = Mathf.MoveTowards(surge, 0f, dt * 6f);
             // leaning: keys and stick at once, the mouse adds up and comes back by itself
             bool input = loop == null || Time.frameCount > loop.RunStartFrame + 1; var look = input ? Act.Look(pc.mouseSensitivity, pc.stickSpeed, dt) : Vector2.zero; aim = Vector2.ClampMagnitude(aim * Mathf.Exp(-MouseBack * dt) + look * MouseLean, 1f); bool pull = input && (Act.Held || Act.JumpHeld);
             steer = input ? Vector2.ClampMagnitude(aim + Act.Move, 1f) : Vector2.zero; steer.y = Mathf.Clamp(steer.y + (pull ? 0.9f : -SinkBy), -1f, 1f);
@@ -109,10 +109,10 @@ namespace LanternCove
                 case Phase.Turn: TurnOver(dt, pull); break;
                 case Phase.Black:
                     Veil = Mathf.MoveTowards(Veil, 1f, dt / 0.9f); sp = Mathf.MoveTowards(sp, 2f, dt * 8f); s = Mathf.Min(s + sp * dt, length - 5f); Place(dt); if (phaseT > 1.25f) Again(); break;
-                case Phase.End: Veil = Mathf.MoveTowards(Veil, 1f, dt / (him ? 0.35f : 1.1f)); s = Mathf.Min(s + sp * dt, length - 0.5f); Place(dt); if (Veil >= 1f) { Finish(); return; } break;
+                case Phase.End: Veil = Mathf.MoveTowards(Veil, 1f, dt / (him ? 0.7f : 1.1f)); s = Mathf.Min(s + sp * dt, length - 0.5f); Place(dt); if (Veil >= 1f) { Finish(); return; } break;
             }
             if (phase != Phase.Black && phase != Phase.End) Veil = Mathf.MoveTowards(Veil, 0f, dt / 0.9f);
-            Light_(dt); Eye(dt); Dust(dt); Sound(dt);
+            Light_(dt); Eye(dt); Dust(dt); Sound(dt); Wrack(dt);
         }
 
         // ---- the Landlord comes from below
@@ -136,7 +136,7 @@ namespace LanternCove
             eyeQ = Quaternion.Slerp(eyeQ, Quaternion.LookRotation(shark.Notch.position + q * Vector3.forward * 4f - eyeP), K(3f * Mathf.Clamp01(waitGrab * 0.9f), dt)); eyeP += Vector3.down * (dt * 0.6f); shake = Mathf.Max(shake, 0.35f * u);
             if (waitGrab > 0.75f && pull || waitGrab > 2.3f)
             {
-                phase = Phase.Ride; phaseT = 0f; sp = 9f; ShowAir = true; fromP = eyeP; fromQ = eyeQ; HintKey = ""; AudioHub.Play(AudioHub.Thud, 1f, 0.6f); AudioHub.Play(AudioHub.Bite, 0.8f, 0.7f); Cutscene.Sfx("sfx_gulpair", 0.8f); Cutscene.Sfx("sfx_shark", 1f, 1f, AudioHub.Thunder); shake = 0.8f; shark.Burst(); cpS = 0f; Dark = 0f;
+                phase = Phase.Ride; phaseT = 0f; sp = 22f; surge = 14f; ShowAir = true; fromP = eyeP; fromQ = eyeQ; HintKey = ""; AudioHub.Play(AudioHub.Thud, 1f, 0.6f); AudioHub.Play(AudioHub.Bite, 0.8f, 0.7f); Cutscene.Sfx("sfx_gulpair", 0.8f); Cutscene.Sfx("sfx_shark", 1f, 1f, AudioHub.Thunder); shake = 0.8f; shark.Burst(); cpS = 0f; Dark = 0f;
             }
         }
 
@@ -146,18 +146,18 @@ namespace LanternCove
         {
             mount = Mathf.MoveTowards(mount, 1f, dt / 0.95f); Frame(s, out _, out var q0); float slope = (q0 * Vector3.forward).y, want = SpeedAt(s);
             // uphill an animal only goes when you make it
-            if (slope > 0.12f) want *= pull ? 1.08f : him ? 0.3f : 0.5f; if (finale && Air <= 0f) want = pull ? 11f : 3f; want += boost; if (hurtT > 0.4f) want *= HitSlow; if (!him && phaseT < 1.4f && s < 5f) want = 1.5f; sp = Mathf.Lerp(sp, want, K(1.6f, dt)); float was = s; s += sp * dt;
+            if (slope > 0.12f) want *= pull ? 1.08f : him ? 0.3f : 0.5f; if (slope < 0f) want -= slope * 22f; if (finale && Air <= 0f) want = pull ? 15f : 4f; else want += boost + surge; if (hurtT > 0.4f) want *= HitSlow; if (!him && phaseT < 1.4f && s < 5f) want = 1.5f; sp = Mathf.Lerp(sp, want, K(1.6f, dt)); float was = s; s += sp * dt;
             var push = Pull(dt); offV = Vector2.Lerp(offV, new Vector2(steer.x * LeanSpeed, steer.y * PullSpeed), K(Quick, dt)) + push * dt; off += offV * dt; Edge();
             Buck(dt); Cross(was, dt); Cues(was); if (phase != Phase.Ride) { Place(dt); return; }
             // ---- air
             float drain = him ? DrainHim : course == "lesson2" ? DrainRing : DrainFirst;
             if (finale) Air = Mathf.Max(0f, Air - sp * dt / Mathf.Max(20f, zeroS - lastBellS) - dt * 0.003f); else Air -= drain * dt * (clock < 4f ? 0f : 1f) / (1f + tries * Mercy);
             if (finale && Air <= 0f) { if (!zeroSaid) { zeroSaid = true; Hint("LMB", "Hold on", 60f); fc?.Call("Dorsa", "Don't let go."); } grip = Mathf.Clamp01(grip + (pull ? dt / 1.4f : -dt / (GripTime * (1f + tries * Mercy)))); } else grip = 1f;
-            Dark = Mathf.Lerp(Dark, finale && Air <= 0f ? Mathf.Lerp(0.97f, 0.72f, grip) + 0.12f * Mathf.InverseLerp(zeroS, length, s) : Mathf.InverseLerp(0.34f, 0f, Air) * 0.66f, K(3f, dt));
+            Dark = Mathf.Lerp(Dark, finale && Air <= 0f ? Mathf.Lerp(0.95f, Mathf.Lerp(0.66f, 0.2f, Mathf.InverseLerp(zeroS, length, s)), grip) : Mathf.InverseLerp(0.34f, 0f, Air) * 0.66f, K(3f, dt));
             if (Air < 0.3f && (heartT -= dt) < 0f) { heartT = Mathf.Lerp(0.42f, 0.95f, Air / 0.3f); Cutscene.Sfx("sfx_heart", Mathf.Lerp(1f, 0.4f, Air / 0.3f)); }
             if (Air <= 0f && !finale || grip <= 0f) { phase = Phase.Black; phaseT = 0f; Cutscene.Sfx("sfx_gasp", 0.5f, 0.7f); }
             Place(dt); Rivals(dt); Wander(dt);
-            if (s >= length - (him ? 5f : 12f)) { phase = Phase.End; phaseT = 0f; VeilColor = Color.black; if (!him) AudioHub.Play(AudioHub.Chime, 0.6f, 1f); }
+            if (s >= length - (him ? 5f : 12f)) { phase = Phase.End; phaseT = 0f; VeilColor = him ? new Color(0.93f, 1f, 0.97f) : Color.black; if (him) { AudioHub.Play(AudioHub.Whoosh, 1f, 0.6f); Cutscene.Sfx("sfx_gulpair", 1f, 1f, AudioHub.Plop); } if (!him) AudioHub.Play(AudioHub.Chime, 0.6f, 1f); }
         }
 
         /// The tube you can move in. Its walls are soft.
@@ -168,7 +168,7 @@ namespace LanternCove
 
         void Place(float dt)
         {
-            Frame(s, out var p, out var q); middle = p + q * new Vector3(off.x, off.y, 0f); float floor = Island.Height(middle.x, middle.z) + 3.2f; if (middle.y < floor) middle.y = floor;
+            Frame(s, out var p, out var q); middle = p + q * new Vector3(off.x, off.y, 0f); float floor = OpenSea.Floor(middle.x, middle.z) + 3.2f; if (middle.y < floor) middle.y = floor;
             float v = Mathf.Max(6f, sp); tilt = Mathf.Lerp(tilt, -Mathf.Clamp(offV.x / LeanSpeed, -1.2f, 1.2f) * LeanDeg, K(6f, dt)); var way = q * Quaternion.Euler(-Mathf.Atan2(offV.y, v) * Mathf.Rad2Deg * 0.8f, Mathf.Atan2(offV.x, v) * Mathf.Rad2Deg * 0.8f, 0f); float over = tilt + BuckTilt + turnK * 180f;
             if (shark != null) { shark.Effort = phase == Phase.Turn ? 1f : 1.12f + 0.2f * (buckT < BuckTime ? 1f : 0f); shark.Ride(middle, way * Quaternion.Euler(0f, 0f, over), dt); }
             if (ray != null) { ray.Effort = 1f + 0.4f * Mathf.InverseLerp(0.1f, 0.4f, (q * Vector3.forward).y); ray.Ride(middle, way * Quaternion.Euler(0f, 0f, over), dt); }
@@ -177,7 +177,7 @@ namespace LanternCove
         // ---- he throws himself over: lean the other way
 
         float BuckTilt => buckT < BuckTime ? buckSide * -BuckRoll * Mathf.Sin(Mathf.Clamp01(buckT / BuckTime) * Mathf.PI) * Mathf.Lerp(1f, 0.45f, Mathf.Clamp01(-steer.x * buckSide)) : 0f;
-        void Throw(float side) { buckT = 0f; buckSide = side; shark?.Burst(); Cutscene.Sfx("sfx_shark", 0.8f, UnityEngine.Random.Range(0.9f, 1.15f), AudioHub.Whoosh); if (bucks++ < 3) Hint(side > 0f ? "A" : "D", "Lean against him", BuckTime); }
+        void Throw(float side) { buckT = 0f; buckSide = side; surge = Mathf.Max(surge, 9f); shake = Mathf.Max(shake, 0.6f); shark?.Burst(); Cutscene.Sfx("sfx_shark", 0.8f, UnityEngine.Random.Range(0.9f, 1.15f), AudioHub.Whoosh); if (bucks++ < 3) Hint(side > 0f ? "A" : "D", "Lean against him", BuckTime); }
         int bucks;
         void Buck(float dt)
         {
@@ -224,14 +224,15 @@ namespace LanternCove
 
         void Eye(float dt)
         {
-            float sway = Mathf.Sin(clock * 1.7f) * 0.03f; var body = back.rotation; Frame(Mathf.Min(s + 5f, length), out _, out var ahead);
+            float sway = Mathf.Sin(clock * 1.7f) * 0.03f; var body = back.rotation; Frame(Mathf.Min(s + 5f + sp * 0.28f, length), out _, out var ahead);
             // the picture leans less than he does, except when he goes right over: then you go with him
             float over = Mathf.DeltaAngle(0f, tilt * ViewRoll + BuckTilt * 0.5f) - slip * 13f; camRoll = phase == Phase.Turn ? Mathf.Lerp(camRoll, turnK * 180f, K(7f, dt)) : Mathf.LerpAngle(camRoll, over, K(5f, dt));
             var way = ahead * Quaternion.Euler(-offV.y * 0.9f + 5f - aim.y * 5f, offV.x * 1.1f + aim.x * 7f, 0f); var q = Quaternion.LookRotation(way * Vector3.forward, Vector3.up) * Quaternion.Euler(0f, 0f, camRoll); var up = Vector3.Slerp(q * Vector3.up, body * Vector3.up, 0.55f).normalized;
             var p = back.position + up * (EyeUp - (ray != null ? 0.32f : 0f)) - q * Vector3.forward * EyeBack + q * Vector3.right * (slip * 0.5f) + q * Vector3.up * sway;
             if (phase != Phase.Wait) { float m = Mathf.SmoothStep(0f, 1f, mount); eyeP = m < 1f ? Vector3.Lerp(fromP, p, m) : p; eyeQ = m < 1f ? Quaternion.Slerp(fromQ, q, m) : cut ? q : Quaternion.Slerp(eyeQ, q, K(11f, dt)); cut = false; }
-            float n = clock * 23f, j = shake * shake; var jolt = Quaternion.Euler((Mathf.PerlinNoise(n, 1f) - 0.5f) * 9f * j, (Mathf.PerlinNoise(2f, n) - 0.5f) * 9f * j, (Mathf.PerlinNoise(n, 3f) - 0.5f) * 10f * j);
-            cam.SetPositionAndRotation(eyeP, eyeQ * jolt); pc.transform.position = eyeP - Vector3.up * pc.eyeHeight; cam.position = eyeP; carrier.position = eyeP; if (lens != null) lens.fieldOfView = Mathf.Lerp(lens.fieldOfView, Mathf.Lerp(Fov, FovFast, Mathf.InverseLerp(9f, 21f, sp)) + (finale && Air <= 0f ? -8f : 0f), K(3f, dt));
+            float n = clock * 23f, j = shake * shake + 0.035f * Mathf.InverseLerp(22f, 44f, sp);      // speed itself rattles the picture a little
+            var jolt = Quaternion.Euler((Mathf.PerlinNoise(n, 1f) - 0.5f) * 9f * j, (Mathf.PerlinNoise(2f, n) - 0.5f) * 9f * j, (Mathf.PerlinNoise(n, 3f) - 0.5f) * 10f * j);
+            cam.SetPositionAndRotation(eyeP, eyeQ * jolt); pc.transform.position = eyeP - Vector3.up * pc.eyeHeight; cam.position = eyeP; carrier.position = eyeP; if (lens != null) lens.fieldOfView = Mathf.Lerp(lens.fieldOfView, Mathf.Lerp(Fov, FovFast, Mathf.InverseLerp(12f, 42f, sp)) + (finale && Air <= 0f ? -8f : 0f), K(3f, dt));
             lamp.transform.position = eyeP + eyeQ * new Vector3(0f, 0.8f, 2.5f); if (sea != null) sea.position = eyeP;
             // both paws on the grip, arms coming from under the picture
             bool held = phase != Phase.Wait; for (int i = 0; i < 2; i++) { var h = i == 0 ? pawL : pawR; if (h == null) continue; if (h.gameObject.activeSelf != held) h.gameObject.SetActive(held); if (!held) continue; float d = i == 0 ? -1f : 1f; var g = hold.position + hold.rotation * new Vector3(d * (shark != null ? 0.13f : 0.15f), Mathf.Sin(clock * 9f + i) * 0.006f, shark != null ? -0.05f : 0f); var elbow = cam.position + cam.rotation * new Vector3(d * 0.42f, -0.95f, -0.25f); h.SetPositionAndRotation(g, Quaternion.LookRotation(g - elbow, hold.rotation * Vector3.up)); }
@@ -239,8 +240,8 @@ namespace LanternCove
 
         struct Tone { public float y; public Color fog, sky; public float lit, thick; public Tone(float y, float r, float g, float b, float lit, float thick, float s) { this.y = y; fog = new Color(r, g, b); sky = new Color(r * 0.8f + s, g * 0.8f + s * 1.15f, b * 0.8f + s * 1.4f); this.lit = lit; this.thick = thick; } }
         // height, colour of the water, daylight from above, thickness of the water, light on things
-        static readonly Tone[] Climb = { new Tone(30f, 0.035f, 0.13f, 0.23f, 0.1f, 0.0145f, 0.24f), new Tone(120f, 0.04f, 0.2f, 0.3f, 0.2f, 0.014f, 0.26f), new Tone(220f, 0.06f, 0.31f, 0.36f, 0.38f, 0.013f, 0.27f), new Tone(310f, 0.14f, 0.46f, 0.42f, 0.65f, 0.012f, 0.32f), new Tone(395f, 0.42f, 0.55f, 0.57f, 1f, 0.011f, 0.4f) };
-        static readonly Tone Tour = new Tone(0f, 0.06f, 0.26f, 0.4f, 0.4f, 0.0105f, 0.3f);
+        static readonly Tone[] Climb = { new Tone(30f, 0.035f, 0.13f, 0.25f, 0.16f, 0.0042f, 0.3f), new Tone(120f, 0.04f, 0.2f, 0.32f, 0.24f, 0.0044f, 0.3f), new Tone(220f, 0.06f, 0.31f, 0.38f, 0.4f, 0.005f, 0.3f), new Tone(310f, 0.14f, 0.46f, 0.44f, 0.65f, 0.0065f, 0.33f), new Tone(395f, 0.42f, 0.55f, 0.57f, 1f, 0.009f, 0.4f) };
+        static readonly Tone Tour = new Tone(0f, 0.05f, 0.22f, 0.37f, 0.42f, 0.0042f, 0.32f);       // clear enough to see all of the city from every ride
         /// DayCycle paints the sea every Update; here it is painted over, after it.
         void Light_(float dt)
         {
@@ -250,12 +251,12 @@ namespace LanternCove
 
         void Sound(float dt)
         {
-            float mute = AudioHub.Mute ? 0f : 1f; RideMusic.Phase = phase == Phase.Wait || phase == Phase.Turn && turnDone ? 0 : finale && Air <= 0f ? 4 : s >= climbS ? 3 : s >= wreckEnd ? 2 : 1;      // black water, bucking, along the glass, up, nothing left
-            if (rush.clip != null) { rush.volume = Mathf.Lerp(rush.volume, mute * Mathf.Lerp(0.05f, 0.4f, sp / 20f) * (AudioHub.I != null ? AudioHub.I.sfxVolume : 1f) * (1f - Veil * 0.8f), K(3f, dt)); rush.pitch = Mathf.Lerp(rush.pitch, 0.5f + sp * 0.035f, K(3f, dt)); }
+            float mute = AudioHub.Mute ? 0f : 1f; RideMusic.Phase = phase == Phase.Wait && phaseT < 5f || phase == Phase.Turn && turnDone ? 5 : phase == Phase.Wait ? 0 : finale && Air <= 0f ? 4 : s >= climbS ? 3 : s >= wreckEnd ? 2 : 1;      // black water, bucking, along the glass, up, nothing left
+            if (rush.clip != null) { rush.volume = Mathf.Lerp(rush.volume, mute * Mathf.Lerp(0.05f, 0.62f, sp / 38f) * (AudioHub.I != null ? AudioHub.I.sfxVolume : 1f) * (1f - Veil * 0.8f), K(3f, dt)); rush.pitch = Mathf.Lerp(rush.pitch, 0.5f + sp * 0.024f, K(3f, dt)); }
         }
 
         // specks in the water: without them nothing would tell you how fast you are
-        Mesh speckMesh; Vector3[] speckAt, speckV; const int SpeckN = 150; const float SpeckBox = 30f;
+        Mesh speckMesh; Vector3[] speckAt, speckV; const int SpeckN = 420; const float SpeckBox = 36f;
         void Specks()
         {
             speckAt = new Vector3[SpeckN]; speckV = new Vector3[SpeckN * 6]; var c = new Color[SpeckN * 6]; var q = new int[SpeckN * 24]; int[] o = { 0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5 };
@@ -265,7 +266,7 @@ namespace LanternCove
         Vector3 dustWas;
         void Dust(float dt)
         {
-            var e = cam.position; var v = (e - dustWas) / dt; dustWas = e; if (v.sqrMagnitude > 2500f) v = Vector3.zero; var f = v.sqrMagnitude > 0.5f ? v.normalized : cam.forward; var x = Vector3.Cross(f, Vector3.up).normalized; var y = Vector3.Cross(x, f); float len = 0.03f + v.magnitude * 0.022f;
+            var e = cam.position; var v = (e - dustWas) / dt; dustWas = e; if (v.sqrMagnitude > 10000f) v = Vector3.zero; var f = v.sqrMagnitude > 0.5f ? v.normalized : cam.forward; var x = Vector3.Cross(f, Vector3.up).normalized; var y = Vector3.Cross(x, f); float len = 0.03f + v.magnitude * 0.034f;
             for (int i = 0; i < SpeckN; i++)
             {
                 var p = speckAt[i]; var d = p - e; if (d.x > SpeckBox) p.x -= SpeckBox * 2f; else if (d.x < -SpeckBox) p.x += SpeckBox * 2f; if (d.y > SpeckBox) p.y -= SpeckBox * 2f; else if (d.y < -SpeckBox) p.y += SpeckBox * 2f; if (d.z > SpeckBox) p.z -= SpeckBox * 2f; else if (d.z < -SpeckBox) p.z += SpeckBox * 2f; if ((p - e).sqrMagnitude > 90000f) p = e + f * 20f; p.y += dt * 0.25f; speckAt[i] = p;

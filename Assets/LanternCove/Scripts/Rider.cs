@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace LanternCove
 {
-    /// A puppet that is not standing up: on a shark's back, thrown through the air, lying in the water. The puppet turns itself
-    /// upright every frame, so this one has the last word after it. Remove it and the puppet stands again.
+    /// A puppet that is not standing up: on a shark's back, thrown through the air, lying in the water. It goes there first,
+    /// and the puppet then moves its arms and head from there (Puppet.Tick leaves the turning to this one). Remove it and the puppet stands again.
     [DefaultExecutionOrder(500)]
     public class Rider : MonoBehaviour
     {

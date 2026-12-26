@@ -196,7 +196,11 @@ namespace LanternCove
 
         class Limb
         {
-            public ArmSkin a; public Transform arm; public float s, stretch, l1, l2, fitB, fitH, lies, most, give, lies0; public bool grip, fitted; public Paw p; public Vector3 S, T, E, n, f, T0, E0, f0, offT, offE, offF, hint;
+            public ArmSkin a; public Transform arm; public float s, stretch, l1, l2, fitB, fitH, lies, most, give; public bool grip, fitted; public Paw p; public Vector3 S, T, E, n, f, T0, E0, f0, offT, offF, vT, vF, hint;
+            // what the eye follows from frame to frame: how much the paw has hold of its spot, where the elbow and the hand were
+            public float hold, holdV, spin, roll, wring; public Vector3 spot, bow, bowV, twist, wasS, vS, wasT, goT; public Quaternion palm, fore; public bool seen;
+            // at rest: where the pose was when it came to rest, and the way round everything that was found then
+            public Vector3 atT, atF, keepT, keepF, keepN, keepB;
             public Vector3 M(Vector3 v) => new Vector3(v.x * s, v.y, v.z);
         }
         readonly Limb one = new Limb(), two = new Limb();
@@ -216,11 +220,11 @@ namespace LanternCove
         /// One frame. `gripL`, `gripR`: a spot in the world that paw has hold of.
         public void Pose(Paw wantL, Paw wantR, float hz, float damp, float dt, Vector3? gripL = null, Vector3? gripR = null)
         {
-            if (!Good) return; if (!set) { set = true; nowL = wantL; nowR = wantR; l.a = wantL.at; r.a = wantR.at; one.fitted = two.fitted = false; one.lies0 = two.lies0 = 0f; }
-            float e = 1f - Mathf.Exp(-hz * 5f * dt); To(l, wantL.at, hz, damp, dt); To(r, wantR.at, hz * 1.06f, damp, dt); nowL = Paw.Mix(nowL, wantL, e); nowR = Paw.Mix(nowR, wantR, e); float q = 1f - Mathf.Exp(-13f * dt); arcL = Vector3.Lerp(arcL, Arc(wantL.at - l.a), q); arcR = Vector3.Lerp(arcR, Arc(wantR.at - r.a), q); nowL.at = l.a + arcL; nowR.at = r.a + arcR; Trail(ref nowL, l.v, ref dragL, dt); Trail(ref nowR, r.v, ref dragR, dt);
-            Shape(); Aim(one, nowL, gripL, dt); Aim(two, nowR, gripR, dt); if (nowR.at.z > nowL.at.z + .02f) front = true; else if (nowR.at.z < nowL.at.z - .02f) front = false;
+            if (!Good) return; if (!set) { set = true; nowL = wantL; nowR = wantR; l.a = wantL.at; r.a = wantR.at; one.fitted = two.fitted = false; one.seen = two.seen = false; arcL = arcR = dragL = dragR = Vector3.zero; l.v = r.v = Vector3.zero; }
+            float e = 1f - Mathf.Exp(-hz * 5f * dt); To(l, wantL.at, hz, damp, dt); To(r, wantR.at, hz * 1.06f, damp, dt); nowL = Paw.Mix(nowL, wantL, e); nowR = Paw.Mix(nowR, wantR, e); float q = 1f - Mathf.Exp(-13f * dt); arcL = Vector3.Lerp(arcL, Arc(wantL.at - l.a), q); arcR = Vector3.Lerp(arcR, Arc(wantR.at - r.a), q); nowL.at = l.a + arcL; nowR.at = r.a + arcR; Paw asL = nowL, asR = nowR; Trail(ref asL, l.v, ref dragL, dt); Trail(ref asR, r.v, ref dragR, dt);      // on copies: what trails behind must not become what the hand remembers
+            Shape(); Aim(one, asL, gripL, dt); Aim(two, asR, gripR, dt); if (nowR.at.z > nowL.at.z + .02f) front = true; else if (nowR.at.z < nowL.at.z - .02f) front = false;
             if (shaped) for (int i = 0; i < Care; i++) { Free(one); Free(two); Cross(); Bend(one, i == Care - 1); Bend(two, i == Care - 1); if (i < Care - 1) { Aside(one); Aside(two); } }
-            Ease(one, dt); Ease(two, dt); Set(one); Set(two);
+            Settle(dt); Ease(one, dt); Ease(two, dt); Set(one, dt); Set(two, dt); one.seen = two.seen = shaped;
         }
 
         /// How often it looks again for something in the way: 4 from close by, 1 for somebody far off.
@@ -231,7 +235,7 @@ namespace LanternCove
         /// The hand hangs behind the wrist while the arm moves, and swings through when it stops.
         static void Trail(ref Paw p, Vector3 v, ref Vector3 drag, float dt)
         {
-            drag = Vector3.Lerp(drag, Vector3.ClampMagnitude(v * -.32f, .7f), 1f - Mathf.Exp(-14f * dt)); var f = p.fingers.sqrMagnitude > .01f ? p.fingers.normalized : Vector3.zero; if (f == Vector3.zero) return; p.fingers = Vector3.ClampMagnitude(f + drag, 1f);
+            drag = Vector3.Lerp(drag, Vector3.ClampMagnitude(v * -.32f, .7f), 1f - Mathf.Exp(-14f * dt)); p.fingers = Vector3.ClampMagnitude(p.fingers, 1f); p.fingers += drag * p.fingers.magnitude; p.fingers = Vector3.ClampMagnitude(p.fingers, 1f);
         }
 
         static Quaternion B(Vector3 dir, Vector3 up) => Vector3.Cross(dir, up).sqrMagnitude < 1e-6f ? Quaternion.LookRotation(dir) : Quaternion.LookRotation(dir, up);
@@ -288,9 +292,9 @@ namespace LanternCove
         /// The shoulder, where the paw should be, and the elbow for it, as if nothing was in the way.
         void Aim(Limb m, Paw p, Vector3? grip, float dt)
         {
-            m.p = p; m.grip = grip.HasValue; m.n = m.M(p.palm).normalized; Vector3 S = m.a.home / k, T, f = p.fingers.sqrMagnitude > .01f ? m.M(p.fingers) : Vector3.zero; float lies = 0f;
-            T = m.grip ? m.arm.parent.InverseTransformPoint(grip.Value) / k : shaped ? Fit(m, m.M(p.at), dt) : m.M(p.at) + (S - m.M(Paw.Shoulder)) * .6f;
-            float l1 = ArmSkin.E.magnitude, l2 = (ArmSkin.H - ArmSkin.E).magnitude; m.most = (l1 + l2) * .985f; m.give = m.grip ? 1.7f : 1.18f; var d = T - S; float far = d.magnitude;
+            m.p = p; if (grip.HasValue) m.spot = m.arm.parent.InverseTransformPoint(grip.Value) / k; m.hold = m.seen ? Mathf.SmoothDamp(m.hold, grip.HasValue ? 1f : 0f, ref m.holdV, .09f, 9f, Mathf.Max(dt, 1e-4f)) : grip.HasValue ? 1f : 0f; if (!m.seen) m.holdV = 0f; m.grip = m.hold > .5f; m.n = m.M(p.palm).normalized; Vector3 S = m.a.home / k, T, f = p.fingers.sqrMagnitude > .01f ? m.M(p.fingers) : Vector3.zero; float lies = 0f;
+            T = m.hold > .995f ? m.spot : shaped ? Fit(m, m.M(p.at), dt) : m.M(p.at) + (S - m.M(Paw.Shoulder)) * .6f; if (m.hold > .002f) T = Vector3.Lerp(T, m.spot, m.hold);
+            float l1 = ArmSkin.E.magnitude, l2 = (ArmSkin.H - ArmSkin.E).magnitude; m.most = (l1 + l2) * .985f; m.give = Mathf.Lerp(Mathf.Lerp(1.18f, 1.6f, Mathf.InverseLerp(.05f, .2f, p.at.y < .93f ? m.fitB : 0f)), 1.7f, m.hold); /* round an apron or a big belly it takes a longer arm */ var d = T - S; float far = d.magnitude;
             // the shoulder goes with it: forward and in when the arm reaches or folds, up and in when it is raised
             { var u = d / Mathf.Max(far, .01f); float fw = Mathf.Clamp01(u.z), hi = Mathf.Clamp01(u.y + .25f), inn = Mathf.Clamp01(-u.x * m.s); S += m.M(new Vector3(-.045f * fw - .035f * hi - .03f * inn, .045f * hi - .01f * fw, .04f * fw + .025f * inn - .03f * Mathf.Clamp01(-u.z))); }
             m.S = S; T = Within(m, T);
@@ -383,27 +387,69 @@ namespace LanternCove
             if (paw) Nudge(m, Mathf.Lerp(Wrist, len, u), by); else { if (u < .85f) m.E += by * Mathf.Min(1f, (1f - u) * 1.6f); if (u > .3f) Nudge(m, Wrist, by * u); }
         }
 
-        /// What was in the way moves the arm softly, so nothing jerks: quick to give way, slower to come back.
+        /// Two paws that touch can lie in many ways, and looking anew every frame finds another one each time. Arms with nothing to do keep the one they have
+        /// until the pose really goes somewhere else.
+        float rest; bool lying; public static float Quiet = .35f;      // seconds of stillness before they do
+        void Settle(float dt)
+        {
+            bool Same(Limb m) => m.seen && m.hold < .01f && (m.T0 - m.atT).sqrMagnitude < .02f * .02f && (m.f0 - m.atF).sqrMagnitude < .2f * .2f;
+            if (!Same(one) || !Same(two)) { rest = 0f; lying = false; one.atT = one.T0; one.atF = one.f0; two.atT = two.T0; two.atF = two.f0; return; }
+            rest += dt; if (rest < Quiet) return;
+            if (!lying) { lying = true; Keep(one); Keep(two); }
+            Lie(one); Lie(two);
+        }
+        static void Keep(Limb m) { m.keepT = m.offT; m.keepF = m.offF; m.keepN = m.n; m.keepB = m.bow; }
+        static void Lie(Limb m) { m.T = m.T0 + m.keepT; m.f = m.f0 + m.keepF; m.n = m.keepN; m.E = (m.S + m.T0) * .5f + m.keepT * .5f + m.keepB; }
+
+        /// Nothing jerks: what was in the way moves the arm softly, and the elbow swings to its new place instead of being there at once.
         static void Ease(Limb m, float dt)
         {
-            Vector3 t = m.T - m.T0, e = m.E - m.E0, f = m.f - m.f0; bool first = m.lies0 == 0f; m.lies0 = 1f; float K(Vector3 was, Vector3 now) => first ? 1f : 1f - Mathf.Exp((now.sqrMagnitude > was.sqrMagnitude ? -100f : -20f) * dt);
-            m.offT = m.grip ? Vector3.zero : Vector3.Lerp(m.offT, t, K(m.offT, t)); m.offE = Vector3.Lerp(m.offE, e, K(m.offE, e)); m.offF = Vector3.Lerp(m.offF, f, K(m.offF, f)); m.T = m.T0 + m.offT; m.E = m.E0 + m.offE; m.f = (m.f0 + m.offF).normalized;
+            Vector3 t = m.T - m.T0, f = m.f - m.f0; var mid = (m.S + m.T0) * .5f; dt = Mathf.Max(dt, 1e-4f);
+            if (!m.seen) { m.offT = t; m.offF = f; m.vT = m.vF = m.bowV = Vector3.zero; m.T = m.T0 + t; m.wasS = m.S; m.wasT = m.T; m.vS = m.goT = Vector3.zero; m.bow = m.E - (m.S + m.T) * .5f; m.f = (m.f0 + f).normalized; return; }
+            float In(Vector3 was, Vector3 now) => now.sqrMagnitude > was.sqrMagnitude ? .035f : .1f;
+            m.offT = Vector3.SmoothDamp(m.offT, m.grip ? Vector3.zero : t, ref m.vT, In(m.offT, t), 5f, dt); m.offF = Vector3.SmoothDamp(m.offF, f, ref m.vF, In(m.offF, f), 20f, dt);
+            m.T = m.T0 + m.offT; m.f = (m.f0 + m.offF).normalized;
+            // the spot itself can change sides (round a big belly): the paw still goes there on a way
+            m.wasS = m.S = Vector3.SmoothDamp(m.wasS, m.S, ref m.vS, .04f, 5f, dt); m.wasT = Vector3.SmoothDamp(m.wasT, m.T, ref m.goT, .03f, 6f, dt); m.wasT = m.T = Vector3.Lerp(m.wasT, m.T, m.hold); m.bow = Vector3.SmoothDamp(m.bow, m.E - mid - t * .5f, ref m.bowV, .05f, 5f, dt); m.E = (m.S + m.T) * .5f + m.bow;
+        }
+
+        /// How far a wrist bends (radians) and a forearm turns (degrees).
+        const float Bent = .92f, Wrung = 125f;
+        /// The hand turns like a hand: it gets going, it slows down, and it never flips over from one frame to the next.
+        static void Go(ref Quaternion now, ref float spin, Quaternion want, float dt)
+        {
+            float left = Quaternion.Angle(now, want); spin = Mathf.Min(Mathf.Min(spin + 7200f * dt, 780f), Mathf.Sqrt(2f * 7200f * left)); if (left < .05f) { now = want; spin = 0f; } else now = Quaternion.RotateTowards(now, want, spin * dt);
+        }
+        static void Wrist_(Limb m, Vector3 fa, Quaternion want, float dt)
+        {
+            if (!m.seen) { m.palm = want; m.spin = 0f; return; } Go(ref m.palm, ref m.spin, want, dt);
+            var d = m.palm * Vector3.down; var ok = Vector3.RotateTowards(fa, d, Bent, 0f); if (Vector3.Dot(d, ok) < .99999f) m.palm = Quaternion.FromToRotation(d, ok) * m.palm;
         }
 
         // ---------------------------------------------------------------- into the bones
 
-        void Set(Limb m)
+        void Set(Limb m, float dt)
         {
-            var a = m.a; float s = m.s; Vector3 E0 = m.M(ArmSkin.E), W0 = m.M(ArmSkin.W), H0 = m.M(ArmSkin.H), S = m.S, E = m.E, T = m.T, d = (T - S).normalized, hint = E - S; hint -= d * Vector3.Dot(hint, d); hint = hint.sqrMagnitude < 1e-5f ? Vector3.Cross(d, Vector3.right).normalized : hint.normalized;
-            Quaternion up = Turn(E0, Vector3.forward, E - S, -hint); Vector3 fa = T - E, f0 = H0 - E0, n0 = new Vector3(-s, 0f, 0f), n = m.n;
-            Quaternion easy = Quaternion.FromToRotation(up * f0, fa) * up, full = Turn(f0, n0, fa, n);
-            Vector3 fd = Vector3.RotateTowards(fa.normalized, m.f, 1.35f, 0f);
-            Quaternion fore = Quaternion.Slerp(easy, full, .5f); fore = Quaternion.FromToRotation(fore * f0, fa) * fore; Quaternion palm = Turn(Vector3.down, n0, fd, n);
+            var a = m.a; float s = m.s; Vector3 E0 = m.M(ArmSkin.E), W0 = m.M(ArmSkin.W), H0 = m.M(ArmSkin.H), S = m.S, E = m.E, T = m.T, d = (T - S).normalized, hint = E - S; hint -= d * Vector3.Dot(hint, d); if (m.seen) hint += (m.twist - d * Vector3.Dot(m.twist, d)) * .035f; hint = hint.sqrMagnitude < 1e-5f ? Vector3.Cross(d, Vector3.right).normalized : hint.normalized; if (m.seen) { var o = m.twist - d * Vector3.Dot(m.twist, d); if (o.sqrMagnitude > 1e-3f) hint = Vector3.RotateTowards(o.normalized, hint, 14f * dt, 0f); } m.twist = hint;
+            Quaternion up = Turn(E0, Vector3.forward, E - S, -hint); Vector3 fa = T - E, f0 = H0 - E0, n0 = new Vector3(-s, 0f, 0f), n = m.n; var fw = fa.normalized; var fd = Vector3.RotateTowards(fw, m.f, Bent, 0f);
+            // the way the palm faces; when it points where the fingers do nobody can say, and it stays as it was
+            { var was = m.seen ? m.palm * n0 : n0; n -= fd * Vector3.Dot(n, fd); float sure = n.magnitude; if (sure < .35f) { was -= fd * Vector3.Dot(was, fd); n += was.normalized * (.35f - sure); } n = n.normalized; }
+            // a forearm turns so far and no farther, half of it in the sleeve and half in the wrist; past that the palm looks the way it can
+            Quaternion easy = Quaternion.FromToRotation(up * f0, fa) * up;
+            {
+                var a0 = easy * n0; a0 -= fw * Vector3.Dot(a0, fw); var un = Quaternion.FromToRotation(fd, fw); var a1 = un * n; a1 -= fw * Vector3.Dot(a1, fw); float w = Vector3.SignedAngle(a0, a1, fw); if (Mathf.Abs(w) > Wrung && m.seen && Mathf.Abs(m.wring) > 20f) w = Mathf.Sign(m.wring) * Wrung; /* out of reach either way: stay on the side it is on */
+                float c = Mathf.Clamp(w, -Wrung, Wrung); m.wring = c; n = Quaternion.Inverse(un) * (Quaternion.AngleAxis(c, fw) * a0.normalized);
+            }
+            Wrist_(m, fw, Turn(Vector3.down, n0, fd, n), dt); var palm = m.palm;
+            Quaternion fore = Quaternion.AngleAxis(m.wring * .5f, fw) * easy; if (m.seen) { m.fore = Quaternion.FromToRotation(m.fore * f0, fa) * m.fore; Go(ref m.fore, ref m.roll, fore, dt); fore = Quaternion.FromToRotation(m.fore * f0, fa) * m.fore; } else m.roll = 0f; m.fore = fore;
             m.arm.localScale = Vector3.one; m.arm.localPosition = S * k; m.arm.localRotation = up; var iu = Quaternion.Inverse(up); var jf = Quaternion.Inverse(fore);
             a.elbow.localPosition = iu * (E - S) * k; a.elbow.localRotation = iu * fore; a.hand.localPosition = jf * (T - palm * (H0 - W0) - E) * k; a.hand.localRotation = jf * palm;
             for (int i = 0; i < 3; i++) { float c = Mathf.Lerp(m.p.curl, i == 2 ? .05f : 1f, m.p.point); a.finger[i].localRotation = Quaternion.Euler(-(i - 1) * 13f * m.p.spread, 0f, -s * (c - .35f) * 105f); }
             float tc = Mathf.Lerp(m.p.curl, .8f, m.p.point); a.thumb.localRotation = Quaternion.Euler(-(m.p.spread * 22f) + (tc - .35f) * 22f, s * 42f * m.lies, s * (.35f - tc) * 25f);        // the thumb goes aside when the palm lies on something
         }
+
+        /// The camera has cut: be where the pose is, nobody sees the way there.
+        public void Snap() => set = false;
 
         public void Rest() { set = false; l.v = r.v = Vector3.zero; if (L != null) L.Straight(); if (R != null) R.Straight(); }
     }

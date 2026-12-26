@@ -298,7 +298,7 @@ namespace LanternCove
 
         void Start()
         {
-            seed = Random.value * 10f; pause = Random.Range(0.5f, 3f);
+            seed = Random.value * 10f; pause = Random.Range(0.5f, 3f); idleIn = Random.Range(2f, 14f);
             if (!settled) { home = transform.position; homeYaw = transform.eulerAngles.y; } legHomeL = legL.localPosition; legHomeR = legR.localPosition;
             if (blink != null) blink.SetActive(false);
             foreach (var s in Isles.All) { seller |= s.seller == who; keeper |= s.keeper == who && !s.Boatless; }
@@ -316,7 +316,7 @@ namespace LanternCove
             if (speaking == this) mind = d < 6f;
 
             waveRest -= dt;
-            if (d < 7f && d > 2.2f && waveRest <= 0f && !aboard && loop.State == RunState.Running) { waveRest = 25f; waveT = 0f; }
+            if (d < 7f && d > 2.2f && waveRest <= 0f && !aboard && loop.State == RunState.Running) { waveRest = 90f; waveT = 0f; }
 
             if (!Acting) { Walk(mind, to, dt); Animate(mind, to, d, dt); }
             if (pc != null) Chat(loop, d, aboard, dt);
@@ -396,10 +396,10 @@ namespace LanternCove
             if (talkT > 0f) { if ((figureFor -= dt) <= 0f) { figureFor = Random.Range(1.1f, 2.3f); figure += Random.Range(1, 5); figureAt = t; } Poses.Talk(Mood.Calm, figure, Mathf.SmoothStep(0f, 1f, talkT), Mathf.Repeat(t - figureAt, 0.7f), t, ref bd); }
 
             // ---- nobody stands about like a post: habits of their own and small ones, either paw, never one of the last three
-            if (idle == Idle.None) { if (speed < 0.05f && talkT <= 0f && habit != Habit.Fish && (habit != Habit.Work || mind) && waveT > 2f && (idleIn -= dt * manner.tempo) <= 0f && d < 45f) { idle = Poses.Next(who, lastIdle, last2, last3); last3 = last2; last2 = lastIdle; lastIdle = idle; idleT = 0f; mirror = Random.value < 0.4f; longIdle = Random.Range(0.85f, 1.25f) / Mathf.Lerp(1f, manner.tempo, 0.5f); } }
+            if (idle == Idle.None) { if (speed < 0.05f && talkT <= 0f && habit != Habit.Fish && (habit != Habit.Work || mind) && waveT > 2f && (idleIn -= dt * manner.tempo) <= 0f && d < 45f) { idle = Poses.Next(who, lastIdle, last2, last3, mind); last3 = last2; last2 = lastIdle; lastIdle = idle; idleT = 0f; mirror = Random.value < 0.4f; longIdle = Random.Range(0.85f, 1.25f) / Mathf.Lerp(1f, manner.tempo, 0.5f); } }
             else
             {
-                idleT += dt * (speed > 0.15f || talkT > 0f || waveT < 1.9f || startle > 0.5f ? 4f : 1f) / (Poses.Long(idle) * longIdle); if (mirror) Poses.Flip(ref bd); Poses.Habit(idle, Mathf.Clamp01(idleT), t, ref bd); if (mirror) Poses.Flip(ref bd); if (idleT >= 1f) { idle = Idle.None; idleIn = Random.Range(1.6f, 7f); }
+                idleT += dt * (speed > 0.15f || talkT > 0f || waveT < 1.9f || startle > 0.5f ? 4f : 1f) / (Poses.Long(idle) * longIdle); if (mirror) Poses.Flip(ref bd); Poses.Habit(idle, Mathf.Clamp01(idleT), t, ref bd); if (mirror) Poses.Flip(ref bd); if (idleT >= 1f) { idle = Idle.None; idleIn = Random.Range(7f, 18f); }
             }
             if (habit == Habit.Work && !mind && speed < 0.1f)
             {

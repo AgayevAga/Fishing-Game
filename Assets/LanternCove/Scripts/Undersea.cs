@@ -48,7 +48,8 @@ namespace LanternCove
             }
         }
         /// A fish of a hundred triangles: nobody sees more of it out there.
-        static GameObject Light(FishSpecies f)
+        static GameObject Light(FishSpecies f) { var g = new GameObject(f.name); g.AddComponent<MeshFilter>().sharedMesh = LightMesh(f); g.AddComponent<MeshRenderer>().sharedMaterial = FishModels.I.skin; return g; }
+        public static Mesh LightMesh(FishSpecies f)
         {
             if (!plain.TryGetValue(f.name, out var m))
             {
@@ -62,7 +63,7 @@ namespace LanternCove
                 for (int s = -1; s <= 1; s += 2) { int n = v.Count; var e = new Vector3(0.105f * s, 0.05f, 0.36f); for (int k = 0; k < 6; k++) { float a = k * Mathf.PI / 3f; v.Add(e + new Vector3(0f, Mathf.Sin(a) * 0.055f, Mathf.Cos(a) * 0.055f)); c.Add(new Color(0.12f, 0.08f, 0.16f, 0f)); } for (int k = 1; k < 5; k++) q.AddRange(s > 0 ? new[] { n, n + k + 1, n + k } : new[] { n, n + k, n + k + 1 }); }
                 m = new Mesh { name = "Plain " + f.name }; m.SetVertices(v); m.SetColors(c); m.SetTriangles(q, 0); m.RecalculateNormals(); m.RecalculateBounds(); plain[f.name] = m;
             }
-            var g = new GameObject(f.name); g.AddComponent<MeshFilter>().sharedMesh = m; g.AddComponent<MeshRenderer>().sharedMaterial = FishModels.I.skin; return g;
+            return m;
         }
         static readonly Dictionary<string, Mesh> plain = new Dictionary<string, Mesh>();
         static float Hash(int i) => Mathf.Repeat(Mathf.Sin(i * 127.1f + 3.7f) * 43758.5453f, 1f);
@@ -72,7 +73,8 @@ namespace LanternCove
         {
             var pc = PlayerController.I; if (pc == null) return;
             var s = Deep; var c = s.Centre3; var cam = Camera.main != null ? Camera.main.transform.position : pc.transform.position;
-            if (Isles.Away(s, cam.x, cam.z) > 170f + s.Wider) return;
+            if (isle == "city" && OpenSea.I == null && Isles.Away(s, cam.x, cam.z) < 420f) OpenSea.Make(isle, transform, ball, bubble);
+            if (Isles.Away(s, cam.x, cam.z) > (isle == "city" ? 420f : 170f + s.Wider)) return;
             if (schools.Count == 0) Build();
             float dt = Mathf.Min(Time.deltaTime, 0.05f), t = Time.time;
             foreach (var k in schools)

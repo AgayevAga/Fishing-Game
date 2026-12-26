@@ -113,8 +113,12 @@ namespace LanternCove
         public Vector3 Glass { get; private set; }
 
         /// A cut: film it from here until the next one. move: metres a second it floats along.
+        /// The frame of the last real cut; arms are where they belong then. Whoever calls Look all the time is following somebody, that is no cut.
+        public static int CutFrame = -1; float lookedAt = -9f;
+        /// A jump of the glass is a cut too, also when somebody else steers it every frame.
+        void Jumped(Vector3 from, Vector3 at) { if (shot && ((a.from - from).magnitude > Mathf.Max(1.2f, 45f * Time.deltaTime) || Vector3.Angle(a.at - a.from, at - from) > Mathf.Max(30f, 600f * Time.deltaTime))) CutFrame = Time.frameCount; }
         public void Look(Vector3 from, Vector3 at, float zoom = 46f, Vector3 move = default)
-        {
+        { Jumped(from, at); if (Time.time - lookedAt > .25f) CutFrame = Time.frameCount; lookedAt = Time.time;
             shot = true; homeT = -1f; a = b = new Pose { from = from, at = at, fov = zoom }; moveT = 1f; drift = move; push = move == default ? 0.014f : 0f; held = 0f; follow = null; Focus = null; Tilt = 0f; focusNow = -1f;
         }
 
@@ -125,7 +129,7 @@ namespace LanternCove
         }
 
         /// The camera is steered by somebody else, every frame.
-        public void Drive(Vector3 from, Vector3 at, float zoom) { if (!shot) Look(from, at, zoom); a = b = new Pose { from = from, at = at, fov = zoom }; moveT = 1f; drift = Vector3.zero; push = 0f; }
+        public void Drive(Vector3 from, Vector3 at, float zoom) { if (!shot) Look(from, at, zoom); else Jumped(from, at); a = b = new Pose { from = from, at = at, fov = zoom }; moveT = 1f; drift = Vector3.zero; push = 0f; }
         /// Seconds into the film music.
         public float ScoreTime => s1 != null && s1.isPlaying ? s1.time : 99f;
         /// Waits for a moment of the music, so a cut lands on it.
@@ -292,26 +296,30 @@ namespace LanternCove
         }
         public static void Sfx(string name, float volume = 0.7f, float pitch = 1f, AudioClip other = null) { var c = Clip(name); AudioHub.Play(c != null ? c : other, volume, pitch); }
 
-        AudioSource s1, s2; float v1, scoreFade = 1f, voiceDuck = 1f;
+        AudioSource s1; float v1, voiceDuck = 1f; readonly List<(AudioSource src, float rate)> old = new List<(AudioSource, float)>();
+        /// Only the film is heard: no island tune, no storm music comes in between its pieces. Until the film is over.
+        public bool Alone;
+        /// The piece that plays goes on when the film is over, to its own last note.
+        public bool Ring;
 
-        /// The film music. null fades it out; the island's own tune waits under it and comes back.
-        public void Score(string name, float volume = 0.62f)
+        /// The film music. null fades it out; the island's own tune waits under it and comes back. from: seconds into the piece.
+        public void Score(string name, float volume = 0.62f, float from = 0f, float fade = 1.6f)
         {
-            if (s1 == null) { s1 = gameObject.AddComponent<AudioSource>(); s2 = gameObject.AddComponent<AudioSource>(); foreach (var s in new[] { s1, s2 }) { s.playOnAwake = false; s.spatialBlend = 0f; s.priority = 10; s.volume = 0f; } }
-            (s1, s2) = (s2, s1);                                            // the old one fades while the new one plays
-            var c = name != null ? Clip(name) : null; s1.Stop(); s1.clip = c; v1 = volume; scoreFade = 1.6f; s1.volume = c != null ? volume : 0f;
-            if (c != null && !Skipping) s1.Play();
+            if (name == null && Ring) return; Ring = false;
+            if (s1 != null && s1.isPlaying) { old.Add((s1, Mathf.Max(0.01f, s1.volume) / Mathf.Max(0.05f, fade))); s1 = null; }        // the old one fades by itself, however often somebody asks
+            var c = name != null ? Clip(name) : null; if (c == null) return;
+            if (s1 == null) { foreach (var s in GetComponents<AudioSource>()) if (s.priority == 10 && !s.isPlaying && old.FindIndex(x => x.src == s) < 0) { s1 = s; break; } if (s1 == null) { s1 = gameObject.AddComponent<AudioSource>(); s1.playOnAwake = false; s1.spatialBlend = 0f; s1.priority = 10; } }
+            s1.clip = c; v1 = volume; s1.volume = Skipping ? 0f : volume; if (!Skipping) { s1.time = Mathf.Clamp(from, 0f, c.length - 0.1f); s1.Play(); }
         }
 
         void UpdateScore(float dt)
         {
-            float quiet = BossMusic.Playing ? 1f : 0f;
-            if (s1 == null) { if (Soundscape.I != null) Soundscape.I.Duck = Mathf.MoveTowards(Soundscape.I.Duck, quiet, dt * 0.8f); return; }
+            float quiet = BossMusic.Playing || RideMusic.Playing || Alone ? 1f : 0f; bool on = s1 != null && s1.isPlaying;
             voiceDuck = Mathf.MoveTowards(voiceDuck, State == Phase.Playing && Subtitle.Length > 0 ? 0.72f : 1f, dt * 1.5f);
             float vol = Soundscape.I != null ? Mathf.Clamp01(Soundscape.I.musicVolume / 0.3f) : 1f;
-            s1.volume = Skipping ? 0f : v1 * voiceDuck * vol;
-            s2.volume = Mathf.MoveTowards(s2.volume, 0f, dt / scoreFade); if (s2.volume <= 0f && s2.isPlaying) s2.Stop();
-            if (Soundscape.I != null) Soundscape.I.Duck = Mathf.MoveTowards(Soundscape.I.Duck, s1.isPlaying && s1.time < s1.clip.length - 3f ? 1f : quiet, dt * 0.8f);
+            if (on) s1.volume = Skipping ? 0f : v1 * voiceDuck * vol;
+            for (int i = old.Count - 1; i >= 0; i--) { var o = old[i].src; if (o != null) o.volume = Skipping ? 0f : Mathf.MoveTowards(o.volume, 0f, dt * old[i].rate); if (o == null || o.volume <= 0f || !o.isPlaying) { if (o != null) o.Stop(); old.RemoveAt(i); } }
+            if (Soundscape.I != null) Soundscape.I.Duck = Mathf.MoveTowards(Soundscape.I.Duck, on && s1.time < s1.clip.length - 3f ? 1f : quiet, dt * 0.8f);
         }
 
         /// Told on every syllable: who, and how loud (0..1).
@@ -325,7 +333,7 @@ namespace LanternCove
         {
             GameLoop.I?.SetCutscene(true);
             if (State != Phase.Off) return;
-            State = Phase.Playing; Age = 0f; SkipHeld = 0f; Hand = 0.35f; Blur = 0.7f; Free = false; tone = Tone.None; Tilt = 0f;
+            Ring = false; State = Phase.Playing; Age = 0f; SkipHeld = 0f; Hand = 0.35f; Blur = 0.7f; Free = false; tone = Tone.None; Tilt = 0f;
         }
 
         public void End()
@@ -333,7 +341,7 @@ namespace LanternCove
             State = Phase.Off; shot = false; homeT = -1f; During = null; Lit(null); if (key != null) key.enabled = rim.enabled = false; litK = 0f;
             if (dof != null) dof.active = false;
             Subtitle = ""; Speaker = "";
-            Fire = 0f; Lids = 0f; Fade = 0f; Score(null);
+            Fire = 0f; Lids = 0f; Fade = 0f; Score(null); Alone = false;
             if (Skipping) StopSkip();
             GameLoop.I?.SetCutscene(false);
         }

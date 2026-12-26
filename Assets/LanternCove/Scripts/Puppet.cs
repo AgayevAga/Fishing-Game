@@ -50,6 +50,15 @@ namespace LanternCove
         public float Dash;
         /// Paws that have hold of something, a spot in the world: the arm points at it and reaches.
         public Vector3? GripL, GripR;
+        /// How a paw is held for as long as this is set (together with a grip: which way palm and fingers go).
+        public Paw? PoseL, PoseR;
+        /// Both paws under something in front of you, palms up: a bubble, a book, whatever is precious.
+        public Puppet Cup(float high, float wide, float far) { PoseL = PoseR = new Paw(wide, high, far, new Vector3(-0.5f, 0.85f, -0.1f), curl: 0.32f, fingers: new Vector3(-0.15f, 0.15f, 1f)); return this; }
+        /// The same for the golden bubble, which is as big as a head: the paws lie against it from below.
+        public Puppet Cup() { PoseL = PoseR = new Paw(0.16f, 0.57f, 0.36f, new Vector3(-0.3f, 0.7f, 0.6f), curl: 0.2f, fingers: new Vector3(0.1f, -0.35f, 1f)); return this; }
+        /// Degrees the head is laid back, for a body that is not upright (looking at things only works standing).
+        public float Neck;
+        public void Let() { HoldL = HoldR = GripL = GripR = null; PoseL = PoseR = null; Neck = 0f; }
         /// The body leans by this much more (degrees, + forward): dragged along, rowing.
         public float Tilt;
         /// How far down the legs hang when sitting (84: straight out on the ground, less on a bench).
@@ -192,7 +201,8 @@ namespace LanternCove
             jHead.v += new Vector3(Random.Range(-46f, -18f), Random.Range(-14f, 14f), Random.Range(-12f, 12f)) * (beak ? 1.7f : 1f) * (.5f + k);
             if (--beats > 0) return;
             beats = Random.Range(4, 9);
-            if (paws != null) (Random.value < .6f ? paws.r : paws.l).v += new Vector3(0f, -1.1f, .5f) * Random.Range(.5f, 1f); since = 0f;
+            // a little weight on the word, but only in a paw that has nothing else to do
+            if (paws != null) { bool right = Random.value < .6f; if (!(right ? PoseR.HasValue || HoldR.HasValue || GripR.HasValue || held.Count > 0 : PoseL.HasValue || HoldL.HasValue || GripL.HasValue)) (right ? paws.r : paws.l).v += new Vector3(0f, -1.1f, .5f) * Random.Range(.3f, .6f); } since = 0f;
         }
 
         // ------------------------------------------------------------------ every frame
@@ -203,10 +213,11 @@ namespace LanternCove
         {
             dt = Mathf.Min(dt, .1f); t += dt;
             Step(dt);
-            if (Pinned && who != "You") yaw = transform.eulerAngles.y;
+            bool carried = Pinned && (who != "You" || TryGetComponent<Rider>(out _));      // somebody else turns me: on a shark's back, thrown, floating
+            if (carried) yaw = transform.eulerAngles.y;
 
             // ---- the head leads: it finds what it looks at, the body follows when that is too far round
-            Vector3 lookAng = Vector3.zero;
+            Vector3 lookAng = new Vector3(-Neck, 0f, 0f);
             if (looks)
             {
                 Vector3 p = lookP != null ? lookP.Face : lookT != null ? lookT.position : lookV, d = p - Face; float want = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, off = Mathf.DeltaAngle(yaw, want);
@@ -220,7 +231,7 @@ namespace LanternCove
                 yaw = Mathf.SmoothDampAngle(yaw, faceTo.Value, ref yawV, .2f, 540f, Mathf.Max(dt, .0001f)); stride = Mathf.Max(stride, Mathf.Clamp01(Mathf.Abs(left) / 40f) * .45f); phase += dt * 11f * Mathf.Clamp01(Mathf.Abs(left) / 25f);
                 if (Mathf.Abs(left) < 1f) faceTo = null;
             }
-            if (!(Pinned && who != "You") && shop == null) transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (!carried && shop == null) transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
             // ---- the posture of the mood
             float br = Mathf.Sin(t * 1.9f * manner.breath), lean = 0f, chin = 0f, tilt = 0f, bob = 0f, slow = Mathf.Sin(t * .73f), hz = 2.6f; float squash = 1f + br * .012f; var bd = new Poses.Body(); Poses.Mood(mood, t, ref bd); if (!Sitting) Poses.Stand(manner, t, seed, (1f - stride) * (1f - run) * (Pinned ? .4f : 1f) * (mood == Mood.Cold || mood == Mood.Excited ? .4f : 1f), ref bd);
@@ -300,7 +311,8 @@ namespace LanternCove
 
             // ---- arms that hold on to something
             if (HoldL.HasValue) bd.l = Paw.Turned(HoldL.Value, -1f, .2f); if (HoldR.HasValue) bd.r = Paw.Turned(HoldR.Value, 1f, .2f);
-            if (held.Count > 0) bd.r.curl = Mathf.Max(bd.r.curl, .6f);
+            if (PoseL.HasValue) bd.l = PoseL.Value; if (PoseR.HasValue) bd.r = PoseR.Value;
+            if (held.Count > 0 && !PoseR.HasValue) bd.r.curl = Mathf.Max(bd.r.curl, .6f);
 
             // ---- a hop: squash, stretch, squash
             if (hop < 1f)
@@ -320,6 +332,7 @@ namespace LanternCove
             head.localRotation = headRot * Quaternion.Euler(jHead.a.x, jHead.a.y, jHead.a.z);
             if (armL != null)
             {
+                if (Cutscene.CutFrame == Time.frameCount) paws.Snap();
                 paws.Pose(bd.l, bd.r, hz * .95f, .56f, dt, GripL, GripR);
             }
             if (tail != null)

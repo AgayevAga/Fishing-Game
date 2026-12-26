@@ -25,6 +25,7 @@ namespace LanternCove
             Transform Same(Transform t) { string path = ""; for (var p = t; p != null && p != b.fisher; p = p.parent) path = p.name + (path.Length > 0 ? "/" + path : ""); return body.Find(path); }
             rig = Same(b.rig); head = Same(b.head); armL = Same(b.armL); armR = Same(b.armR); legL = Same(b.legL); legR = Same(b.legR);
             ArmSkin.Straight(armL); ArmSkin.Straight(armR);
+            arms_[armL] = new Paws(armL, armR, head);                          // first: it gives the arms their elbows and a new mesh
             arms = new[] { armL.GetComponentInChildren<Renderer>(true), armR.GetComponentInChildren<Renderer>(true) };
             faces = head.GetComponentsInChildren<Renderer>(true);
             foreach (var r in faces) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
@@ -77,13 +78,15 @@ namespace LanternCove
             float push = b.Working && !b.Sailing ? 9f * b.Stroke : 0f;
             legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(-68f + push, 0f, -7f), k); legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(-68f + push, 0f, 7f), k);
             if (head != null) head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.Euler(-want * 0.6f + (b.Sailing && b.Working ? -8f : 0f), Mathf.Sin(Time.time * 0.8f) * 9f, 0f), k);
-            if (b.Working) { Puppet.Reach(armL, b.HandL, -1f); Puppet.Reach(armR, b.HandR, 1f); }
-            else
-            {
-                armL.localScale = armR.localScale = Vector3.one;
-                armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(-38f, 0f, 10f), k); armR.localRotation = Quaternion.Slerp(armR.localRotation, Quaternion.Euler(-38f, 0f, -10f), k);
-            }
+            // real arms: elbows that bend with the stroke, paws closed round the oar or the rope; at rest they lie on the knees
+            if (!arms_.TryGetValue(armL, out var paws)) { foreach (var x in new System.Collections.Generic.List<Transform>(arms_.Keys)) if (x == null) arms_.Remove(x); arms_[armL] = paws = new Paws(armL, armR, head); }
+            Paw l, r; Vector3? gl = null, gr = null;
+            if (b.Working && b.Sailing) { l = new Paw(0.06f, 0.8f, 0.42f, new Vector3(-1f, 0f, -0.2f), new Vector3(0.8f, -0.9f, -0.2f), 1f); r = l; gl = b.HandL; gr = b.HandR; }
+            else if (b.Working) { l = r = new Paw(0.22f, 0.72f, 0.42f, new Vector3(0f, -1f, 0.1f), new Vector3(0.9f, -0.7f, -0.3f), 0.95f, new Vector3(-0.1f, -0.1f, 1f)); gl = b.HandL + b.transform.up * 0.045f; gr = b.HandR + b.transform.up * 0.045f; }
+            else l = r = new Paw(0.2f, 0.53f, 0.34f, new Vector3(0f, -1f, 0.1f), new Vector3(1f, -0.3f, -0.4f), 0.25f, new Vector3(-0.1f, -0.2f, 1f));
+            paws.Pose(l, r, 3f, 0.7f, dt, gl, gr);
         }
+        static readonly System.Collections.Generic.Dictionary<Transform, Paws> arms_ = new System.Collections.Generic.Dictionary<Transform, Paws>();
 
         // ------------------------------------------------------------------ the wind, to look at
 

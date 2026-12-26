@@ -36,7 +36,7 @@ namespace LanternCove
         static float S(float a) => Mathf.Sin(a);
 
         public static Paw Hang(float t, float seed = 0f) => new Paw(.375f + S(t * 1.9f) * .006f, .468f, .075f + S(t * .8f + seed) * .012f);
-        static Paw Hips => new Paw(.3f, .55f, .12f, new Vector3(-1f, 0f, -.3f), new Vector3(1f, .05f, -.35f), .5f, new Vector3(-.3f, -.6f, .5f)).On();
+        static Paw Hips => new Paw(.27f, .6f, .1f, new Vector3(-1f, -.1f, -.25f), new Vector3(1f, .25f, -.45f), .55f, new Vector3(-.55f, -.35f, .75f)).On();
         /// Folded arms: short thick sleeves do not go over each other, so one lies above the other.
         static Paw FoldT(float up) => new Paw(.0f, .76f + up, .35f, Back, new Vector3(1f, .1f, .1f), .45f, new Vector3(-1f, -.12f, 0f)).On(.6f);
         static Paw FoldB(float up) => new Paw(.01f, .59f + up, .37f, Back, new Vector3(1f, -.45f, .1f), .45f, new Vector3(-1f, .1f, 0f)).On(.6f);
@@ -82,15 +82,15 @@ namespace LanternCove
             float br = S(t * 1.9f), slow = S(t * .73f); b.l = Hang(t); b.r = Hang(t, 1.7f); b.side = slow * .012f; b.turn = S(t * .41f) * 2f;
             switch (m)
             {
-                case LanternCove.Mood.Happy: b.l.at += new Vector3(.05f, .06f, .05f + S(t * 3.4f) * .03f); b.r.at += new Vector3(.05f, .06f, .05f - S(t * 3.4f) * .03f); b.l.curl = b.r.curl = .25f; b.side = S(t * 1.7f) * .02f; b.turn = S(t * 1.7f + .6f) * 4f; break;
-                case LanternCove.Mood.Excited: { float a = S(t * 11f) * .05f; b.l = new Paw(.27f, .82f + a, .36f, In, Low, .95f); b.r = new Paw(.27f, .82f - a, .36f, In, Low, .95f); b.turn = S(t * 5.6f) * 3f; break; }
+                case LanternCove.Mood.Happy: b.l.at += new Vector3(.05f, .06f, .05f); b.r.at += new Vector3(.05f, .06f, .05f); /* the body is glad, the hands are at rest */ b.l.curl = b.r.curl = .25f; b.side = S(t * 1.7f) * .02f; b.turn = S(t * 1.7f + .6f) * 4f; break;
+                case LanternCove.Mood.Excited: { float a = S(t * 5.6f) * .005f; b.l = new Paw(.27f, .82f + a, .36f, In, Low, .95f); b.r = new Paw(.27f, .82f - a, .36f, In, Low, .95f); b.turn = S(t * 5.6f) * 3f; break; }
                 case LanternCove.Mood.Sad: b.l = new Paw(.31f, .46f, .13f, new Vector3(-.4f, 0f, -1f), curl: .5f); b.r = b.l; b.side = slow * .006f; break;
                 case LanternCove.Mood.Weary: b.l = new Paw(.33f, .455f, .1f, curl: .45f); b.r = b.l.Move(0f, -.01f, .02f); break;
-                case LanternCove.Mood.Worried: { float w = S(t * 4.2f) * .022f; b.l = new Paw(.055f, .69f + w, .39f + w * .6f, new Vector3(-1f, .2f, -.4f), Low, .7f, new Vector3(-.4f, .9f, .5f)); b.r = new Paw(.055f, .69f - w, .39f - w * .6f, new Vector3(-1f, -.2f, -.4f), Low, .55f, new Vector3(-.5f, .8f, .5f)); break; }
-                case LanternCove.Mood.Shy: { float w = S(t * 2.3f) * .014f; b.l = new Paw(.04f, .52f + w, .37f, new Vector3(-1f, 0f, -.5f), Wide, .55f, new Vector3(-.3f, -.6f, .6f)); b.r = new Paw(.05f, .535f - w, .39f, new Vector3(-1f, 0f, -.5f), Wide, .45f, new Vector3(-.3f, -.6f, .6f)); b.turn = slow * 7f; break; }
+                case LanternCove.Mood.Worried: { float w = S(t * 1.9f) * .004f; b.l = new Paw(.055f, .69f + w, .39f + w * .6f, new Vector3(-1f, .2f, -.4f), Low, .7f, new Vector3(-.4f, .9f, .5f)); b.r = new Paw(.055f, .69f - w, .39f - w * .6f, new Vector3(-1f, -.2f, -.4f), Low, .55f, new Vector3(-.5f, .8f, .5f)); break; }
+                case LanternCove.Mood.Shy: { float w = S(t * 1.9f) * .003f; b.l = new Paw(.04f, .52f + w, .37f, new Vector3(-1f, 0f, -.5f), Wide, .55f, new Vector3(-.3f, -.6f, .6f)); b.r = new Paw(.05f, .535f - w, .39f, new Vector3(-1f, 0f, -.5f), Wide, .45f, new Vector3(-.3f, -.6f, .6f)); b.turn = slow * 7f; break; }
                 case LanternCove.Mood.Proud: b.l = b.r = Hips; b.l.at.y += br * .005f; b.r.at.y += br * .005f; break;
                 case LanternCove.Mood.Stern: b.l = FoldB(br * .004f); b.r = FoldT(br * .004f); break;
-                case LanternCove.Mood.Cold: { float sh = S(t * 47f) * .006f; b.l = FoldT(sh); b.r = FoldB(-sh); b.l.at.x += S(t * 5f) * .03f; b.r.at.x -= S(t * 5f) * .03f; break; }
+                case LanternCove.Mood.Cold: { float sh = S(t * 47f) * .001f; b.l = FoldT(sh); b.r = FoldB(-sh);  break; }
             }
         }
 
@@ -169,10 +169,13 @@ namespace LanternCove
         };
         static readonly Idle[] any = { Idle.Sway, Idle.Scratch, Idle.Stretch };
         /// The next little habit of this person, never the same twice running.
+        static readonly Idle[] quiet = { Idle.LookUp, Idle.Glance, Idle.Huff, Idle.Heels, Idle.Sway, Idle.Kick };      // head, back and feet: the hands hang still
         static readonly Idle[] small = { Idle.LookUp, Idle.Heels, Idle.Kick, Idle.Huff, Idle.Nose, Idle.Hands, Idle.Brow, Idle.Listen, Idle.Glance, Idle.Sway, Idle.Stretch, Idle.Scratch };
         /// Their own habits half of the time, small ones that everybody has in between, and none of the last three. Otto only his own: he has tentacles where the others put their paws.
-        public static Idle Next(string who, Idle a, Idle b, Idle c)
+        public static Idle Next(string who, Idle a, Idle b, Idle c, bool calm)
         {
+            // most of the time nobody does anything with their hands, and never while you stand in front of them
+            if (calm || Random.value < .75f) for (int i = 0; i < 12; i++) { var n = quiet[Random.Range(0, quiet.Length)]; if (n != a && n != b && n != c && (who != "Otto" || n != Idle.Sway)) return n; }
             if (!own.TryGetValue(who, out var mine)) mine = any; for (int i = 0; i < 12; i++) { var from = Random.value < .5f || who == "Otto" ? mine : small; var n = from[Random.Range(0, from.Length)]; if (n != a && n != b && n != c) return n; } return small[Random.Range(0, small.Length)];
         }
         public static Idle Next(string who, Idle last) { if (!own.TryGetValue(who, out var a)) a = any; var n = a[Random.Range(0, a.Length)]; return n != last ? n : a[(System.Array.IndexOf(a, n) + 1) % a.Length]; }
@@ -187,7 +190,7 @@ namespace LanternCove
                 case Idle.Stretch: { float u = Mathf.SmoothStep(0f, 1f, k / .5f); l = new Paw(.48f - .02f * u, 1.1f + .2f * u, .02f, Fore, Wide, .8f, Up); r = new Paw(.48f - .02f * u, 1.1f + .2f * u, .02f, Fore, Wide, .8f, Up); b.lean -= 8f * e; b.chin -= 13f * e; b.squash += .055f * e * u; b.tilt += S(k * 9f) * 5f * e; b.shut |= k > .25f && k < .75f; break; }
                 case Idle.Scratch: r = new Paw(.4f, 1.12f + S(t * 17f) * .02f, .1f, new Vector3(-1f, -.35f, -.2f), Wide, .5f + S(t * 17f) * .3f, new Vector3(-1f, .2f, 0f)).On(); b.tilt -= 11f * e; b.chin += 5f * e; break;
                 case Idle.Think: l = new Paw(-.02f, .64f, .37f, Up, Wide, .3f, new Vector3(-1f, 0f, 0f)); r = new Paw(.08f, .92f + S(t * 4f) * .006f, .43f, new Vector3(-.2f, .5f, -1f), new Vector3(.2f, -1f, .2f), .6f, new Vector3(-.5f, .7f, 0f)).On(); b.tilt += 9f * e; b.chin -= 6f * e; b.yaw += 16f * e * (k < .55f ? 1f : -.6f); break;
-                case Idle.Sway: { float a = S(k * P * 6f); b.side += a * .045f * e; b.tilt -= a * 9f * e; b.turn += a * 9f * e; l = new Paw(.36f, .58f, .16f + a * .1f, curl: .25f); r = new Paw(.36f, .58f, .16f - a * .1f, curl: .25f); b.bob += Mathf.Abs(Mathf.Cos(k * P * 6f)) * .02f * e; break; }
+                case Idle.Sway: { float a = S(k * P * 6f); b.side += a * .045f * e; b.tilt -= a * 9f * e; b.turn += a * 9f * e; b.bob += Mathf.Abs(Mathf.Cos(k * P * 6f)) * .02f * e; break; }
                 case Idle.Rub: { float a = S(t * 13f) * .045f; l = new Paw(.05f, .7f + a, .4f, In, Low, .1f, new Vector3(-.1f, .8f, .8f)); r = new Paw(.05f, .7f - a, .4f, In, Low, .1f, new Vector3(-.1f, .8f, .8f)); b.lean += 4f * e; break; }
                 case Idle.Dust: { float a = Mathf.Abs(S(t * 8f)); if (k < .5f) { l = new Paw(.16f, .52f - a * .07f, .37f, Back, Wide, .1f, new Vector3(-.7f, -.5f, 0f)).On(); r = new Paw(.16f, .46f + a * .07f, .37f, Back, Wide, .1f, new Vector3(-.7f, -.5f, 0f)).On(); b.chin += 15f * e; b.lean += 7f * e; } else { l = new Paw(.045f + a * .1f, .74f + a * .03f, .42f, In, Low, .1f, new Vector3(0f, .4f, 1f)); r = new Paw(.045f + a * .1f, .74f - a * .03f, .42f, In, Low, .1f, new Vector3(0f, .4f, 1f)); } break; }
                 case Idle.Yawn: { float u = S(Mathf.Clamp01(k * 1.15f) * P); r = new Paw(.07f, 1.05f, .45f, Back, Low, .15f, new Vector3(-.5f, 1f, 0f)).On(); l = new Paw(.52f, .9f, .0f, new Vector3(0f, -1f, .4f), Wide, .7f); b.chin -= 15f * u * e; b.squash += .04f * u; b.lean -= 5f * u; b.shut |= k > .2f && k < .72f; b.open = Mathf.Max(b.open, u); break; }
@@ -207,8 +210,8 @@ namespace LanternCove
                 case Idle.Flex: { float a = .5f + .5f * S(k * P * 5f); l = r = new Paw(.52f - .05f * a, 1.04f + .04f * a, .06f, In, new Vector3(1f, -.1f, 0f), 1f, new Vector3(-.5f, 1f, 0f)); b.squash += .025f * a * e; b.lean -= 5f * e; b.yaw += (k < .5f ? 28f : -28f) * e; break; }
                 case Idle.Sneeze: { float u = Mathf.Clamp01(k / .55f), h = k > .55f ? Mathf.Exp(-(k - .55f) * 11f) : 0f; r = new Paw(.06f, 1.02f, .46f, Back, Low, .3f, new Vector3(-1f, .3f, 0f)).On(); b.chin -= 18f * u * u * (k < .55f ? 1f : 0f); b.lean += (k < .55f ? -9f * u : 26f * h); b.chin += 20f * h; b.shut |= k > .35f && k < .72f; b.open = Mathf.Max(b.open, k < .55f ? u * .5f : h); b.squash += .04f * u * (k < .55f ? 1f : 0f) - .09f * h; break; }
                 case Idle.LookUp: b.chin -= 24f * e; b.lean -= 4f * e; b.yaw += S(k * 5f + .6f) * 20f * e; b.tilt += S(k * 4f) * 6f * e; break;
-                case Idle.Heels: { float a = S(k * P * 7f); b.lean += a * 5.5f * e; b.bob += Mathf.Max(0f, a) * .022f * e; b.chin -= a * 4f * e; l = r = new Paw(.36f, .49f, .07f - a * .09f, curl: .3f); break; }
-                case Idle.Kick: { float back = S(Mathf.InverseLerp(.18f, .42f, k) * P * .5f) * (k < .42f ? 1f : 0f), go = k >= .42f ? S(Mathf.InverseLerp(.42f, .74f, k) * P) : 0f; b.legR += (go * 46f - back * 24f) * e; b.liftR += (back + go) * .03f * e; b.side -= .024f * e; b.chin += 14f * e * (k < .5f ? 1f : -.3f); b.lean += (back * 6f - go * 7f) * e; l = new Paw(.44f, .56f, .02f + go * .16f, curl: .3f); r = new Paw(.42f, .55f, .04f - go * .16f, curl: .3f); break; }
+                case Idle.Heels: { float a = S(k * P * 7f); b.lean += a * 5.5f * e; b.bob += Mathf.Max(0f, a) * .022f * e; b.chin -= a * 4f * e; break; }
+                case Idle.Kick: { float back = S(Mathf.InverseLerp(.18f, .42f, k) * P * .5f) * (k < .42f ? 1f : 0f), go = k >= .42f ? S(Mathf.InverseLerp(.42f, .74f, k) * P) : 0f; b.legR += (go * 46f - back * 24f) * e; b.liftR += (back + go) * .03f * e; b.side -= .024f * e; b.chin += 14f * e * (k < .5f ? 1f : -.3f); b.lean += (back * 6f - go * 7f) * e; break; }
                 case Idle.Huff: { float u = Mathf.SmoothStep(0f, 1f, k / .42f) - 1.5f * Mathf.SmoothStep(0f, 1f, (k - .46f) / .2f); b.squash += .045f * u * e; b.chin -= 11f * u * e; b.lean -= 5f * u * e; b.l.at.y += .035f * u * e; b.r.at.y += .035f * u * e; if (k > .46f && k < .74f) b.open = Mathf.Max(b.open, .35f); return; }
                 case Idle.Nose: r = new Paw(.05f + S(t * 15f) * .022f, 1.05f, .46f, Back, Low, .8f, new Vector3(-.7f, .7f, 0f)).On(.8f); b.chin += 5f * e; b.tilt -= 5f * e; b.shut |= k > .25f && k < .7f; break;
                 case Idle.Hands: { float a = Mathf.SmoothStep(-1f, 1f, (k - .4f) / .2f); var n = new Vector3(-.2f, -a, -.35f); l = new Paw(.13f, .73f, .4f, n, Low, .12f, new Vector3(-.05f, .25f, 1f), .5f); r = l; b.chin += 15f * e; b.tilt += S(k * 7f) * 5f * e; break; }

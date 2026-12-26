@@ -4,7 +4,8 @@ namespace LanternCove
 {
     /// The music of the rides (ArtSource/score/deep2_loops.py). The lessons have one loop, ride_lesson; the Landlord has five
     /// layers of one loop that run together, ride_shark_1..5, and Phase says which of them you hear:
-    /// 0 black water, he comes and you get on; 1 he bucks; 2 along the city's glass; 3 the climb; 4 no air left, only a heart and a hum.
+    /// 0 black water, he comes and you get on; 1 he bucks; 2 along the city's glass; 3 the climb; 4 no air left, only a heart and a hum; 5 almost nothing: before he comes, and while he lies on his back;
+    /// 6 the same heart from far away: those who wait. After the last ride it goes on into the film, which stops it (Chapter.Surface).
     /// It fades, never jumps, and stops by itself when the ride is over.
     public class RideMusic : MonoBehaviour
     {
@@ -14,8 +15,8 @@ namespace LanternCove
         public static int Phase { get; set; }
 
         // how loud each layer is in each phase (looked at in deep2_loops.py, ride_mix: they never clip together)
-        static readonly float[,] Mix = { { 1f, 0f, 0f, 0f, 0f }, { 1f, 1f, 0f, 0f, 0f }, { 0.8f, 0.55f, 1f, 0f, 0f }, { 0.7f, 0.8f, 0.3f, 1f, 0f }, { 0f, 0f, 0f, 0f, 1f } };
-        readonly AudioSource[] layer = new AudioSource[5]; readonly float[] mix = new float[5]; bool on, lesson, want; float fade = 1.2f;
+        static readonly float[,] Mix = { { 1f, 0f, 0f, 0f, 0f }, { 1f, 1f, 0f, 0f, 0f }, { 0.85f, 0.85f, 0.9f, 0f, 0f }, { 0.75f, 0.8f, 0.2f, 1f, 0f }, { 0f, 0f, 0f, 0f, 1f }, { 0.22f, 0f, 0f, 0f, 0f }, { 0f, 0f, 0f, 0f, 0.45f } };
+        readonly AudioSource[] layer = new AudioSource[5]; readonly float[] mix = new float[5]; bool on, lesson, want; float fade = 1.2f, lone;
 
         public static void Play(bool shark)
         {
@@ -39,12 +40,13 @@ namespace LanternCove
         void Update()
         {
             if (!on) return;
-            var loop = GameLoop.I; float dt = Time.unscaledDeltaTime, sum = 0f; int p = Mathf.Clamp(Phase, 0, 4);
-            float all = (Soundscape.I != null ? Mathf.Clamp01(Soundscape.I.musicVolume / 0.3f) : 1f) * (loop != null && loop.State == RunState.Running ? 0.62f : 0.25f);
+            var loop = GameLoop.I; float dt = Time.unscaledDeltaTime, sum = 0f; int p = Mathf.Clamp(Phase, 0, 6); var film = Cutscene.I;
+            lone = SharkRide.On || film != null && film.Blocking ? 0f : lone + dt; if (lone > 4f && want) Stop(2f);      // nobody left whom it belongs to
+            float all = (Soundscape.I != null ? Mathf.Clamp01(Soundscape.I.musicVolume / 0.3f) : 1f) * (loop != null && (loop.State == RunState.Running || loop.State == RunState.Cutscene) ? 0.9f : 0.25f) * (film != null && film.Skipping ? 0f : 1f);
             for (int i = 0; i < 5; i++)
             {
                 float k = !want ? 0f : lesson ? (i == 0 ? 1f : 0f) : Mix[p, i];
-                mix[i] = Mathf.MoveTowards(mix[i], k, dt * (!want ? 1f / fade : k > mix[i] ? 1.1f : 0.6f)); if (layer[i] != null) layer[i].volume = mix[i] * all; sum += mix[i];
+                mix[i] = Mathf.MoveTowards(mix[i], k, dt * (!want ? 1f / fade : k > mix[i] ? 2.6f : 0.9f)); if (layer[i] != null) layer[i].volume = mix[i] * all; sum += mix[i];
             }
             if (!want && sum <= 0f) { on = false; foreach (var s in layer) if (s != null) s.Stop(); }
         }
