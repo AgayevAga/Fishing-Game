@@ -115,11 +115,12 @@ namespace LanternCove.EditorTools
             PutBin(village, new Vector2(v.x - 3.2f, startZ + 3.4f));
             for (float z = startZ; z < v.y - 4f; z += 2f) Claim(new Vector2(v.x, z), 6.5f);      // the way from the square to the dock stays open
             SmallDressing(v, lanterns);
+            SmallFolk(village, v, startZ);
+            CoveHamlet(village, v, startZ, lanterns);
             SmallGreenery(world);
             SmallRocks(world);
             SmallBoats(world, startZ);
             SmallBoatyard(village, world, startZ);
-            SmallFolk(village, v, startZ);
             BuildIsles(world, lanterns);
             MakeSolid(world);
             BuildDream(world);
@@ -180,6 +181,7 @@ namespace LanternCove.EditorTools
             var s = Model("StallFish", "MarketStall", parent, Ground(at), yaw).transform;
             var col = s.gameObject.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.6f, 0.45f); col.size = new Vector3(3.2f, 1.2f, 1.1f);
+            foreach (float x in new[] { -1.52f, 1.52f }) { var post = s.gameObject.AddComponent<CapsuleCollider>(); post.center = new Vector3(x, 1.5f, 0.95f); post.radius = 0.16f; post.height = 3f; }      // film cameras look for a way past them
 
             // Barnaby stands on a crate to see over the counter
             Model("Crate", "MerchantCrate", s, new Vector3(0f, 0f, -0.4f)).transform.localScale = new Vector3(1.7f, 0.68f, 1.25f);
@@ -488,6 +490,7 @@ namespace LanternCove.EditorTools
             var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ModelDir + "Folk/" + who + ".fbx");
             if (fbx == null) throw new System.Exception("Villager missing: " + who + " (run ArtSource/folk.py)");
             var v = go.AddComponent<Villager>();
+            Claim(at, 1.2f); for (int i = 0; i < path.Length && path.Length > 1; i++) { var a = path[i]; var b = path[(i + 1) % path.Length]; for (float d = 0f; d < Vector2.Distance(a, b); d += 1.4f) Claim(Vector2.MoveTowards(a, b, d), 0.9f); }      // nothing is put down where somebody walks
             v.who = who; v.habit = habit; v.walkSpeed = speed; v.height = 1.5f * tall; v.rig = rig;
             foreach (var mf in fbx.GetComponentsInChildren<MeshFilter>())
             {

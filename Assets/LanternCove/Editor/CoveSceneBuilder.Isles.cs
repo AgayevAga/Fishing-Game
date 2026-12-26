@@ -59,7 +59,7 @@ namespace LanternCove.EditorTools
 
             // the shop
             var shopAt = s.World(s.village + new Vector2(-7.2f, 3.2f));
-            var stall = Model(snow ? "StallSnow" : s.climate == Climate.Bubble ? "StallBubble" : "StallJungle", "Shop", things, Ground(shopAt), Face(shopAt, v)).transform;
+            var stall = Model(snow ? "StallSnow" : s.climate == Climate.Bubble ? "StallBubble" : s.climate == Climate.Sand ? "SandStall" : "StallJungle", "Shop", things, Ground(shopAt), Face(shopAt, v)).transform;
             var col = stall.gameObject.AddComponent<BoxCollider>(); col.center = new Vector3(0f, 0.6f, 0.45f); col.size = new Vector3(3.2f, 1.2f, 1.1f);
             Claim(shopAt, 4f);
             var behind = shopAt + Dir2(Face(shopAt, v)) * -0.55f;
@@ -96,7 +96,8 @@ namespace LanternCove.EditorTools
                     if ((b - a).sqrMagnitude < 0.01f) continue;
                     var n = (b - a).normalized; var p = s.World(a + new Vector2(n.y, -n.x) * 2.4f);
                     if (Reserved(p) || Island.Height(p.x, p.y) < 0.8f) continue;
-                    if (snow) lanterns.Add(LampPost(things, Ground(p), Face(p, s.World(a)))); else if (s.climate == Climate.Bubble) lanterns.Add(BubbleLamp(things, p, Face(p, s.World(a)))); else lanterns.Add(Torch(things, p));
+                    if (s.climate == Climate.Sand && Vector2.Distance(p, s.World(s.village + Island.Oasis)) < 7.5f) continue;      // the film at the oasis
+                    if (snow) lanterns.Add(LampPost(things, Ground(p), Face(p, s.World(a)))); else if (s.climate == Climate.Bubble) lanterns.Add(BubbleLamp(things, p, Face(p, s.World(a)))); else if (s.climate == Climate.Sand) lanterns.Add(SandLight(things, p, Face(p, s.World(a)))); else lanterns.Add(Torch(things, p));
                     Claim(p, 0.9f);
                 }
             dressRoot = keep;
@@ -209,6 +210,7 @@ namespace LanternCove.EditorTools
             Folk(folk, "Sol", s.World(-23.4f, -13.2f), s.Yaw + 180f, 1f, Villager.Habit.Stand);
             Folk(folk, "Kiki", L(2.5f, 0f), 0f, 0.7f, Villager.Habit.Play, 3.2f, L(2.5f, 0f), L(1.4f, 3.4f), L(-2.4f, 2f), L(-3f, -2f), L(1f, -3.4f));
 
+            IsleHamlet(s, things, v, lanterns);
             Scatter(s, 17, 2.2f, 7.2f, 7f, 4.5f, (p, h) => h > 1f, (p, h) =>
             {
                 var t = Model(Pick("JungleTreeA", "JungleTreeB"), "Tree", veg, Ground(p) + Vector3.down * 0.15f, R(0f, 360f), R(0.85f, 1.2f), true); Trunk(t, 0.55f, 4f); Claim(p, 1.8f);
@@ -280,6 +282,7 @@ namespace LanternCove.EditorTools
             Folk(folk, "Pim", L(3f, 1f), 0f, 0.64f, Villager.Habit.Play, 3f, L(3f, 1f), L(1f, 3.8f), L(-2.6f, 2f), L(-2.6f, -2.4f), L(1f, -3.6f));
             Folk(folk, "Pom", L(-2.6f, -2.4f), 0f, 0.6f, Villager.Habit.Play, 2.9f, L(-2.6f, -2.4f), L(1f, -3.6f), L(3f, 1f), L(1f, 3.8f), L(-2.6f, 2f));
 
+            IsleHamlet(s, things, v, lanterns);
             Scatter(s, 42, 1.4f, 4.3f, 6f, 4.2f, (p, h) => h > 1f, (p, h) =>
             {
                 var t = Model(Pick("SnowPineA", "SnowPineA", "SnowPineB"), "Tree", veg, Ground(p) + Vector3.down * 0.1f, R(0f, 360f), R(0.85f, 1.35f), true); Trunk(t, 0.35f, 3f); Claim(p, 1.4f);

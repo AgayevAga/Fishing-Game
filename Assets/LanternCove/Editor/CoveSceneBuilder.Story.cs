@@ -74,13 +74,13 @@ namespace LanternCove.EditorTools
         static void SandHomes(Isle s, Transform things, Transform veg, Transform folk, Vector2 v, List<Light> lanterns)
         {
             Vector2 L(float x, float y) => s.World(s.village + new Vector2(x, y));
-            foreach (var (x, y) in new[] { (-15f, 10f), (16f, -4f), (-16.5f, -6f), (14f, 12f) })
+            foreach (var (x, y, model) in new[] { (-15f, 10f, "SandHouseA"), (16f, -4f, "SandHouseB"), (-16.5f, -6f, "SandHouseB"), (12f, 15.5f, "SandHouseA") })
             {
                 var p = L(x, y); float yaw = YawTo(p, v);
-                Solid("HutA", things, p, yaw, 1f, 0.12f, 4.6f);
+                Solid(model, things, p, yaw, 1f, 0.12f, 4.2f);
                 Claim(p + Dir2(yaw) * 4f, 2f);
             }
-            foreach (var (x, y) in new[] { (-3.6f, 5.2f), (4.6f, 6.4f), (-2.6f, -8.6f), (3.4f, -6.8f) }) { lanterns.Add(Torch(things, L(x, y))); Claim(L(x, y), 0.8f); }
+            foreach (var (x, y) in new[] { (-3.6f, 5.2f), (4.6f, 6.4f), (-2.6f, -8.6f), (3.4f, -6.8f) }) { lanterns.Add(SandLight(things, L(x, y), YawTo(L(x, y), v))); Claim(L(x, y), 0.8f); }
             // the oasis: its old well, dry now
             Solid("Well", things, L(0f, 12f), s.Yaw + 180f, 1.1f, 0.1f, 2.4f, true);
             foreach (var (x, y) in new[] { (-7f, 13f), (6f, 15f), (-9f, 16f), (8.5f, 11f) }) Model("Pot", "Pot", things, Ground(L(x, y)), R(0f, 360f), R(0.9f, 1.2f));
@@ -93,7 +93,7 @@ namespace LanternCove.EditorTools
             for (int i = 0; i < 5; i++) { float q = i * 1.3f; Shape(shCyl, "Lily", full.transform, new Vector3(Mathf.Cos(q) * 2.9f, 0.13f, Mathf.Sin(q) * 2.7f), new Vector3(0.8f, 0.03f, 0.8f), mLeaf, default, true); }
             full.SetActive(false);
             for (int i = 0; i < 13; i++) { float q = i * Mathf.PI * 2f / 13f; var o = pool + new Vector2(Mathf.Cos(q), Mathf.Sin(q)) * 4.4f; Model(Pick("RockA", "RockB", "RockC"), "Edge", things, Ground(o) + Vector3.down * 0.08f, R(0f, 360f), R(0.45f, 0.75f)); }
-            Claim(pool, 5.4f);
+            Claim(pool, 7f);
             var back = things.gameObject.AddComponent<WhenDone>(); back.key = "dune"; back.show = new[] { full }; back.hide = new[] { dry };
             // the sand pit: old stones round the rim
             var pit = s.World(Island.SandPit);
@@ -102,6 +102,7 @@ namespace LanternCove.EditorTools
             Solid("Totem", things, s.World(Island.SandPit + new Vector2(13f, 3f)), YawTo(s.World(Island.SandPit + new Vector2(13f, 3f)), pit), 1.1f, 0.2f, 1.8f, true);
             Claim(pit, 15f);
 
+            IsleHamlet(s, things, v, lanterns);
             Scatter(s, 22, 1.3f, 5f, 0.5f, 3.6f, (p, h) => h > 0.4f && Vector2.Distance(s.Local(p.x, p.y), s.village) < 30f, (p, h) =>
             {
                 var t = Model("Palm", "Palm", veg, Ground(p) + Vector3.down * 0.1f, R(0f, 360f), R(0.95f, 1.35f), true); Trunk(t, 0.3f, 3f); Claim(p, 1.3f);

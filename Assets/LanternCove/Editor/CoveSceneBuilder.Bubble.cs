@@ -84,7 +84,7 @@ namespace LanternCove.EditorTools
         static void BubbleHomes(Isle s, Transform things, Transform veg, Transform folk, Vector2 v, List<Light> lanterns)
         {
             Vector2 L(float x, float y) => s.World(s.village + new Vector2(x, y));
-            foreach (var (x, y) in new[] { (-14.5f, 10.5f), (16f, -4f), (-16f, -5.5f), (12.5f, 14f) })
+            foreach (var (x, y) in new[] { (-12.5f, 14f), (16f, -4f), (-16f, -5.5f), (16.5f, 12.5f) })
             {
                 var p = L(x, y); float yaw = YawTo(p, v);
                 Solid("BubbleHouse", things, p, yaw, 1f, 0.1f, 4.4f);
@@ -121,6 +121,7 @@ namespace LanternCove.EditorTools
             }
             sl.lights = spots.ToArray();
 
+            IsleHamlet(s, things, v, lanterns);
             Scatter(s, 15, 2f, 7f, 6f, 4.4f, (p, h) => h > 1f, (p, h) =>
             {
                 var t = Model(Pick("BubbleTreeA", "BubbleTreeB"), "Tree", veg, Ground(p) + Vector3.down * 0.12f, R(0f, 360f), R(0.85f, 1.2f), true); Trunk(t, 0.4f, 3f); Claim(p, 1.7f);
