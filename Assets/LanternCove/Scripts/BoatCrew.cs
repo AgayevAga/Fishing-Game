@@ -84,7 +84,7 @@ namespace LanternCove
             if (b.Working && b.Sailing) { l = new Paw(0.06f, 0.8f, 0.42f, new Vector3(-1f, 0f, -0.2f), new Vector3(0.8f, -0.9f, -0.2f), 1f); r = l; gl = b.HandL; gr = b.HandR; }
             else if (b.Working) { l = r = new Paw(0.22f, 0.72f, 0.42f, new Vector3(0f, -1f, 0.1f), new Vector3(0.9f, -0.7f, -0.3f), 0.95f, new Vector3(-0.1f, -0.1f, 1f)); gl = b.HandL + b.transform.up * 0.045f; gr = b.HandR + b.transform.up * 0.045f; }
             else l = r = new Paw(0.2f, 0.53f, 0.34f, new Vector3(0f, -1f, 0.1f), new Vector3(1f, -0.3f, -0.4f), 0.25f, new Vector3(-0.1f, -0.2f, 1f));
-            paws.Pose(l, r, 3f, 0.7f, dt, gl, gr);
+            paws.Pose(l, r, 3f, 0.9f, dt, gl, gr);
         }
         static readonly System.Collections.Generic.Dictionary<Transform, Paws> arms_ = new System.Collections.Generic.Dictionary<Transform, Paws>();
 

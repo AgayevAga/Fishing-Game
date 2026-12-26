@@ -231,7 +231,7 @@ namespace LanternCove
             rig.localPosition = Vector3.zero; rig.localScale = new Vector3(1f / Mathf.Sqrt(sq), sq, 1f / Mathf.Sqrt(sq));
             float e = 1f - Mathf.Exp(-18f * Time.deltaTime);
             paws ??= new Paws(armL, armR, head); var bd = new Poses.Body { l = Paw.Turned(new Vector3(0f, 0f, -arms), -1f), r = Paw.Turned(new Vector3(0f, 0f, arms), 1f) };
-            if (wave > 0f) Poses.Gesture(Gest.Wave, .5f, 1f, age, Vector3.zero, ref bd); paws.Pose(bd.l, bd.r, 3.4f, .6f, Time.deltaTime);
+            if (wave > 0f) Poses.Gesture(Gest.Wave, .5f, 1f, age, Vector3.zero, ref bd); paws.Pose(bd.l, bd.r, 3.4f, .9f, Time.deltaTime);
             legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(-legs, 0f, -4f), e);
             legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(-legs, 0f, 4f), e);
             head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.Euler(Mathf.Sin(age * 3f) * 3f, Mathf.Sin(age * 1.3f) * 8f, wave * 0.05f), e);

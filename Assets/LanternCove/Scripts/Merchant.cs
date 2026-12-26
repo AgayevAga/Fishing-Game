@@ -61,6 +61,7 @@ namespace LanternCove
             if (head != null) headRest = head.localRotation;
             if (blink != null) blink.SetActive(false);
             idleSeed = Random.value * 10f;
+            if (Barnaby) PawsDown.On(body);
         }
 
         void OnDestroy()

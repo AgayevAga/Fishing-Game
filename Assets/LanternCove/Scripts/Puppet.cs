@@ -325,7 +325,7 @@ namespace LanternCove
             // ---- all of it through the springs
             jRig.To(new Vector3(lean, (Sitting ? .3f : 1f) * bd.turn, slow * .8f - bd.side * 70f), Mathf.Lerp(hz * .8f, 5f, stride), .7f, dt);
             jHead.To(lookAng + new Vector3(chin - lean * .5f, slow * 1.5f - bd.turn * .8f, tilt + bd.side * 60f), hz, .62f, dt);
-            jSquash.To(new Vector3(squash, 0f, 0f), 4.5f, .42f, dt);
+            jSquash.To(new Vector3(squash, 0f, 0f), 4.5f, .6f, dt);
             float q = Mathf.Clamp(jSquash.a.x < .5f ? squash : jSquash.a.x, .75f, 1.25f); if (jSquash.a.x < .5f) jSquash.a.x = squash;
             var basis = rigScale; float wide = 1f / Mathf.Sqrt(q);
             rig.localPosition = rigPos + new Vector3(Pinned || Sitting ? 0f : bd.side, bob, 0f) * size + (Sitting ? Vector3.down * .16f * size : Vector3.zero); rig.localScale = new Vector3(basis.x * wide, basis.y * q, basis.z * wide); rig.localRotation = Quaternion.Euler(jRig.a);
@@ -333,7 +333,7 @@ namespace LanternCove
             if (armL != null)
             {
                 if (Cutscene.CutFrame == Time.frameCount) paws.Snap();
-                paws.Pose(bd.l, bd.r, hz * .95f, .56f, dt, GripL, GripR);
+                paws.Pose(bd.l, bd.r, hz * .95f, .9f, dt, GripL, GripR);
             }
             if (tail != null)
             {

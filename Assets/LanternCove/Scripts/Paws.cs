@@ -102,8 +102,8 @@ namespace LanternCove
                 if (s.x < .1f && s.y < .13f && c.y < -.33f) { if (x < .1f && c.z > .09f) one = 6; else if (c.y < -.405f) one = c.z < .037f ? 3 : c.z < .078f ? 4 : 5; }
                 if (one > 0) { w[i] = new BoneWeight { boneIndex0 = one, weight0 = 1f }; continue; }
                 // along the sleeve: soft at the elbow, a little firmer at the wrist
-                float y = v[i].y / k, e = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.12f, -.25f, y)), h = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.275f, -.335f, y)); if (b.max.y / k < -.27f && s.y > .09f) h = 1f;
-                float c1 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.13f, .035f, y)); if (c1 > 0f && b.max.y / k > -.1f) { w[i] = new BoneWeight { boneIndex0 = 7, weight0 = c1, boneIndex1 = 0, weight1 = 1f - c1 }; continue; }
+                float y = v[i].y / k, e = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.13f, -.2f, y)), h = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.275f, -.335f, y)); if (b.max.y / k < -.27f && s.y > .09f) h = 1f;
+                float c1 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.085f, .035f, y)); if (c1 > 0f && b.max.y / k > -.1f) { w[i] = new BoneWeight { boneIndex0 = 7, weight0 = c1, boneIndex1 = 0, weight1 = 1f - c1 }; continue; }
                 w[i] = h > 0f ? new BoneWeight { boneIndex0 = 2, weight0 = h, boneIndex1 = 1, weight1 = 1f - h } : new BoneWeight { boneIndex0 = 1, weight0 = e, boneIndex1 = 0, weight1 = 1f - e };
             }
             return w;
@@ -198,7 +198,7 @@ namespace LanternCove
         {
             public ArmSkin a; public Transform arm; public float s, stretch, l1, l2, fitB, fitH, lies, most, give; public bool grip, fitted; public Paw p; public Vector3 S, T, E, n, f, T0, E0, f0, offT, offF, vT, vF, hint;
             // what the eye follows from frame to frame: how much the paw has hold of its spot, where the elbow and the hand were
-            public float hold, holdV, spin, roll, wring; public Vector3 spot, bow, bowV, twist, wasS, vS, wasT, goT; public Quaternion palm, fore; public bool seen;
+            public float hold, holdV, spin, roll, wring; public Vector3 spot, bow, bowV, twist, wasS, vS, wasT, goT; public Quaternion palm, fore; public bool seen; public float size;
             // at rest: where the pose was when it came to rest, and the way round everything that was found then
             public Vector3 atT, atF, keepT, keepF, keepN, keepB;
             public Vector3 M(Vector3 v) => new Vector3(v.x * s, v.y, v.z);
@@ -294,7 +294,7 @@ namespace LanternCove
         {
             m.p = p; if (grip.HasValue) m.spot = m.arm.parent.InverseTransformPoint(grip.Value) / k; m.hold = m.seen ? Mathf.SmoothDamp(m.hold, grip.HasValue ? 1f : 0f, ref m.holdV, .09f, 9f, Mathf.Max(dt, 1e-4f)) : grip.HasValue ? 1f : 0f; if (!m.seen) m.holdV = 0f; m.grip = m.hold > .5f; m.n = m.M(p.palm).normalized; Vector3 S = m.a.home / k, T, f = p.fingers.sqrMagnitude > .01f ? m.M(p.fingers) : Vector3.zero; float lies = 0f;
             T = m.hold > .995f ? m.spot : shaped ? Fit(m, m.M(p.at), dt) : m.M(p.at) + (S - m.M(Paw.Shoulder)) * .6f; if (m.hold > .002f) T = Vector3.Lerp(T, m.spot, m.hold);
-            float l1 = ArmSkin.E.magnitude, l2 = (ArmSkin.H - ArmSkin.E).magnitude; m.most = (l1 + l2) * .985f; m.give = Mathf.Lerp(Mathf.Lerp(1.1f, 1.28f, Mathf.InverseLerp(.05f, .2f, p.at.y < .93f ? m.fitB : 0f)), 1.28f, m.hold); /* round an apron or a big belly it takes a longer arm; more than this looks like rubber: better to stand closer */ var d = T - S; float far = d.magnitude;
+            float l1 = ArmSkin.E.magnitude, l2 = (ArmSkin.H - ArmSkin.E).magnitude; m.most = (l1 + l2) * .985f; m.give = Mathf.Lerp(Mathf.Lerp(1.03f, Most, Mathf.InverseLerp(.05f, .2f, p.at.y < .93f ? m.fitB : 0f)), Most, m.hold); /* round an apron or a big belly it takes a longer arm; more than this looks like rubber: better to stand closer */ var d = T - S; float far = d.magnitude;
             // the shoulder goes with it: forward and in when the arm reaches or folds, up and in when it is raised
             { var u = d / Mathf.Max(far, .01f); float fw = Mathf.Clamp01(u.z), hi = Mathf.Clamp01(u.y + .25f), inn = Mathf.Clamp01(-u.x * m.s); S += m.M(new Vector3(-.045f * fw - .035f * hi - .03f * inn, .045f * hi - .01f * fw, .04f * fw + .025f * inn - .03f * Mathf.Clamp01(-u.z))); }
             m.S = S; T = Within(m, T);
@@ -428,9 +428,21 @@ namespace LanternCove
 
         // ---------------------------------------------------------------- into the bones
 
+        /// An arm has bones: upper arm and forearm keep their length, whatever pulls at them. Only for a far grip or round a big belly are they longer, both alike, at most this much, and slowly.
+        const float Most = 1.12f;
+        static void Bones(Limb m, Vector3 bend, ref Vector3 wrist, out Vector3 elbow, float dt)
+        {
+            float a = (ArmSkin.E).magnitude, b = (ArmSkin.W - ArmSkin.E).magnitude; var d = wrist - m.S; float far = d.magnitude; d = far > 1e-4f ? d / far : Vector3.down;
+            float want = Mathf.Clamp(far / ((a + b) * .99f), 1f, m.give); m.size = m.seen && m.size > 0f ? Mathf.MoveTowards(m.size, want, dt * .35f) : want; a *= m.size; b *= m.size;
+            // what is still missing comes from the shoulder first, and then the paw stops short of it
+            float lack = far - (a + b) * .99f; if (lack > 0f) { float lean = Mathf.Min(lack, .045f); m.S += d * lean; far -= lean; } far = Mathf.Clamp(far, Mathf.Abs(a - b) + .045f, (a + b) * .99f); wrist = m.S + d * far;
+            float x = (far * far + a * a - b * b) / (2f * far); bend -= d * Vector3.Dot(bend, d); bend = bend.sqrMagnitude > 1e-6f ? bend.normalized : Vector3.Cross(d, Vector3.right).normalized; elbow = m.S + d * x + bend * Mathf.Sqrt(Mathf.Max(0f, a * a - x * x));
+        }
+
         void Set(Limb m, float dt)
         {
             var a = m.a; float s = m.s; Vector3 E0 = m.M(ArmSkin.E), W0 = m.M(ArmSkin.W), H0 = m.M(ArmSkin.H), S = m.S, E = m.E, T = m.T, d = (T - S).normalized, hint = E - S; hint -= d * Vector3.Dot(hint, d); if (m.seen) hint += (m.twist - d * Vector3.Dot(m.twist, d)) * .035f; hint = hint.sqrMagnitude < 1e-5f ? Vector3.Cross(d, Vector3.right).normalized : hint.normalized; if (m.seen) { var o = m.twist - d * Vector3.Dot(m.twist, d); if (o.sqrMagnitude > 1e-3f) hint = Vector3.RotateTowards(o.normalized, hint, 14f * dt, 0f); } m.twist = hint;
+            { var w0 = T - (m.seen ? m.palm * (H0 - W0) : (T - E).normalized * (H0 - W0).magnitude); Bones(m, hint, ref w0, out E, dt); S = m.S; }
             Quaternion up = Turn(E0, Vector3.forward, E - S, -hint); Vector3 fa = T - E, f0 = H0 - E0, n0 = new Vector3(-s, 0f, 0f), n = m.n; var fw = fa.normalized; var fd = Vector3.RotateTowards(fw, m.f, Bent, 0f);
             // the way the palm faces; when it points where the fingers do nobody can say, and it stays as it was
             { var was = m.seen ? m.palm * n0 : n0; n -= fd * Vector3.Dot(n, fd); float sure = n.magnitude; if (sure < .35f) { was -= fd * Vector3.Dot(was, fd); n += was.normalized * (.35f - sure); } n = n.normalized; }
@@ -442,6 +454,11 @@ namespace LanternCove
             }
             Wrist_(m, fw, Turn(Vector3.down, n0, fd, n), dt); var palm = m.palm;
             Quaternion fore = Quaternion.AngleAxis(m.wring * .5f, fw) * easy; if (m.seen) { m.fore = Quaternion.FromToRotation(m.fore * f0, fa) * m.fore; Go(ref m.fore, ref m.roll, fore, dt); fore = Quaternion.FromToRotation(m.fore * f0, fa) * m.fore; } else m.roll = 0f; m.fore = fore;
+            // now that the hand is turned the wrist is known: shoulder, elbow and wrist once more, exactly as long as they are
+            {
+                var w = T - palm * (H0 - W0); float l = (W0 - E0).magnitude; var c = w - S; float far = c.magnitude; c /= Mathf.Max(far, 1e-4f); float a1 = E0.magnitude * m.size, b1 = l * m.size; far = Mathf.Clamp(far, Mathf.Abs(a1 - b1) + .045f, (a1 + b1) * .99f); w = S + c * far;
+                float x = (far * far + a1 * a1 - b1 * b1) / (2f * far); var h = hint - c * Vector3.Dot(hint, c); h = h.sqrMagnitude > 1e-6f ? h.normalized : Vector3.Cross(c, Vector3.right).normalized; E = S + c * x + h * Mathf.Sqrt(Mathf.Max(0f, a1 * a1 - x * x)); up = Turn(E0, Vector3.forward, E - S, -h); fore = Quaternion.FromToRotation(fore * (W0 - E0), w - E) * fore; T = w + palm * (H0 - W0);
+            }
             m.arm.localScale = Vector3.one; m.arm.localPosition = S * k; m.arm.localRotation = up; var iu = Quaternion.Inverse(up); var jf = Quaternion.Inverse(fore);
             a.elbow.localPosition = iu * (E - S) * k; a.elbow.localRotation = iu * fore; a.hand.localPosition = jf * (T - palm * (H0 - W0) - E) * k; a.hand.localRotation = jf * palm;
             for (int i = 0; i < 3; i++) { float c = Mathf.Lerp(m.p.curl, i == 2 ? .05f : 1f, m.p.point); a.finger[i].localRotation = Quaternion.Euler(-(i - 1) * 13f * m.p.spread, 0f, -s * (c - .35f) * 105f); }

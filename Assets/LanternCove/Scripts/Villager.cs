@@ -428,7 +428,7 @@ namespace LanternCove
             Paws.To(sRig, new Vector3(bd.lean, bd.turn, -bd.side * 70f), hz, 0.62f, dt); Paws.To(sBody, new Vector3(bd.side, bd.bob, squash), Mathf.Lerp(5f, 9f, stride), 0.55f, dt); float q = Mathf.Clamp(sBody.a.z < 0.5f ? squash : sBody.a.z, 0.78f, 1.22f), wide = 1f / Mathf.Sqrt(q); if (sBody.a.z < 0.5f) sBody.a.z = squash;
             rig.localPosition = new Vector3(sBody.a.x * height * 0.67f, sBody.a.y * height * 0.67f + air, 0f); rig.localScale = new Vector3(wide, q, wide); rig.localRotation = Quaternion.Euler(sRig.a);
             legL.localRotation = Quaternion.Euler(-bd.legL, 0f, -bd.apart); legR.localRotation = Quaternion.Euler(-bd.legR, 0f, bd.apart); legL.localPosition = legHomeL + Vector3.up * (bd.liftL * height * 0.67f); legR.localPosition = legHomeR + Vector3.up * (bd.liftR * height * 0.67f);
-            paws ??= new Paws(armL, armR, head); paws.Care = d > 16f ? 2 : 4; paws.Pose(bd.l, bd.r, 3f * Mathf.Lerp(1f, manner.tempo, 0.4f), 0.58f, dt);
+            paws ??= new Paws(armL, armR, head); paws.Care = d > 16f ? 2 : 4; paws.Pose(bd.l, bd.r, 3f * Mathf.Lerp(1f, manner.tempo, 0.4f), 0.9f, dt);
             {
                 float yaw = transform.eulerAngles.y + sRig.a.y, spin = Mathf.Clamp(Mathf.DeltaAngle(turned, yaw) / dt, -400f, 400f); turned = yaw; Paws.To(sTail, new Vector3(Mathf.Sin(phase * 2f - 1.2f) * 9f * stride - (mind ? 8f : 0f), Mathf.Sin(t * (mind ? 7f : 2.2f) * manner.tempo) * (mind ? 18f : 9f) - spin * 0.09f, Mathf.Sin(phase - 0.9f) * 7f * stride), 2.2f, 0.38f, dt); tail.localRotation = Quaternion.Euler(sTail.a);
             }

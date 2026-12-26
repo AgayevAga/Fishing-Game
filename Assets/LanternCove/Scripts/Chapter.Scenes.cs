@@ -24,9 +24,9 @@ namespace LanternCove
         /// A stick over the shoulder with everything you own.
         static void Bundle(Puppet p)
         {
-            var g = new GameObject("Bundle"); p.held.Add(g); g.transform.SetParent(p.rig, false); g.transform.localPosition = new Vector3(0.36f, 0.9f, 0f) * p.size; g.transform.localRotation = Quaternion.Euler(-24f, -10f, 0f);
-            PropKit.Part(g.transform, PrimitiveType.Cylinder, new Vector3(0f, 0f, -0.24f), new Vector3(0.035f, 0.42f, 0.035f), new Vector3(90f, 0f, 0f), Palette.Dock);
-            PropKit.Part(g.transform, PrimitiveType.Sphere, new Vector3(0f, -0.15f, -0.62f), new Vector3(0.3f, 0.3f, 0.28f), Vector3.zero, Palette.Roof); PropKit.Part(g.transform, PrimitiveType.Sphere, new Vector3(0f, 0.02f, -0.62f), new Vector3(0.12f, 0.1f, 0.12f), Vector3.zero, Palette.Roof);
+            var g = new GameObject("Bundle"); p.held.Add(g); g.transform.SetParent(p.rig, false); g.AddComponent<Shouldered>().by = p;
+            PropKit.Part(g.transform, PrimitiveType.Cylinder, new Vector3(0f, 0f, -0.38f), new Vector3(0.035f, 0.5f, 0.035f), new Vector3(90f, 0f, 0f), Palette.Dock);
+            PropKit.Part(g.transform, PrimitiveType.Sphere, new Vector3(0f, -0.15f, -0.8f), new Vector3(0.3f, 0.3f, 0.28f), Vector3.zero, Palette.Roof); PropKit.Part(g.transform, PrimitiveType.Sphere, new Vector3(0f, 0f, -0.8f), new Vector3(0.12f, 0.1f, 0.12f), Vector3.zero, Palette.Roof);
         }
         static Vector3 OnDock(float x, float along) { var c = Isles.Cove; var w = c.World(x, c.DockY - along); return Physics.Raycast(new Vector3(w.x, 4f, w.y), Vector3.down, out var h, 5f, ~0, QueryTriggerInteraction.Ignore) && h.point.y > 0.3f && !(h.collider is CharacterController) ? h.point : new Vector3(w.x, 0.9f, w.y); }
 
