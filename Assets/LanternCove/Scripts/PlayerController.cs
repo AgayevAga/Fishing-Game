@@ -60,10 +60,21 @@ namespace LanternCove
         /// Something drags you over the ground.
         public void Slide(Vector3 by) { if (cc != null && cc.enabled) cc.Move(by); }
 
+        float heldAt = -9f; const float SeatTurn = 100f, SeatDown = 32f, SeatUp = -65f;
+        /// Somebody who sits can look over a shoulder, but not straight behind and not down his own collar. It gives a little
+        /// and brings the view back softly; the boat takes it along when she turns. A fish on the line goes first.
+        void SeatedLook(float dt)
+        {
+            if (LookLocked || easeFor > 0f || Time.time - heldAt < 0.3f) return;
+            float off = Mathf.DeltaAngle(Boat.I.transform.eulerAngles.y, yaw), over = Mathf.Abs(off) - SeatTurn, k = 1f - Mathf.Exp(-14f * dt);
+            if (over > 0f) yaw -= Mathf.Sign(off) * (over > 6f && over < 25f ? over - 6f * (1f - k) : over * k);
+            float to = Mathf.Clamp(pitch, SeatUp, SeatDown); pitch = Mathf.Clamp(Mathf.Lerp(pitch, to, k), SeatUp - 5f, SeatDown + 5f);
+        }
+
         /// Keeps the view within so many degrees of a point.
         public void HoldLook(Vector3 p, float most)
         {
-            float off = TurnFrom(p);
+            heldAt = Time.time; float off = TurnFrom(p);
             if (Mathf.Abs(off) > most) yaw -= off - Mathf.Sign(off) * most;
         }
         /// How fast you go up (or down).
@@ -158,7 +169,7 @@ namespace LanternCove
                 pitch = Mathf.Lerp(pitch, easePitch, ek);
             }
 
-            if (Boat.I != null && Boat.I.Aboard && !Flying) { Aboard(running, dt); return; }
+            if (Boat.I != null && Boat.I.Aboard && !Flying) { SeatedLook(dt); Aboard(running, dt); return; }
             if (climbT >= 0f) { Climb(dt); return; }
             if (Carrier != null)
             {

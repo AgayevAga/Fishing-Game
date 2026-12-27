@@ -46,8 +46,9 @@ namespace LanternCove
             {
                 body.SetPositionAndRotation(boat.Perch, boat.transform.rotation);
                 Pose(rig, head, armL, armR, legL, legR, dt);
-                foreach (var a in arms) a.enabled = boat.Working;             // the paws are on the rod otherwise
+                foreach (var a in arms) a.enabled = boat.Working && !boat.Eyes;             // the paws are on the rod otherwise
             }
+            Fists(own && boat.Working && boat.Eyes, dt);
             // the sheet, from the boom down
             bool line = boat.Sailing && !boat.Wrecked; rope.gameObject.SetActive(line); cleat.gameObject.SetActive(line);
             if (line)
@@ -66,6 +67,36 @@ namespace LanternCove
                 rope.SetPositions(path);
             }
             Wind(aboard && !film || aboard && BoatScene.On, dt);
+        }
+
+        readonly Transform[] grip = new Transform[4], cuff = new Transform[2], sleeve = new Transform[2]; float up_; const float PawSize = 0.74f;
+        /// A paw closed round a bar (ArtSource/grip.py): OarL, OarR, RopeL or RopeR. The bar runs along its x axis, through the origin.
+        public static Transform Grip(string name, Transform under)
+        {
+            var all = Resources.Load<GameObject>("Grip"); var fc = FishingController.I; var like = fc != null && fc.rodPivot != null ? fc.rodPivot.Find("FistR") : null; if (all == null || like == null) return null;
+            MeshFilter from = null; foreach (var f in all.GetComponentsInChildren<MeshFilter>(true)) if (f.name == "Grip_" + name) from = f; if (from == null) return null;
+            var g = new GameObject("Grip" + name); g.transform.SetParent(under, false); g.AddComponent<MeshFilter>().sharedMesh = from.sharedMesh;
+            var r = g.AddComponent<MeshRenderer>(); r.sharedMaterials = like.GetComponentInChildren<Renderer>(true).sharedMaterials; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g.transform;
+        }
+        /// Through your own eyes: two paws closed right round the oars, or one above the other round the rope.
+        void Fists(bool on, float dt)
+        {
+            up_ = Mathf.MoveTowards(up_, on ? 1f : 0f, dt * 4f); var cam = Camera.main; bool seen = up_ > 0f && boat.Eyes && cam != null, line = boat.Sailing;
+            for (int k = 0; k < 4; k++)
+            {
+                int i = k % 2; bool mine = seen && line == k > 1;
+                if (grip[k] == null) { if (!mine || (grip[k] = Grip((k > 1 ? "Rope" : "Oar") + (i == 0 ? "L" : "R"), transform)) == null) continue; grip[k].localScale = Vector3.one * PawSize; }
+                if (cuff[i] == null) { cuff[i] = Grip("Cuff", transform); sleeve[i] = Grip("Sleeve", transform); cuff[i].localScale = Vector3.one * PawSize; }
+                if (grip[k].gameObject.activeSelf != mine) grip[k].gameObject.SetActive(mine); if (!mine) continue;
+                float d = i == 0 ? -1f : 1f; var at = (i == 0 ? boat.HandL : boat.HandR) - cam.transform.up * (0.45f * (1f - Mathf.SmoothStep(0f, 1f, up_)));
+                var along = line ? (boat.HandL - boat.HandR).normalized * -d : (i == 0 ? -boat.oarL.forward : boat.oarR.forward);
+                // the sleeve goes from the wrist right into the shoulder of the coat, so it has no end that could show
+                Vector3 shoulder = (i == 0 ? armL : armR).position - boat.transform.right * (d * 0.09f) - boat.transform.forward * 0.1f + (line ? boat.transform.TransformVector(boat.Nod) : Vector3.zero), arm = Vector3.ProjectOnPlane(at - shoulder, along).normalized;
+                grip[k].SetPositionAndRotation(at, Quaternion.LookRotation(arm, Vector3.Cross(arm, along)));
+                var wrist = at - arm * ((line ? 0.08f : 0.097f) * PawSize); var way = wrist - shoulder; var q = Quaternion.LookRotation(way, boat.transform.up);
+                cuff[i].SetPositionAndRotation(wrist, q); sleeve[i].SetPositionAndRotation(wrist, q); sleeve[i].localScale = new Vector3(PawSize, PawSize, way.magnitude);
+            }
+            for (int i = 0; i < 2; i++) if (cuff[i] != null && cuff[i].gameObject.activeSelf != seen) { cuff[i].gameObject.SetActive(seen); sleeve[i].gameObject.SetActive(seen); }
         }
 
         /// Sitting on the bench and working: the back swings with the stroke, the paws stay where they hold.

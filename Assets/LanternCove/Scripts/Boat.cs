@@ -161,6 +161,17 @@ namespace LanternCove
         /// Where the bear sits, so that it is on the bench and not over it.
         public Vector3 PerchLocal => new Vector3(SeatX, BenchTop - 0.13f, -Half * 0.28f + 0.05f);
         public Vector3 Perch => transform.TransformPoint(PerchLocal);
+        /// Seen through the bear's own eyes: then the oars and the rope are held where they can be seen.
+        public bool Eyes { get; private set; }
+        /// The head stays upright when the boat stands on a steep wave: how far it is then from its place over the bench. Paws on a rope go with it.
+        public Vector3 Nod { get { var c = Eyes ? Camera.main : null; return c == null ? Vector3.zero : transform.InverseTransformPoint(c.transform.position) - PerchLocal - new Vector3(0f, 1.21f, 0f); } }
+        void Look()
+        {
+            var c = Camera.main; Eyes = Aboard && !BoatScene.On && !(Cutscene.I != null && Cutscene.I.Filming) && c != null && (transform.InverseTransformPoint(c.transform.position) - PerchLocal - new Vector3(0f, 1.2f, 0f)).sqrMagnitude < 0.8f;
+            if (sail > 0) return; float w = Mathf.Abs(pins[1].localPosition.x), z = -Half * 0.28f + (Eyes ? 0.7f : 0.55f), reach = Eyes ? (w - 0.3f) / 0.47f : (w - 0.32f) / 0.54f;
+            for (int i = 0; i < 2; i++) { var o = i == 0 ? oarL : oarR; o.localPosition = pins[i].localPosition = new Vector3(i == 0 ? -w : w, PinHigh + (Eyes ? 0.07f : 0f), z); o.localScale = new Vector3(Eyes ? 0.74f : 1f, Eyes ? 0.74f : 1f, reach); }      // a slimmer handle for the paws you see
+        }
+
         /// Where the paws hold: the ends of the oars, or the rope of the sail.
         public Vector3 HandL => sail > 0 ? transform.TransformPoint(PerchLocal + Sheet(0.16f)) : oarL.TransformPoint(0f, 0f, -0.47f);
         public Vector3 HandR => sail > 0 ? transform.TransformPoint(PerchLocal + Sheet(0f)) : oarR.TransformPoint(0f, 0f, -0.47f);
@@ -169,7 +180,7 @@ namespace LanternCove
         /// Paw over paw on the rope; it gives and takes with the gusts.
         Vector3 Sheet(float higher)
         {
-            Vector3 low = new Vector3(-0.02f, 0.86f - 0.05f * Pull, 0.5f - 0.13f * Pull + Mathf.Sin(Time.time * 2.3f) * 0.025f), top = transform.InverseTransformPoint(SheetTop) - PerchLocal;
+            Vector3 low = new Vector3(-0.02f, 0.86f - 0.05f * Pull, 0.5f - 0.13f * Pull + Mathf.Sin(Time.time * 2.3f) * 0.025f) + (Eyes ? new Vector3(0.12f, 0.12f, 0.28f) + Nod : Vector3.zero), top = transform.InverseTransformPoint(SheetTop) - PerchLocal;
             return low + (top - low).normalized * higher;
         }
 
@@ -274,13 +285,14 @@ namespace LanternCove
                 FxLibrary.Ripple(pos - fwd * Half, 1.1f + Speed * 0.12f);
                 if (Speed > 5f) FxLibrary.Splash(pos + fwd * Half + Vector3.up * 0.1f, 0.35f + Speed * 0.03f);
             }
+            Look();
             if (sail == 0)
             {
                 float before = rowPhase;
                 bool work = Working;
                 rowPhase += dt * (work ? Mathf.Sign(Speed) * Mathf.Max(1.6f, Mathf.Abs(Speed) * 0.85f) : 0f);
                 // deep and slow through the water, high and quick on the way back
-                float sweep = Mathf.Cos(rowPhase) * 24f, dip = 20f + Mathf.Sin(rowPhase) * 8f;
+                float sweep = Mathf.Cos(rowPhase) * (Eyes ? 13f : 24f), dip = 20f + Mathf.Sin(rowPhase) * (Eyes ? 6f : 8f);
                 Stroke = Mathf.Lerp(Stroke, work ? -Mathf.Cos(rowPhase) : 0f, 1f - Mathf.Exp(-9f * dt));
                 oarL.localRotation = Quaternion.Slerp(oarL.localRotation, work ? Quaternion.Euler(dip, -90f + sweep, 0f) : Quaternion.Euler(9f, -86f, 0f), dt * 8f);
                 oarR.localRotation = Quaternion.Slerp(oarR.localRotation, work ? Quaternion.Euler(dip, 90f - sweep, 0f) : Quaternion.Euler(9f, 86f, 0f), dt * 8f);
