@@ -248,7 +248,7 @@ namespace LanternCove
                 new[] { "Nothing? Then sit in the shade a while.", "Empty bag, light feet. Try the shore." },
             },
         };
-        string Own(int kind) => words.TryGetValue(merchantName, out var w) ? w[kind][Random.Range(0, w[kind].Length)] : "...";
+        string Own(int kind) => kind == 0 && UnderFolk.After(merchantName) is string[] now ? now[Random.Range(0, now.Length)] : words.TryGetValue(merchantName, out var w) ? w[kind][Random.Range(0, w[kind].Length)] : "...";
 
         void Say(string line)
         {

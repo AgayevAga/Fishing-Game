@@ -224,7 +224,7 @@ namespace LanternCove
                 if (flashTimer <= 0f)
                 {
                     flashTimer = UnityEngine.Random.Range(5f, 14f) * (1f - 0.5f * Belt);
-                    Flash = 1f;
+                    Flash = Comfort.Flash;
                     thunderDelay = UnityEngine.Random.Range(0.4f, 2.2f);
                 }
             }

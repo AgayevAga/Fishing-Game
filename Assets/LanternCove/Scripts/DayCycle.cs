@@ -218,7 +218,8 @@ namespace LanternCove
                 look.top = Color.Lerp(look.top, V(0.3f, 0.27f, 0.58f), k); look.mid = Color.Lerp(look.mid, V(0.5f, 0.42f, 0.74f), k); look.horizon = Color.Lerp(look.horizon, V(0.8f, 0.62f, 0.82f), k); look.fog = Color.Lerp(look.fog, V(0.58f, 0.49f, 0.76f), k); look.cloud = Color.Lerp(look.cloud, V(0.56f, 0.49f, 0.76f), k);
                 look.ambSky = Color.Lerp(look.ambSky, V(0.64f, 0.58f, 0.88f), k); look.ambEq = Color.Lerp(look.ambEq, V(0.66f, 0.55f, 0.76f), k); look.ambGround = Color.Lerp(look.ambGround, V(0.36f, 0.32f, 0.5f), k);
                 look.light = Color.Lerp(look.light, new Color(0.95f, 0.85f, 1f), k); look.lightIntensity = Mathf.Lerp(look.lightIntensity, 0.85f * lit, k);
-                look.shallow = Color.Lerp(look.shallow, V(0.32f, 0.52f, 0.7f), k); look.deep = Color.Lerp(look.deep, V(0.13f, 0.16f, 0.38f), k); look.waterHorizon = Color.Lerp(look.waterHorizon, V(0.68f, 0.54f, 0.78f), k);
+                float sea = Mathf.Lerp(0.42f, 1f, 1f - nightW);      // at night the sea is the darkest thing here: lightning shows on it
+                look.shallow = Color.Lerp(look.shallow, V(0.32f, 0.5f, 0.7f) * sea, k); look.deep = Color.Lerp(look.deep, V(0.13f, 0.16f, 0.38f) * sea, k); look.waterHorizon = Color.Lerp(look.waterHorizon, V(0.68f, 0.54f, 0.78f) * Mathf.Lerp(0.7f, 1f, sea), k);
             }
 
             // On the sea floor it is always the same blue, a little lighter while the sun is up somewhere far above.

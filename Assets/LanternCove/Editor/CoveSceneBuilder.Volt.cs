@@ -87,6 +87,7 @@ namespace LanternCove.EditorTools
             // the sky belongs to the world, not to the island's things: it must go on when those are asleep
             var sky = new GameObject("VoltSky").AddComponent<VoltSky>(); sky.transform.SetParent(things.parent, false);
             sky.bolt = bolt; sky.spark = mVoltSpark; sky.bulbs = mVoltBulb; sky.cloud = cloud; sky.dot = MatParticle("FxDot", MakeTexture("DotTex", false), true); sky.towers = towers.ToArray(); sky.clouds = new[] { ModelMeshes("VoltCloud")[0], ModelMeshes("VoltCloudB")[0] };
+            VoltNine(s, things, folk, lanterns);
         }
 
         /// Model(), with one layer more: _Spark is the violet light that follows the storm.

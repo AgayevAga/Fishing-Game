@@ -36,6 +36,10 @@ namespace LanternCove
 
         float moveT, moveFor, power = 1f, rodKick, reelTick, creak, spray, heat, tiredFor, fishXv, slackFor;
         bool calm, perfect, turned, mayTurnIn;
+        /// Answered at least once: nothing is lifted out before that. rub: how hot the line got from reeling against runs without holding.
+        bool met, spun; float rub, since, gave;
+        /// The first fish of a new game wait for you and hurt nothing.
+        bool FirstFish => calm && GameLoop.I != null && GameLoop.I.FishCount < 3;
         FishMove lastRun = FishMove.Left;
         int chain;
 
@@ -68,6 +72,7 @@ namespace LanternCove
             fishVel = Vector3.zero;
             mayTurnIn = false;
             Rest(Hooked.junk ? 99f : 0.9f);
+            met = false; rub = 0f; since = 0f; gave = 0f; StartHabit();      // FishHabits.cs
         }
 
         void Rest(float seconds) { Move = FishMove.Rest; moveT = 0f; moveFor = seconds; Answered = false; perfect = false; }
@@ -76,7 +81,7 @@ namespace LanternCove
         void NextMove()
         {
             float str = Hooked.strength, r = Random.value;
-            turned = false;
+            turned = spun = false;
             FishMove side = r < 0.5f ? FishMove.Left : FishMove.Right, other = lastRun == FishMove.Left ? FishMove.Right : FishMove.Left;
             float len = 1.5f + str * 0.6f;
             FishMove m;
@@ -96,10 +101,12 @@ namespace LanternCove
                 float leap = Style == FightStyle.Darter || Style == FightStyle.Surger ? 0.3f : 0.17f, q = Random.value;
                 if (q < leap) m = FishMove.Leap; else if (q < leap + 0.13f && mayTurnIn) m = FishMove.TurnIn;
             }
+            if (!met && Progress > 0.7f && worm == null && !AutoFight && Random.value < 0.75f) m = FishMove.Leap;      // right at your feet and nobody has answered it yet: the plainest question there is
             mayTurnIn = m != FishMove.TurnIn;                 // never first, never twice running: that would be a gift
             if (m == FishMove.Leap) { len = 1.05f; leaped = false; }
             if (m == FishMove.TurnIn) len = 1.5f;
             if (worm != null) WormMove(ref m, ref len);
+            habit?.Next(ref m, ref len);
             if (Whaling && m == FishMove.Leap) { leapTo = Vector3.zero; worm.Gather(LeapTo()); }
             if (m == FishMove.Left || m == FishMove.Right) lastRun = m;
             chain = Style == FightStyle.Twin && chain == 0 && IsSide(m) ? 1 : 0;
@@ -127,7 +134,7 @@ namespace LanternCove
             moveT += dt * (1f - slow);
             if (Style == FightStyle.Eel && IsSide(Move) && !turned && moveT > moveFor * 0.5f)
             {
-                turned = true; Move = lastRun = Move == FishMove.Left ? FishMove.Right : FishMove.Left; Answered = false; perfect = false;
+                turned = spun = true; Move = lastRun = Move == FishMove.Left ? FishMove.Right : FishMove.Left; Answered = false; perfect = false;
                 AudioHub.Play(AudioHub.Splash, 0.4f, 1.5f); FxLibrary.Splash(bobber.position, 0.6f);
             }
             if (Tired)
@@ -145,11 +152,11 @@ namespace LanternCove
             bool pulling = moveT > tell;
             // how well you answer: in a run how far you hold against it, in a dive or leap only that you let go
             float hold = IsSide(Move) ? Mathf.InverseLerp(-0.25f, 0.6f, Lean.x * (Move == FishMove.Left ? 1f : -1f)) : held ? 0f : 1f;
-            if (AutoFight) hold = 1f;
+            if (AutoFight) hold = 1f; else if (habit != null) hold = habit.Hold(hold, held, dt);
             bool good = hold > 0.4f;
             if (good && !Answered && pulling && IsRun)
             {
-                Answered = true;
+                Answered = true; if (!spun) met = true;      // an eel that turns round finds your rod on the right side by luck: that is no answer yet
                 perfect = hold > 0.7f && moveT < 0.9f;
                 if (perfect) { Stamina -= 0.1f * pull / (0.6f + str); AudioHub.Play(AudioHub.Ding, 0.4f, 1.1f); }
                 rodKick = 1f;
@@ -157,7 +164,7 @@ namespace LanternCove
             if (Move == FishMove.Leap)
             {
                 if (!leaped && moveT > tell) { leaped = true; StartLeapVisual(); }
-                if (good && pulling) Answered = true;
+                if (good && pulling) Answered = met = true;
             }
 
             // ---- the line
@@ -165,6 +172,11 @@ namespace LanternCove
             ReelHeld = reel;
             // reeling against a run heats the line up: reel in short pulls, or it goes
             heat = reel && IsSide(Move) && pulling ? Mathf.Min(0.3f, heat + dt * (0.1f + 0.12f * str)) : Mathf.MoveTowards(heat, 0f, dt * 0.7f);
+            since += FirstFish ? dt : spun && IsSide(Move) && hold > 0.4f ? dt * 4f : 0f; if (since > 16f) met = true;      // nobody gets stuck: luck that keeps coming back counts in the end
+            // letting a run go all the way is an answer too, only a slow one
+            gave = !IsSide(Move) || !pulling ? 0f : reel ? -9f : gave + dt; if (gave > 0.55f) met = true;
+            bool blind = calm && !Hooked.junk && reel && IsSide(Move) && pulling && hold < 0.25f;
+            rub = blind && !FirstFish ? Mathf.Min(0.5f, rub + dt * 0.25f) : Mathf.MoveTowards(rub, 0f, dt * (reel || held && leapFish != null ? 0.03f : 0.8f));
             float want;
             if (Tired) want = reel ? 0.4f : 0.15f;
             else switch (Move)
@@ -176,12 +188,13 @@ namespace LanternCove
                 case FishMove.Leap: want = !pulling ? 0.35f : held ? 1.15f : 0.2f; break;
                 case FishMove.Dive: want = !pulling ? 0.5f : held ? 1.05f + str * 0.2f : 0.3f; break;
                 default:
-                    want = 0.54f + str * 0.32f + (reel ? 0.32f : 0f) - 0.34f * hold + (hold < 0.1f ? 0.16f : 0f) + heat;
+                    want = 0.54f + str * 0.32f + (reel ? 0.32f : 0f) - 0.34f * hold + (hold < 0.1f ? 0.16f : 0f) + heat + rub;
                     if (!pulling) want = Mathf.Min(want, 0.6f);
                     break;
             }
+            habit?.Line(ref want, reel);
             want *= 1f - easy * 0.45f;
-            if (calm) want = Mathf.Min(want, 1.05f);
+            if (calm) want = Mathf.Min(want, 1.05f + rub);
             // the fish alone never breaks the line, and neither does reeling while you pull against its run
             if (!reel) want = Mathf.Min(want, 0.85f);
             else if (IsSide(Move) && hold > 0.6f) want = Mathf.Min(want, 0.9f);
@@ -191,11 +204,11 @@ namespace LanternCove
             if (red)
             {
                 float was = Fray;
-                Fray += dt / ((g != null ? g.LineHold : 1.3f) * (calm ? 1.35f : 1f)) * (Move == FishMove.Leap && g != null ? g.LeapWear : 1f);
+                Fray += dt / ((g != null ? g.LineHold : 1.5f) * (FirstFish ? 1.4f : 1f)) * (Move == FishMove.Leap && g != null ? g.LeapWear : 1f);
                 if (was < 0.35f && Fray >= 0.35f) { Word("Let go!", Tug.Bad); AudioHub.Play(AudioHub.Snap, 0.35f, 1.5f); if (worm != null) Yell("The line! Let GO, let go!", "It's going to SNAP! Let go let go let GO!"); }
             }
-            else Fray = Mathf.Max(0f, Fray - dt * (reel ? 0f : 0.6f));
-            if (GodMode) Fray = 0f;
+            else Fray = Mathf.Max(0f, Fray - dt * (reel || held && leapFish != null ? 0f : 0.6f));
+            if (GodMode) Fray = 0f; else if (FirstFish) Fray = Mathf.Min(Fray, 0.9f);
 
             // ---- coming in, and getting tired
             float rate = 0f;
@@ -205,12 +218,14 @@ namespace LanternCove
                 if (HookedLegend != null) rate *= 0.5f;
                 else if (!calm) rate *= Hooked.grit >= 2 ? 0.55f : 0.75f;      // the big ones are a real fight
                 if (Hooked.junk) rate = 0.34f;
-                rate *= Tired ? 2.1f : Move == FishMove.Rest ? 1f : Move == FishMove.TurnIn ? 2f : IsSide(Move) ? Mathf.Lerp(0.08f, 0.5f, hold) : 0f;
+                rate *= Tired ? 2.1f : Move == FishMove.Rest ? 1f : Move == FishMove.TurnIn ? 2f : IsSide(Move) ? Mathf.Lerp(calm ? -0.25f : 0.08f, 0.5f, hold) : 0f;      // an easy fish takes line too when nobody holds against it
             }
             else if (IsRun && pulling && !Tired && (Move == FishMove.Dive || !good)) rate = -(Move == FishMove.Dive ? 0.035f : 0.09f) * (1f + str);      // it takes line
+            if (habit != null) rate = habit.Rate(rate, reel);
             Progress = Mathf.Max(0f, Progress + rate * dt * (AutoFight ? 4f : 1f));
             // a strong fish won't be lifted out while it still has fight in it
             if (!calm && !Tired && Stamina > 0.3f) Progress = Mathf.Min(Progress, 0.86f);
+            if (!met && !Hooked.junk && worm == null && !AutoFight) { Progress = Mathf.Min(Progress, 0.8f); Stamina = Mathf.Max(Stamina, 0.05f); }      // no fish wins itself for you
 
             if (!Tired && !Hooked.junk)
             {

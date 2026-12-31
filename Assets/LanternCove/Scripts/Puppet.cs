@@ -110,7 +110,7 @@ namespace LanternCove
             if (shop == null) size = head.localPosition.y / 0.93f;
             manner = Manner.Of(name); if (ll != null) { legHomeL = ll.localPosition; legHomeR = lr.localPosition; }
             seed = Random.value * 20f; t = seed; yaw = transform.eulerAngles.y;
-            beak = name == "Mango" || name == "Halvar" || name == "Pim" || name == "Pom" || name == "Rook" || shop != null;
+            beak = name == "Mango" || name == "Halvar" || name == "Pim" || name == "Pom" || name == "Rook" || name == "Nell" || shop != null;
             if (!beak) MakeMouth(snouts.TryGetValue(name, out var s) ? s : .12f);
             if (al != null && ar != null) paws = new Paws(al, ar, h, snouts.TryGetValue(name, out var sn) ? sn : .12f);
             Tick(0f);

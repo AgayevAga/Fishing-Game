@@ -153,7 +153,7 @@ namespace LanternCove
         public void GiveBack() { LookOff(); Lit(null); litK = 0f; if (key != null) key.enabled = rim.enabled = false; if (dof != null) dof.active = false; }
 
         /// A knock: PlayerController.Shake lands here as well.
-        public void Jolt(float k) { if (shot) jolt = Mathf.Clamp01(jolt + k); }
+        public void Jolt(float k) { k *= k < 0f ? 1f : Mathf.Lerp(0.15f, 1f, Comfort.Shake); if (shot) jolt = Mathf.Clamp01(jolt + k); }
 
         static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * t * (t * (6f * t - 15f) + 10f); }
 
@@ -314,7 +314,7 @@ namespace LanternCove
 
         void UpdateScore(float dt)
         {
-            float quiet = BossMusic.Playing || RideMusic.Playing || Alone ? 1f : 0f; bool on = s1 != null && s1.isPlaying;
+            float quiet = BossMusic.Playing || RideMusic.Playing || GuardMusic.Playing || Alone ? 1f : 0f; bool on = s1 != null && s1.isPlaying;
             voiceDuck = Mathf.MoveTowards(voiceDuck, State == Phase.Playing && Subtitle.Length > 0 ? 0.72f : 1f, dt * 1.5f);
             float vol = Soundscape.I != null ? Mathf.Clamp01(Soundscape.I.musicVolume / 0.3f) : 1f;
             if (on) s1.volume = Skipping ? 0f : v1 * voiceDuck * vol;

@@ -73,7 +73,7 @@ namespace LanternCove
                     if (CanBuild) return $"<color=#B4442F>You have it all! See {here.keeper} at the dock.</color>";
                     return GameLoop.I != null && GameLoop.I.Coins >= Wanted.coins ? "Keep fishing: the rest comes up on the line." : $"Catch fish, sell them to {here.seller}.";
                 }
-                if (To == null) return here.id == "volt" ? "No boat, and no hurry. There are people to meet, and things in the water that glow." : "More islands are out there. She'll find them.";
+                if (To == null) return here.id == "volt" ? "Something sweet is on the wind, from out past the far rock. On clear nights there's a coloured light out there, too. Your blue boat is at the harbour." : "More islands are out there. She'll find them.";
                 if (To.Boatless) return $"Somebody on {here.name} might have something to show you.";
                 if (b != null && b.Wrecked && !here.Boatless) return $"Your boat is on the bottom. {here.keeper} can raise her.";
                 return "It's out there somewhere.";

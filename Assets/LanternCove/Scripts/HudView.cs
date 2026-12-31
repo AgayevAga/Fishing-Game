@@ -356,7 +356,7 @@ namespace LanternCove
                         }
                         else if (learning && fc != null && fc.CanCast && fc.AimZone != WaterZone.None) { key = "LMB"; text = "Hold to charge a cast"; }
                         break;
-                    case FishState.Charging: text = fc != null && fc.AimZone == WaterZone.None ? "Aim at water!" : "Let go to cast!"; break;
+                    case FishState.Charging: text = fc != null && fc.VoltAim != null ? "Let go to cast!" : fc != null && fc.AimZone == WaterZone.None ? "Aim at water!" : "Let go to cast!"; break;
                     case FishState.Waiting: if (learning) { if (fc.Curious) { key = "LMB"; tc = Palette.Roof; } text = fc.WaitHint; } break;
                     case FishState.Bite: if (learning) { key = "LMB"; text = "Hook it!"; tc = Palette.Roof; } break;   // the "!" says it
                     case FishState.Reeling: break;   // the rod, the line and the fish say it
@@ -396,11 +396,11 @@ namespace LanternCove
             }
 
             // ---- crosshair: a small dot that lights up over water
-            bool aiming = running && fc != null && fc.CanCast && (st == FishState.Idle || st == FishState.Charging);
+            bool aiming = running && fc != null && (fc.CanCast && (st == FishState.Idle || st == FishState.Charging) || fc.VoltAiming), onThing = aiming && fc.VoltAim != null;
             crossRect.gameObject.SetActive(running && !CardUp && st != FishState.Reeling);
-            bool overWater = aiming && fc.AimZone != WaterZone.None;
-            crossImg.color = Color.Lerp(crossImg.color, overWater ? Palette.Lantern : Palette.WithAlpha(Color.white, aiming ? 0.5f : 0f), 1f - Mathf.Exp(-dt * 14f));
-            crossRect.localScale = Vector3.one * (overWater ? 1f : 0.7f);
+            bool overWater = aiming && !onThing && !fc.VoltAiming && fc.AimZone != WaterZone.None;
+            crossImg.color = Color.Lerp(crossImg.color, overWater ? Palette.Lantern : onThing ? new Color(0.8f, 0.64f, 1f) : Palette.WithAlpha(Color.white, aiming ? 0.5f : 0f), 1f - Mathf.Exp(-dt * 14f));
+            crossRect.localScale = Vector3.one * (onThing ? 1.25f : overWater ? 1f : 0.7f);
             bool hotAim = overWater && Goals.I != null && Goals.I.IsHot(fc.AimPoint);
             bool lockedAim = overWater && !Progression.Open(fc.AimZone);
             if (lockedAim) crossImg.color = Palette.WithAlpha(Palette.Danger, 0.8f);
@@ -411,7 +411,7 @@ namespace LanternCove
             UpdateGoalArrow(running, st, dt, t);
 
             // ---- "!" bubble over the bobber
-            bool bite = running && st == FishState.Bite && fc != null && !fc.SilentBite && fc.bobber != null && uiCamera != null;
+            bool bite = running && fc != null && (st == FishState.Bite && !fc.SilentBite || fc.VoltStruck) && fc.bobber != null && uiCamera != null;
             bangRect.gameObject.SetActive(bite);
             if (bite)
             {

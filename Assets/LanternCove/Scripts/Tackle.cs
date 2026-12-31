@@ -79,11 +79,11 @@ namespace LanternCove
             } },
             new BenchTrack { id = "line", name = "Line", what = "Holds longer while it's red.", steps = new[]
             {
-                S("Thin Line", "Snaps after 3 s in the red", "More hope than line."),
-                With(S("Twisted Line", "Snaps after 1.6 s in the red", "Two thin lines make a better one.", 0, 12, r: 2), s => s.strain = 1),
-                With(S("Waxed Line", "Snaps after 1.9 s in the red", "Water runs right off it.", 3, 40, r: 2, g: 1), s => s.strain = 2),
-                With(S("Fireproof Line", "Fire fish can't burn it", "Spun from ice-goat wool. Leaping fish can't hurt it as much, either.", 5, 90, r: 2, g: 1), s => { s.strain = 2; s.danger = 1; s.only = 2; }),
-                With(S("Weighted Anchor-Line", "Holds a Dune Worm. 2.2 s in the red", "Little anchors all along it. Heavy as a promise.", 6, 150, r: 3, b: 2), s => { s.strain = 3; s.danger = 1; s.only = 3; }),
+                S("Thin Line", "Snaps after 1.5 s in the red", "More hope than line."),
+                With(S("Twisted Line", "Snaps after 1.75 s in the red", "Two thin lines make a better one.", 0, 12, r: 2), s => s.strain = 1),
+                With(S("Waxed Line", "Snaps after 2 s in the red", "Water runs right off it.", 3, 40, r: 2, g: 1), s => s.strain = 2),
+                With(S("Fireproof Line", "Fire fish can't burn it. 2.25 s in the red", "Spun from ice-goat wool. Leaping fish can't hurt it as much, either.", 5, 90, r: 2, g: 1), s => { s.strain = 3; s.danger = 1; s.only = 2; }),
+                With(S("Weighted Anchor-Line", "Holds a Dune Worm. 2.5 s in the red", "Little anchors all along it. Heavy as a promise.", 6, 150, r: 3, b: 2), s => { s.strain = 4; s.danger = 1; s.only = 3; }),
             } },
             new BenchTrack { id = "float", name = "Float", what = "Fish come sooner, and bigger.", steps = new[]
             {
@@ -230,7 +230,7 @@ namespace LanternCove
         public float ArcBonus => Now(Reel).arc;
         public float Slow => Now(Reel).slow;
         /// Seconds of extreme force before the line snaps, and how fast a leaping fish wears it.
-        public float LineHold => 1.3f + 0.3f * Now(Line).strain;
+        public float LineHold => 1.5f + 0.25f * Now(Line).strain;
         public float LeapWear => Now(Line).danger > 1 ? 1f : 0.6f;
         public float BiteSooner => Now(Float).sooner;
         public float BigBonus => Now(Float).big;

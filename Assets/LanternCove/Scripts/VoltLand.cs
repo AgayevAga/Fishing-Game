@@ -15,6 +15,10 @@ namespace LanternCove
         public const float BridgeH = 6f;
         static readonly Vector2[] Gorge = { new Vector2(37f, 13f), new Vector2(38.5f, 0f), new Vector2(43f, -18f), new Vector2(47f, -34f), new Vector2(54f, -50f), new Vector2(66f, -70f) };
 
+        /// The way a boat comes in from the sea, dug out so that she never touches ground.
+        static readonly Vector2[] Channel = { new Vector2(54f, -50f), new Vector2(66f, -70f), new Vector2(74f, -87f), new Vector2(88f, -117f) };
+        public static float Dig(Vector2 l, float h) { if (h < -2.2f || l.x < 40f || l.y > -38f) return h; float g = Island.DistToPolyline(l, Channel, out _); return g < 9f ? Mathf.Min(h, -2.2f + Mathf.Max(0f, g - 5f) * 3f) : h; }
+
         static readonly Vector2[][] Climbs = { new[] { new Vector2(26f, -36.3f), new Vector2(38f, -30.8f) }, new[] { new Vector2(-24f, -39f), new Vector2(-36f, -32f), new Vector2(-49f, -10f), new Vector2(-50f, 2f) }, new[] { new Vector2(-50f, 3f), new Vector2(-41f, 21f), new Vector2(-28f, 32f), new Vector2(-16f, 36f) }, new[] { new Vector2(56.8f, -20.6f), new Vector2(61f, -16f), new Vector2(64f, -6f), new Vector2(62.5f, 0.5f) } };
         static readonly Vector2[] ClimbH = { new Vector2(4.6f, 6f), new Vector2(4.6f, 10f), new Vector2(10f, Court), new Vector2(6f, 14.6f) };
 
@@ -68,7 +72,7 @@ namespace LanternCove
             }
             float ends = Mathf.Min(Vector2.Distance(l, BridgeA), Vector2.Distance(l, BridgeB));
             if (ends < 4.5f) h = Mathf.Lerp(h, BridgeH, S(4.5f, 1.8f, ends));
-            return h;
+            return Dig(l, h);
         }
 
         static float PathGap(Isle s, Vector2 l) { float best = 99f; foreach (var p in s.paths) best = Mathf.Min(best, Island.DistToPolyline(l, p, out _)); return best; }

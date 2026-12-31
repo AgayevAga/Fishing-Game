@@ -96,8 +96,8 @@ namespace LanternCove
         {
             ["Rook"] = new[]
             {
-                new[] { "Mind the third step.", "I count the planks. Forty this week. And you.", "The cable's humming again. I like it better when it hums. I never thought I'd say that.", "Stand on one leg in a storm. Half the feet, half the trouble." },
-                new[] { "Forty-one planks. I've kept you a good one. For sitting on.", "Mind the third step. You know. I still have to say it.", "I knocked on the cable yesterday. Three times. Somebody knocked back." },
+                new[] { "Mind the third step.", "I count the planks. Forty this week. And you.", "Stand on one leg in a storm. Half the feet, half the trouble." },
+                new[] { "Forty-one planks. I've kept you a good one. For sitting on.", "Mind the third step. You know. I still have to say it." },
             },
             ["Amber"] = new[] { new[] { "Everything here is a little bit charged, sweetheart. So are my prices." }, new[] { "For you, nearly nothing. Nearly." } },
             ["Wick"] = new[]
@@ -117,10 +117,23 @@ namespace LanternCove
             },
         };
 
+        /// Thunder Isle, once Nell is home.
+        static readonly Dictionary<string, string[]> Home = new Dictionary<string, string[]>
+        {
+            ["Rook"] = new[] { "No planks today. I'm not worried.", "She still knocks. Two quick, and one. On the table now, when the soup's ready.", "There was one quiet night. I ran for my oars. By the time I had them, the storm was back.", "Mind the third step. She didn't." },
+            ["Nell"] = new[] { "Smell that? Sweet. It comes from out there, past my rock. Go and look, and tell me what it is.", "I talked to that lamp for three years. It listens better than Rook. Don't tell him.", "Bread. Soup. A carrot. I'd forgotten about carrots.", "I saw him row out. Twice. I shouted at him to go home. He never listens." },
+            ["Wick"] = new[] { "It burns all night now. Not one blink. It's very good. It's very, very good.", "I saw it every night, and I never asked. I ask about everything now.", "I say goodnight to all my lamps now. You never know." },
+            ["Sable"] = new[] { "I lay all the plates now, and I leave them there.", "The thunder's gone a long way off. I have to count to twenty.", "It's still on, that light. All night. I've stopped counting, dear." },
+            ["Tama"] = new[] { "I saw her FIRST! It was ME! Did you tell everybody?", "It smells like PUDDING out there! Bring me some!", "Nell says I can row to the rock when I'm big. I'm NEARLY big.", "That light out there is PINK! And then it's BLUE! Go and look!" },
+            ["Amber"] = new[] { "I gave something away for nothing, sweetheart. I'm still not over it.", "Nell came in and asked for anything that isn't fish. I sell fish, sweetheart." },
+        };
+        public static string[] After(string who) => Chapter.Done("home") && Home.TryGetValue(who, out var l) ? l : null;
+
         /// What they say today, or null: somebody from another island, or from Under before the sea came in.
         public static string[] Lines(string who)
         {
             if (who == "Madam Sepia") who = "Sepia";
+            if (After(who) is string[] now) return now;
             if (Storm.TryGetValue(who, out var s)) return s[Villager.Helped.Contains(who) ? 1 : 0];
             if (!City.TryGetValue(who, out var c) || (who == "Marina" || who == "Otto" || who == "Finn") && !Chapter.Done("fathom")) return null;
             return c[Chapter.Done("surface") ? 3 : Chapter.Done("truth") ? 2 : Chapter.Done("dorsa") ? 1 : 0];

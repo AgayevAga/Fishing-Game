@@ -107,7 +107,7 @@ namespace LanternCove
 
         static float trauma;
         /// Adds a camera shake (0..1).
-        public static void Shake(float amount) { trauma = Mathf.Clamp01(trauma + amount); if (Cutscene.I != null) Cutscene.I.Jolt(amount); }
+        public static void Shake(float amount) { amount *= Comfort.Shake; trauma = Mathf.Clamp01(trauma + amount); if (Cutscene.I != null) Cutscene.I.Jolt(amount); }
 
         void Awake()
         {

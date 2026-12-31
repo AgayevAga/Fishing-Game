@@ -177,7 +177,7 @@ namespace LanternCove
 
         float restFor, restT, worldT; UnderWreck wreckSeen; bool wreckWas;
         /// The test menu has jumped: whatever was going on is over.
-        public void UnderReset() { StopAllCoroutines(); asking = false; restFor = 0f; restT = 1.5f; worldT = 0f; wreckSeen = null; across = null; NoShark(); RideMusic.Stop(0.3f); DropLamp(); Dread = 0f; if (Cutscene.I != null && Cutscene.I.Blocking) Curtain(Cutscene.I); }
+        public void UnderReset() { StopAllCoroutines(); VoltReset(); asking = false; restFor = 0f; restT = 1.5f; worldT = 0f; wreckSeen = null; across = null; NoShark(); RideMusic.Stop(0.3f); DropLamp(); Dread = 0f; if (Cutscene.I != null && Cutscene.I.Blocking) Curtain(Cutscene.I); }
 
         void UnderTick(bool idle)
         {

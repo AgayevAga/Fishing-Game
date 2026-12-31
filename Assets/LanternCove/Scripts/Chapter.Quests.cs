@@ -9,7 +9,7 @@ namespace LanternCove
     /// is kept in Villager.Helped ("q:..." keys), so it is saved with everything else.
     public partial class Chapter
     {
-        public enum Quest { None, Jungle, Snow, Dune, Library, Bubble, Under }
+        public enum Quest { None, Jungle, Snow, Dune, Library, Bubble, Under, Volt }
 
         public const string Blind = "Blind Cavefish", Deaf = "Deaf Drumfish", Silent = "Silent Moth", Fire = "Fire Fish", Worm = "Dune Worm";
         public const int FireNeed = 5, FireLine = 3, AnchorLine = 4;
@@ -35,6 +35,7 @@ namespace LanternCove
                 if (Reached("library") && !LibraryHeard) return Quest.Library;
                 if (BubbleTale) return Quest.Bubble;
                 if (UnderTale) return Quest.Under;
+                if (VoltTale) return Quest.Volt;
                 return Quest.None;
             }
         }
@@ -44,11 +45,11 @@ namespace LanternCove
             Quest.Jungle => Done("jungle") ? "Goal: three strange fish" : "Goal: ask Sol about Besbu",
             Quest.Snow => Done("snowask") ? "Goal: five fire fish" : Done("way2") ? "Goal: talk to Yuki" : "Goal: ask for Halvar",
             Quest.Dune => Done("way3") ? "Goal: bring the water back" : "Goal: find the old library",
-            Quest.Bubble => BubbleTitle, Quest.Under => UnderTitle,
+            Quest.Bubble => BubbleTitle, Quest.Under => UnderTitle, Quest.Volt => VoltTitle,
             _ => "Goal: read the old books",
         };
 
-        public string QuestCount => Now2 == Quest.Bubble ? BubbleCount : Now2 == Quest.Under ? UnderCount : Now2 == Quest.Jungle && Done("jungle") ? $"{ThreeCaught}/3" : Now2 == Quest.Snow && Done("snowask") ? $"{Mathf.Min(FireNeed, FireHeld)}/{FireNeed}" : "";
+        public string QuestCount => Now2 == Quest.Bubble ? BubbleCount : Now2 == Quest.Under ? UnderCount : Now2 == Quest.Volt ? "" : Now2 == Quest.Jungle && Done("jungle") ? $"{ThreeCaught}/3" : Now2 == Quest.Snow && Done("snowask") ? $"{Mathf.Min(FireNeed, FireHeld)}/{FireNeed}" : "";
 
         public string QuestFoot
         {
@@ -69,6 +70,7 @@ namespace LanternCove
                         return LineTier < FireLine ? "The Dune Worm needs a heavy line. First a fireproof one, from the workbench on Snowdrift Isle." : LineTier < AnchorLine ? "The Dune Worm needs a Weighted Anchor-Line. The workbench on Dune Isle has one." : "Cast into the sand pit. Hold on tight.";
                     case Quest.Bubble: return BubbleFoot;
                     case Quest.Under: return UnderFoot;
+                    case Quest.Volt: return VoltFoot;
                     default: return "One of them must know Besbu. The door is open.";
                 }
             }
@@ -91,7 +93,7 @@ namespace LanternCove
                     if (LineTier < AnchorLine) return Bench(LineTier < FireLine ? "snow" : "sand", out at, out label);
                     if (Isles.Here.id != "sand") return false;
                     var p = Isles.Named("sand").World(Island.SandPit); at = new Vector3(p.x, 3f, p.y); label = "The sand pit"; return true;
-                case Quest.Bubble: case Quest.Under: return false;
+                case Quest.Bubble: case Quest.Under: case Quest.Volt: return false;
                 case Quest.Library:
                     if (BookDoor.I == null) return false;
                     at = BookDoor.I.transform.position + Vector3.up * 2.2f; label = "The library"; return true;
@@ -126,6 +128,7 @@ namespace LanternCove
             if (Now < Stage.Boat) return null;
             if (BubbleTalk(who) is string[] b) return b;
             if (UnderTalk(who) is string[] deep) return deep;
+            if (VoltTalk(who) is string[] storm) return storm;
             if (who == "Sol" && ThreeCaught < 3)
             {
                 if (!Done("jungle"))
@@ -596,7 +599,7 @@ namespace LanternCove
             waveIn -= Time.deltaTime;
             foreach (var s in Isles.All)
             {
-                if (s.index == 0 || s.Boatless || s.id == "library" || Done("way" + s.index) || s.id == "sand" && Done("dune")) continue;
+                if (s.index == 0 || s.Boatless || s.id is "library" or "volt" || Done("way" + s.index) || s.id == "sand" && Done("dune")) continue;
                 var h = Villager.Named(Host(s)); if (h == null || h.Acting) continue;
                 if (!h.Posted)
                 {
@@ -622,9 +625,9 @@ namespace LanternCove
 
         void Arrivals(bool idle)
         {
-            BubbleTick(); UnderTick(idle); Welcome(PlayerController.I);
+            BubbleTick(); UnderTick(idle); VoltTick(idle); Welcome(PlayerController.I);
             var here = Isles.Here; var pc = PlayerController.I;
-            bool can = idle && Now >= Stage.Boat && here.index > 0 && here.id != "library" && !here.Boatless && !Done("way" + here.index) && !(here.id == "sand" && Done("dune")) && !BoatScene.On && !pc.Flying && !pc.Swimming
+            bool can = idle && Now >= Stage.Boat && here.index > 0 && here.id != "library" && here.id != "volt" && !here.Boatless && !Done("way" + here.index) && !(here.id == "sand" && Done("dune")) && !BoatScene.On && !pc.Flying && !pc.Swimming
                 && Isles.Away(here, pc.transform.position.x, pc.transform.position.z) < here.radius + 6f;
             ashoreFor = can ? ashoreFor + Time.deltaTime : 0f;
             var host = Villager.Named(Host(here));

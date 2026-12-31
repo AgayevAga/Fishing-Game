@@ -32,6 +32,7 @@ namespace LanternCove
         public bool Chatting { get; set; }
         public void Cheer() { hop = 1f; waveT = 0f; }
         public void Wave() { waveT = 0f; }
+        public void Startle() { startle = 1f; perk = 1f; sHead.v.x -= 160f; }
         public void Tell(string line) => Say(line);
         bool seller, keeper;
 
@@ -301,7 +302,7 @@ namespace LanternCove
             seed = Random.value * 10f; pause = Random.Range(0.5f, 3f); idleIn = Random.Range(2f, 14f);
             if (!settled) { home = transform.position; homeYaw = transform.eulerAngles.y; } legHomeL = legL.localPosition; legHomeR = legR.localPosition;
             if (blink != null) blink.SetActive(false);
-            foreach (var s in Isles.All) { seller |= s.seller == who; keeper |= s.keeper == who && !s.Boatless; }
+            foreach (var s in Isles.All) { seller |= s.seller == who; keeper |= s.keeper == who && !s.Boatless && s.id != "volt"; }
         }
 
         void Update()
@@ -471,7 +472,7 @@ namespace LanternCove
             if (seller && !Guest) return;
             var fc = FishingController.I;
             bool can = loop.State == RunState.Running && !aboard && d < 3.5f && (fc == null || fc.State == FishState.Idle) && NoteProp.Focused == null
-                && Merchant.Here == null && Chest.Near == null && (Boat.I == null || Boat.I.Prompt == null);
+                && !VoltGuard.Playing && Merchant.Here == null && Chest.Near == null && (Boat.I == null || Boat.I.Prompt == null);
             if (keeper)
             {
                 // the boatyard: E opens it (MarketZone); a word as you walk up

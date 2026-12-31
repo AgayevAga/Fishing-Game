@@ -334,7 +334,7 @@ namespace LanternCove
             float d = IsleInland(s, l), ox = s.index * 211f;
             float wx = l.x + ox, wz = l.y + ox;
             float far = l.magnitude - s.Wider; if (s.sunk && far > 62f) return Mathf.Lerp(-3.2f, 1.6f + Fbm(wx * 0.035f, wz * 0.035f) * 4.2f + 5f * S(84f, 126f, far), S(65f, 80f, far));   // the sea floor outside
-            if (d < 0f) return -0.9f + Mathf.Max(d, -25f) * 0.15f - Mathf.Max(0f, -d - 25f) * 0.6f + (N(wx * 0.05f, wz * 0.05f) - 0.5f) * 1.2f * S(-4f, -20f, d);
+            if (d < 0f) { float bed = -0.9f + Mathf.Max(d, -25f) * 0.15f - Mathf.Max(0f, -d - 25f) * 0.6f + (N(wx * 0.05f, wz * 0.05f) - 0.5f) * 1.2f * S(-4f, -20f, d); return s.id == "volt" ? VoltLand.Dig(l, bed) : bed; }
             float h = -0.9f + 1.8f * S(0f, 8f, d) + S(5f, 28f, d) * (0.9f + Fbm(wx * 0.03f, wz * 0.03f) * 2.2f)
                 + (Fbm(wx * 0.08f, wz * 0.08f) - 0.5f) * 0.6f * Mathf.Clamp01(d / 8f);
             if (s.id == "city") return CityLand.Height(s, l, d, h);

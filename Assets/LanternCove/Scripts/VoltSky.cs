@@ -18,6 +18,8 @@ namespace LanternCove
         public static float Here, Reach, Shower, Lamp = 1f, Flash;
         /// 0..1: the charge in the air just before a tower is struck.
         public static float Charge;
+        /// 0..1: somebody has a line up there and the air fills round it. The towers wait for that one.
+        public static float Held;
         /// The story can have the sky to itself: no strikes of its own while this is on.
         public static bool Quiet;
 
@@ -35,7 +37,7 @@ namespace LanternCove
 
         void Awake()
         {
-            I = this; block = new MaterialPropertyBlock(); Here = Reach = Shower = Flash = Charge = 0f; Lamp = 1f; Quiet = false;
+            I = this; block = new MaterialPropertyBlock(); Here = Reach = Shower = Flash = Charge = Held = 0f; Lamp = 1f; Quiet = false;
             sparkI = Own(spark); bulbI = Own(bulbs);
         }
         void OnDestroy() { if (I == this) { I = null; Here = Reach = Shower = Flash = Charge = 0f; Lamp = 1f; } }
@@ -76,6 +78,24 @@ namespace LanternCove
             }
         }
 
+        /// All lamps lose their footing for a moment.
+        public static void Stumble() { if (I != null) I.stumble = 0f; }
+
+        /// The cloud nearest to this spot lights up from inside.
+        public static void Glow(Vector3 at, float k)
+        {
+            if (I == null) return; Puff best = null; float b = 1e9f; foreach (var p in I.puffs) { float d = (p.t.position - at).sqrMagnitude; if (d < b) { b = d; best = p; } } if (best != null) best.lit = Mathf.Max(best.lit, k);
+        }
+
+        /// The nearest cloud from here, or straight up when there is none.
+        public static Vector3 Nearest(Vector3 from) { var at = from + Vector3.up * 30f; if (I == null) return at; float b = 1e9f; foreach (var p in I.puffs) { float d = (p.t.position - from).sqrMagnitude; if (d < b) { b = d; at = p.t.position; } } return at; }
+
+        /// The cloud you look at, if any is that near to the middle of the view.
+        public static bool CloudNear(Vector3 eye, Vector3 look, float cone, float far, out Transform cloud)
+        {
+            cloud = null; if (I == null) return false; foreach (var p in I.puffs) { var d = p.t.position - eye; if (d.magnitude > far) continue; float a = Vector3.Angle(look, d); if (a < cone) { cone = a; cloud = p.t; } } return cloud != null;
+        }
+
         // ------------------------------------------------------------------ one strike
 
         void Hit(Vector3 at, float size)
@@ -84,8 +104,8 @@ namespace LanternCove
             var b = Free(false); b.at = at; b.size = size; b.age = 0f; b.life = 0.85f; b.shape = -1;
             b.top = at + new Vector3(Random.Range(-12f, 12f), 60f, Random.Range(-12f, 12f)) * Mathf.Min(1.6f, Mathf.Sqrt(size));
             float far = cam != null ? Vector3.Distance(cam.position, at) : 100f;
-            Swell(Mathf.Clamp(size * 55f / (far + 40f), 0.05f, 0.34f));
-            lamp.transform.position = at + Vector3.up * (2.5f * size); lamp.range = 34f * Mathf.Sqrt(size) + 8f; lampPower = 7f; lampAge = 0f;
+            bool soon = lampAge < 0.9f && lampPower > 1f; Swell(Mathf.Clamp(size * 55f / (far + 40f), 0.05f, 0.34f) * Comfort.Flash);
+            lamp.transform.position = at + Vector3.up * (2.5f * size); lamp.range = 34f * Mathf.Sqrt(size) + 8f; lampPower = (soon ? 2.5f : 7f) * Comfort.Flash; lampAge = 0f;
             if (far < 160f) Sparks(at + Vector3.up * 0.2f, Mathf.RoundToInt(Mathf.Lerp(12f, 34f, size)), 6f + 4f * size);
             // the crack at once when it is close, the thunder when it gets here
             if (far < 60f) { Cutscene.Sfx("sfx_bolt", Mathf.Lerp(0.8f, 0.35f, far / 60f), Random.Range(0.94f, 1.06f), AudioHub.Snap); PlayerController.Shake(0.3f * Mathf.Clamp01(1f - far / 60f) * Mathf.Min(1f, size)); }
@@ -219,7 +239,7 @@ namespace LanternCove
             if (towers != null && towers.Length > 0 && Here > 0.6f && !Quiet)
             {
                 nextTower -= dt;
-                if (nextTower <= 0f && charge < 0f)
+                if (nextTower <= 0f && charge < 0f && Held <= 0f)
                 {
                     charge = 0f; int best = Random.Range(0, towers.Length); for (int i = 0; i < 3; i++) { int q = Random.Range(0, towers.Length); if (Vector3.Angle(cam.forward, towers[q] - cam.position) < Vector3.Angle(cam.forward, towers[best] - cam.position)) best = q; }
                     tower = best; Cutscene.Sfx("sfx_hum", 0.3f, 1.2f);
@@ -231,7 +251,7 @@ namespace LanternCove
                 if ((int)(was * 9f) != (int)(charge * 9f) && charge > 0.35f) { var o = towers[tower] - Vector3.up * 3.6f; float a = Random.value * 6.28f; Arc(o + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.3f, o + new Vector3(Mathf.Cos(a + 1f) * 0.3f, 2.2f, Mathf.Sin(a + 1f) * 0.3f), 0.05f, 0.12f); }
                 if (charge >= 1f) { charge = -1f; nextTower = Random.Range(24f, 55f); stumble = 0f; Hit(towers[tower], 0.85f); }
             }
-            Charge = charge >= 0f ? charge * charge : Mathf.MoveTowards(Charge, 0f, dt * 1.4f);
+            Charge = charge >= 0f ? charge * charge : Mathf.MoveTowards(Charge, 0f, dt * 1.4f); if (Held > 0f) { Charge = Mathf.Max(Charge, Held); nextTower = Mathf.Max(nextTower, 9f); }
             // the lamps lose their footing twice and find it again
             stumble += dt; Lamp = stumble < 0.14f ? 0.25f : stumble < 0.42f ? 0.8f : stumble < 0.56f ? 0.4f : Mathf.Lerp(0.7f, 1f, (stumble - 0.56f) / 0.7f);
         }

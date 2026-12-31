@@ -131,6 +131,19 @@ namespace LanternCove
         }
         static void Feast() { Landlord("feast", "deep", () => Chapter.InUnder("table")); var f = FishTable.Find(Chapter.Sprat); for (int i = 0; i < Chapter.SpratNeed; i++) GameLoop.I.Bag.Take(new BagItem { fish = f, coins = f.Price }); }
 
+        /// Thunder Isle with the rod that catches lightning, and a grey kettle when the story's own is not there.
+        static void VoltTest() { Landlord("volt", "volt"); Villager.Helped.Add("q:vfork"); VoltRod.On = true; var s = Isles.Named("volt"); Stand(s.World(-1f, -66f), s.World(18.5f, -64.5f)); VoltGuard.TestKettle(s.World(4f, -72f)); }
+        static void GuardTest() { Landlord("volt", "volt"); VoltRod.On = true; foreach (var k in new[] { "vkite", "vfork", "bite", "goodnight", "ready" }) Villager.Helped.Add("q:" + k); Hour(22.5f); var m = Isles.Named("volt").World(VoltLand.Bridge); var l = Isles.Named("volt").World(66f, -70f); Pc.Warp(new Vector3(m.x, VoltLand.BridgeH + 1.4f, m.y), Mathf.Atan2(l.x - m.x, l.y - m.y) * Mathf.Rad2Deg, 0f); GameLoop.I.SetTool(false); VoltGuard.Play(null); }
+
+        /// The blue boat. n: how many of its keys have already happened; a few steps away from where it goes on. film: one of its films at once.
+        static void BlueBoat(int n, string spot, float hour, string film = null)
+        {
+            Landlord("volt", "volt"); for (int i = 0; i < n; i++) Villager.Helped.Add("q:" + Chapter.VoltKeys[i]); VoltGuard.Stage = 0; Hour(hour); Sky(WeatherKind.Cloudy);
+            var s = Isles.Named("volt"); Vector3 to = spot switch { "beach" => s.Berth, "kettle" => VoltPlaces9.At("kettle"), "table" => VoltPlaces9.At("table"), "bridge" => VoltPlaces9.At("lamp"), _ => VoltPlaces9.At("shed") };
+            Vector2 from = spot switch { "beach" => s.World(0.5f, -62f), "kettle" => s.World(-46.5f, -9f), "table" => s.World(-3f, -18.4f), "bridge" => s.World(27f, -36f), _ => s.World(0f, -60f) }; Stand(from, new Vector2(to.x, to.z));
+            if (n >= Chapter.VoltKeys.Length && Boat.I != null) Boat.I.Warp(s.Berth, s.BerthYaw); if (film != null) { GameLoop.I.SetTool(false); Chapter.I.VoltFilm(film); }
+        }
+
         static void GoShore() { var s = Isles.Named("bubble"); var p = Chapter.Planks(20f, 0f); Ashore(); Pc.Warp(p + Vector3.up * 0.2f, Mathf.Atan2(s.outward.x, s.outward.y) * Mathf.Rad2Deg, 6f); }
 
         static void Hull(int tier)
@@ -226,7 +239,7 @@ namespace LanternCove
 
         // ------------------------------------------------------------------ UI
 
-        const float W = 1640f, H = 904f, ColW = 251f;
+        const float W = 1790f, H = 904f, ColW = 234f;
 
         void Build()
         {
@@ -283,7 +296,12 @@ namespace LanternCove
                 ("Lamps for Under", () => Landlord(null, "deep"), null), ("The Lamp Feast", Feast, null), ("The attack", () => Landlord("lampson", "deep", () => Chapter.InUnder("table")), null), ("Arrival in Fathom", () => Landlord("lost", "deep", () => Chapter.InUnder("bell")), null),
                 ("Dorsa", () => Landlord("pip", "city", () => Chapter.InFathom("noodles")), null), ("First lesson", () => Landlord("dorsa", "city", () => Chapter.InFathom("rail")), null), ("The Great Ring", () => Landlord("ride1", "city", () => Chapter.InFathom("rail")), null),
                 ("Ori", () => Landlord("notch", "city", () => Chapter.InFathom("tower")), null), ("Lamp at the glass", () => Landlord("ori", "city", () => Chapter.InFathom("tower")), null), ("The blackout", () => Landlord("truth", "city", () => Chapter.InFathom("cafe")), null), ("Ride the Landlord", () => Landlord("dark", "city", () => Chapter.InFathom("locks")), null),
-                ("The surface", () => Landlord("ridden", "city"), null), ("Waking up", () => Landlord("surface", "city"), null), ("Thunder Isle, after", () => Landlord("volt", "volt"), null));
+                ("The surface", () => Landlord("ridden", "city"), null), ("Waking up", () => Landlord("surface", "city"), null), ("Thunder Isle, after", () => Landlord("volt", "volt"), null), ("Lightning on the rod", VoltTest, null), ("The lightning show", () => { VoltTest(); GameLoop.I.SetTool(false); VoltRod.Demo(null); }, null), ("The guard on the bridge", GuardTest, null));
+            Column(6, "Story: the blue boat",
+                ("Ask Rook for a boat", () => BlueBoat(0, "shed", 15f), null), ("Hook the plank", () => BlueBoat(1, "beach", 15f), null), ("Tama's kite", () => BlueBoat(2, "bridge", 18.5f), null), ("Fork and kettle", () => BlueBoat(3, "kettle", 18.8f), null),
+                ("Throw some lightning", () => BlueBoat(5, "kettle", 19f), null), ("One plate too many", () => BlueBoat(6, "table", 21.5f), null), ("It's a bite", () => BlueBoat(7, "bridge", 22f), null), ("Fetch Rook", () => BlueBoat(8, "beach", 22f), null),
+                ("She says it every night", () => BlueBoat(9, "bridge", 23f), null), ("Everybody has a job", () => BlueBoat(10, "bridge", 9f), null), ("The two old poles", () => BlueBoat(11, "bridge", 11f), null), ("Bring Nell home", () => BlueBoat(12, "bridge", 21.5f), null),
+                ("Film: the boat arrives", () => BlueBoat(13, "bridge", 4.6f, "home"), null), ("Nell at the harbour", () => BlueBoat(13, "beach", 9.5f), null), ("Film: the evening", () => BlueBoat(14, "beach", 18f, "evening"), null), ("After the blue boat", () => BlueBoat(14, "beach", 22f), null));
             Label(window, font, 19, Palette.Cocoa, new Vector2(34f, -H + 46f), new Vector2(1400f, 30f), TextAnchor.MiddleLeft).text = "F1 or Esc closes.  Flying: WASD, Space up, Ctrl down, Shift fast, mouse wheel changes the speed.";
             root.SetActive(false); badgeBox.SetActive(false);
         }

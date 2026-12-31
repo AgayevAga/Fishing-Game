@@ -77,6 +77,7 @@ namespace LanternCove
             if (PlayerController.I != null) { if (baseSens < 0f) baseSens = PlayerController.I.mouseSensitivity; PlayerController.I.mouseSensitivity = baseSens * Mathf.Lerp(0.3f, 2.5f, Pref(KSens, 0.318f)); }
             QualitySettings.vSyncCount = Pref(KVsync, 1f) > 0.5f ? 1 : 0;
             if (fpsText != null) fpsText.gameObject.SetActive(Pref(KFps, 0f) > 0.5f);
+            Comfort.Load();
         }
 
         void SetPref(string k, float v) { PlayerPrefs.SetFloat(k, Mathf.Clamp01(v)); PlayerPrefs.Save(); ApplySettings(); }
@@ -112,6 +113,8 @@ namespace LanternCove
                     Slider("Music", KMusic, 1f);
                     Slider("Sound effects", KSfx, 1f);
                     Slider("Mouse sensitivity", KSens, 0.318f);
+                    Slider("Lightning flashes", Comfort.KFlash, 1f);
+                    Slider("Screen shake", Comfort.KShake, 1f);
                     Add("VSync", () => Toggle(KVsync, 1f), () => OnOff(KVsync, 1f), true);
                     Add("Show FPS", () => Toggle(KFps, 0f), () => OnOff(KFps, 0f), true);
                     // web portals give their own fullscreen button; games must not add one
@@ -128,7 +131,7 @@ namespace LanternCove
             foreach (var it in items)
             {
                 it.rt.anchoredPosition = new Vector2(0f, -y);
-                y += it.rt.sizeDelta.y + (page == Page.Settings ? 9f : 12f);
+                y += it.rt.sizeDelta.y + (page == Page.Settings ? 4f : 12f);
             }
         }
 

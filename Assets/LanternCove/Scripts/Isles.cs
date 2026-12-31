@@ -22,7 +22,7 @@ namespace LanternCove
         public string seller, keeper;        // who buys fish, who looks after boats
         public bool sunk;                    // on the sea floor: no boat gets there, only a bubble
         public bool lone;                    // cut off by its storms: no boat of yours gets there or away
-        public bool Boatless => sunk || lone;
+        public bool Boatless => sunk || lone && !Chapter.Done("blue");
         public Vector2[][] paths = new Vector2[0][];
         public Vector2[] route = new Vector2[0];   // how you sail here from the island before
 
@@ -100,7 +100,7 @@ namespace LanternCove
                 paths = new[] { new[] { V(0f, -108f), V(0f, -62f) }, new[] { V(0f, -52f), V(0f, -20f), V(0f, 6f), V(0f, 40f) }, new[] { V(-10f, -62f), V(-46f, -52f), V(-78f, -22f), V(-72f, 22f), V(-40f, 44f), V(0f, 40f) }, new[] { V(10f, -62f), V(46f, -52f), V(78f, -22f), V(72f, 22f), V(40f, 44f), V(0f, 40f) } } },
             // and up again, where the shark lets you go: the city of storms (VoltLand)
             new Isle { id = "volt", name = "Thunder Isle", hint = "The sky never sleeps here. Neither do the lamps.", climate = Climate.Volt, water = WaterZone.Volt, lone = true,
-                centre = V(1760f, 420f), outward = V(-0.6f, -0.8f), radius = 84f, village = V(0f, -44f), hull = 4, worth = 6.6f, harder = 0.31f, seller = "Amber", keeper = "Rook",
+                centre = V(1760f, 420f), outward = V(-0.6f, -0.8f), radius = 84f, village = V(0f, -44f), hull = 4, worth = 6.6f, harder = 0.31f, seller = "Amber", keeper = "Rook", route = new[] { V(1290f, 150f), V(1400f, 230f), V(1560f, 300f) },
                 paths = new[] { new[] { V(0f, -80f), V(0f, -61f) }, new[] { V(0f, -37f), V(0f, -23f), V(8f, -14.5f), V(15.8f, -9f) }, new[] { V(12f, 6f), V(0f, 8.5f), V(0f, 40f) }, new[] { V(-8f, -43f), V(-21f, -39.6f), V(-36f, -32f), V(-49f, -10f), V(-50f, 4f), V(-41f, 21f), V(-28f, 32f), V(-12f, 37f) }, new[] { V(8f, -42f), V(17f, -39.6f), V(27f, -36f), V(37.25f, -31.1f) }, new[] { V(53.75f, -23.9f), V(61f, -16f), V(64f, -6f), V(62f, 4f) }, new[] { V(-27f, -12.5f), V(-13f, -17.5f), V(0f, -19.2f), V(13f, -17.5f), V(24f, -13.5f) }, new[] { V(-26f, 15.2f), V(-13f, 8.2f), V(0f, 7f), V(12f, 6f), V(24f, 13.5f) }, new[] { V(-13f, -65f), V(0f, -65f), V(13f, -65f) } } },
         };
 
@@ -214,11 +214,12 @@ namespace LanternCove
             void Try(Vector2 at, float reach) { float d = Vector2.Distance(q, at) - reach; if (d < best) { best = d; to = at; } }
             foreach (var s in All)
             {
-                if (s.lone && Been(s)) { Try(s.centre, 215f); continue; }
-                if (s.Boatless || s.index > 0 && !CanReach(s) && !CanReach(All[s.index - 1])) continue;
+                if (s.lone && Been(s)) Try(new Vector2(1743f, 184f), 110f);      // the far rock belongs to it
+                if (s.lone && s.Boatless && Been(s)) { Try(s.centre, 215f); continue; }
+                if (s.Boatless || s.index > 0 && !CanReach(s) && !CanReach(Before(s))) continue;
                 Try(s.centre, 215f);
                 if (s.index == 0) continue;
-                var from = All[s.index - 1].Berth;
+                var from = Before(s).Berth;
                 Vector2 a = new Vector2(from.x, from.z);
                 foreach (var b in s.route) { Try(Near(q, a, b), 130f); a = b; }
                 var end = s.Berth; Try(Near(q, a, new Vector2(end.x, end.z)), 130f);
@@ -226,6 +227,9 @@ namespace LanternCove
             var v = to - q; back = new Vector3(v.x, 0f, v.y).normalized;
             return best;
         }
+
+        /// The island a boat comes from: the one before, but not one on the sea floor.
+        static Isle Before(Isle s) { int i = s.index - 1; while (i > 0 && All[i].sunk) i--; return All[i]; }
 
         static Vector2 Near(Vector2 p, Vector2 a, Vector2 b) { var ab = b - a; return a + ab * Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude); }
     }

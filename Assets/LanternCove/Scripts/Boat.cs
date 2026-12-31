@@ -14,6 +14,11 @@ namespace LanternCove
 
         // placed and filled by the scene builder
         public GameObject[] hulls, sails;
+        /// The same four hulls painted blue, with odd planks nailed on (CoveSceneBuilder.Volt9).
+        public GameObject[] blues;
+        static bool blue; bool blueNow;
+        /// She is Nell's blue boat now. The story keeps it (key "blue"); set it by hand to show it earlier, in a film.
+        public static bool Blue { get => blue || Chapter.Done("blue"); set => blue = value; }
         public Transform[] masts;            // where each hull carries its mast
         public Transform oarL, oarR;
         public GameObject lamp, box;
@@ -58,7 +63,7 @@ namespace LanternCove
         float Half => HalfLength[Mathf.Clamp(hull - 1, 0, 3)];
         float Wide => HalfWidth[Mathf.Clamp(hull - 1, 0, 3)];
 
-        void Awake() { I = this; pos = berth; yaw = berthYaw; }
+        void Awake() { I = this; blue = false; pos = berth; yaw = berthYaw; }
         void OnDestroy() { if (I == this) I = null; Shader.SetGlobalVector("_LC_BoatSize", Vector4.zero); }
 
         static readonly float[] Rail = { 0.36f, 0.44f, 0.52f, 0.52f };
@@ -85,12 +90,12 @@ namespace LanternCove
             var g = Tackle.I;
             if (g == null) return;
             int h = g.Tier(Tackle.Hull), s = g.Tier(Tackle.Sail), l = g.Tier(Tackle.Lamp), b = g.Tier(Tackle.Box);
-            if (h == hull && s == sail && l == lampTier && b == boxTier) return;
+            bool paint = Blue && blues != null && blues.Length == hulls.Length; if (h == hull && s == sail && l == lampTier && b == boxTier && paint == blueNow) return; blueNow = paint;
             if (hull == 0 && h > 0) { pos = berth; yaw = berthYaw; }
             if (hull >= 0 && h > hull) Health = 1f;      // a new hull is a whole hull
             hull = h; sail = s; lampTier = l; boxTier = b;
             int k = Mathf.Clamp(h - 1, 0, hulls.Length - 1);
-            for (int i = 0; i < hulls.Length; i++) hulls[i].SetActive(i == k);
+            for (int i = 0; i < hulls.Length; i++) { hulls[i].SetActive(i == k && !paint); if (blues != null && i < blues.Length) blues[i].SetActive(i == k && paint); }
             for (int i = 0; i < sails.Length; i++) { sails[i].SetActive(h > 0 && s == i + 1); sails[i].transform.localPosition = masts[k].localPosition; }
             bool oars = s == 0;
             oarL.gameObject.SetActive(oars); oarR.gameObject.SetActive(oars);

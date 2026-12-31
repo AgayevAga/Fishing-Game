@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace LanternCove
 {
-    public enum FishState { Idle, Charging, Flying, Waiting, Bite, Reeling, Landing }
+    public enum FishState { Idle, Charging, Flying, Waiting, Bite, Reeling, Landing, Volt }
 
     /// First-person fishing. The rod is a viewmodel on the camera; the bobber flies on a real arc and
     /// lands wherever you aimed. Where it lands (zone), the time of day and the weather decide the fish.
@@ -50,7 +50,7 @@ namespace LanternCove
         public float Progress { get; private set; }
         public FishSpecies Hooked { get; private set; }
         public WaterZone CastZone { get; private set; }
-        public bool IsFighting => State == FishState.Reeling || State == FishState.Landing || Sharking || SharkRide.On;
+        public bool IsFighting => State == FishState.Reeling || State == FishState.Landing || State == FishState.Volt || Sharking || SharkRide.On;
         public bool ReelHeld { get; private set; }
 
         /// What the crosshair is pointing at (updated while idle / charging).
@@ -111,7 +111,7 @@ namespace LanternCove
         void Awake()
         {
             I = this;
-            FishModels.I = fishModels;
+            FishModels.I = fishModels; VoltRod.Fresh();
             if (line != null) line.positionCount = 20;
             if (view == null && Camera.main != null) view = Camera.main.transform;
             if (rodPivot != null) rig = new RodRig(rodPivot, rodTip, reelCrank);
@@ -135,7 +135,8 @@ namespace LanternCove
             bool up = inputOk && Act.Up;
             bool cancel = inputOk && Act.Cancel;
 
-            if (State == FishState.Idle || State == FishState.Charging) UpdateAim();
+            VoltRod.Tick(); if (inputOk) VoltRod.Buttons(ref down, ref held, ref up, ref cancel);
+            if (State == FishState.Idle || State == FishState.Charging) { UpdateAim(); VoltLook(); }
 
             if (Sharking) SharkFight(held, dt);          // FishingController.Shark.cs
             else switch (State)
@@ -146,7 +147,7 @@ namespace LanternCove
                         if (Cutscene.I != null && Cutscene.I.Blocking) { }
                         else if (loop.Bag.Hand != null || loop.Bag.AskSide) { }   // make room for the last one first: the bag is about to open
                         else if (HandsBusy) Say(PlayerController.I.Swimming ? "You can't fish while you swim." : "Stop the boat first.");
-                        else if (!Progression.Open(AimZone)) SayLocked(AimZone);
+                        else if (aimed == null && !Progression.Open(AimZone)) SayLocked(AimZone);
                         else { Go(FishState.Charging); chargeT = 0f; Charge01 = 0f; }
                     }
                     break;
@@ -187,13 +188,18 @@ namespace LanternCove
                 case FishState.Landing:
                     UpdateLanding();
                     break;
+
+                case FishState.Volt:
+                    VoltTick(down, held, up, cancel, running, dt);      // FishingController.Volt.cs
+                    break;
             }
 
             var player = PlayerController.I;
             if (player != null && !Sharking) {
                 player.Resist = 0f;
-                player.MovementLocked = State == FishState.Reeling && worm == null || State == FishState.Landing || State == FishState.Bite;
-                if (State == FishState.Reeling && tied != null)
+                player.MovementLocked = State == FishState.Reeling && worm == null && !(habit != null && habit.Feet) || State == FishState.Landing || State == FishState.Bite;
+                if (State == FishState.Volt) { if (running) VoltView(player, dt); }
+                else if (State == FishState.Reeling && tied != null)
                 {
                     // look at what the rope is doing: the post, and her at the other end
                     var lip = ((Whale)worm).Lip - tied.now; lip.y = 0f; player.EaseLook(tied.now + lip.normalized * 1.6f + Vector3.up * 0.25f, 5f);
@@ -206,7 +212,7 @@ namespace LanternCove
                     Vector2 tow = TowBy(player.TurnFrom(mid));
                     player.Tow(tow.x * dt, tow.y * dt);
                     player.Resist = Resist;
-                    player.HoldLook(mid, 40f);
+                    if (habit == null || !habit.Loose) player.HoldLook(mid, 40f);
                     if (Move == FishMove.Rest || Move == FishMove.TurnIn) player.EaseLook(mid, 2.4f);
                 }
             }
@@ -228,6 +234,7 @@ namespace LanternCove
         void LateUpdate()
         {
             if (line == null || rodTip == null || bobber == null) return;
+            if (State == FishState.Volt) { VoltLine(); return; }
             bool show = State != FishState.Idle && State != FishState.Charging && State != FishState.Landing, hung = onLine != null && (State == FishState.Landing || Showing) && !(Cutscene.I != null && Cutscene.I.Filming); show |= hung;
             if (line.enabled != show) line.enabled = show;
             if (!show) return; if (hung) { if (line.positionCount != 20) line.positionCount = 20; CatchLine(); return; }
@@ -340,6 +347,7 @@ namespace LanternCove
 
         public void Cast(float power01)
         {
+            if (VoltCast()) return;
             castPower = Mathf.Clamp01(power01);
             sandCast = false;
             Charge01 = castPower;
@@ -641,7 +649,7 @@ namespace LanternCove
 
         void UpdateLeapVisual(float dt)
         {
-            if (leapFish == null) return;
+            if (habit != null && habit.Leap(dt) || leapFish == null) return;
             leapT += dt / 0.7f;
             if (leapT >= 1f)
             {
@@ -660,6 +668,7 @@ namespace LanternCove
         void EndFight()
         {
             if (leapFish != null) { Destroy(leapFish); leapFish = null; }
+            habit?.End(); habit = null;
             Fray = 0f;
             Move = FishMove.Rest;
         }
@@ -823,12 +832,12 @@ namespace LanternCove
         void Land()
         {
             if (worm != null) { LandWorm(); return; }
-            EndFight();
+            var its = habit; EndFight();
             fishFrom = bobber.position;
             fishGo = BuildFish(Hooked, HookedGolden, hookLook);
             fishGo.transform.localScale = Vector3.one * (1f + HookTier * 0.25f);
             fishGo.transform.position = fishFrom;
-            onLine = fishGo.transform; hookAt = HookSpot(fishGo, Hooked.junk);
+            onLine = fishGo.transform; hookAt = HookSpot(fishGo, Hooked.junk); its?.Landed(fishGo);
             Go(FishState.Landing);
             AudioHub.Play(AudioHub.Splash, 1f, 0.9f);
             FxLibrary.Splash(fishFrom, 1.6f);
@@ -984,6 +993,7 @@ namespace LanternCove
             if (bobber == null || rodTip == null) return;
             float t = Time.time;
             nibbleDip = Mathf.MoveTowards(nibbleDip, 0f, dt * 0.5f);
+            if (State == FishState.Volt) { VoltBobber(dt); return; }
             switch (State)
             {
                 case FishState.Idle:
@@ -1005,6 +1015,7 @@ namespace LanternCove
                     Vector3 rp = basePos + side * (FishX * reach) + fwd * (Mathf.Sin(t * 1.7f + pullSeed) * 0.25f + (Whaling ? Mathf.Abs(FishX) * 2f : 0f));      // the whale stays where you can see her while you pull the other way
                     if (Move == FishMove.Charge && Whaling && !Tired) rp = basePos + fwd * Mathf.Min(22f, 7f + moveT * 6f);
                     if (Move == FishMove.Swallow && !Tired) rp = gulpAt;
+                    if (habit != null) rp = habit.Swim(rp, dt);
                     Vector3 was = bobber.position;
                     bobber.position = rp + Vector3.up * (Bob(rp.x, rp.z) - 0.1f - FishDepth * 1.1f + Mathf.Sin(t * 7f + pullSeed) * 0.03f);
                     Vector3 v = (bobber.position - was) / Mathf.Max(dt, 1e-3f); v.y = 0f;
@@ -1061,6 +1072,7 @@ namespace LanternCove
                     crank = ReelHeld ? Mathf.Lerp(760f, 260f, pull) : 0f;
                     rodKick = Mathf.MoveTowards(rodKick, 0f, dt * 4f);
                     break;
+                case FishState.Volt: VoltPose(ref pitch, ref yaw, ref roll, ref offset, ref load, ref stiff, ref damp, ref crank); break;
                 case FishState.Landing: pitch = -72f; offset = new Vector3(0f, 0.06f, -0.1f); load = 0.5f * (1f - Mathf.Clamp01(stateTime / 0.85f)); stiff = 200f; damp = 19f; break;
                 default:
                     pitch = -24f + Mathf.Sin(t * 1.3f) * 1.1f; if (Showing) { pitch = -60f + Mathf.Sin(t * 1.3f) * 1.1f; load = 0.16f; damp = 19f; break; }      // the catch hangs from it
@@ -1093,7 +1105,7 @@ namespace LanternCove
                 lastYaw = pc.Yaw; lastPitch = pc.Pitch;
             }
             Vector3 toward = State == FishState.Idle || State == FishState.Charging ? rodTip.position + Vector3.down : tied != null ? tied.now : bobber.position;
-            rig.Update(new Vector3(pitch, yaw, roll), offset, stiff, damp, toward, load, crank, State == FishState.Reeling || State == FishState.Landing, dt);
+            rig.Update(new Vector3(pitch, yaw, roll), offset, stiff, damp, toward, load, crank, State == FishState.Reeling || State == FishState.Landing || State == FishState.Volt && (zap == Zap.Drag || zap == Zap.Hang), dt);
         }
 
         /// Markings from a fish's look number: half are plain, the rest spotted or striped.
@@ -1113,6 +1125,7 @@ namespace LanternCove
 
         public void ResetLine()
         {
+            VoltDrop();
             DropWorm();
             EndFight();
             if (fishGo != null) { Destroy(fishGo); fishGo = null; onLine = null; }

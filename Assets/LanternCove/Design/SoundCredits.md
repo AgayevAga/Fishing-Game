@@ -20,3 +20,17 @@ Everything in `Resources/Sfx` is free to use in a sold game, with no credit requ
 
 All the others: StepWood, StepSand, StepSnow, StepWet, Splash 2, Plop 0-1, Page 2, Bite, Whoosh, Coin, Tick, Thud,
 Snap, Thunder, Chime, Ding, Fanfare, Toll.
+
+## The Blue Boat (Thunder Isle, 2026-12-31)
+
+- Music (`cue_plate`, `cue_bite`, `cue_goodnight`, `cue_blue`, `cue_leave`, `guard_*`): VSCO 2 Community Edition, Versilian Studios / Sam Gossner, CC0, github.com/sgossner/VSCO-2-CE; choir, bells and some strings from our own engine.
+- Effects from freesound.org (found through Openverse), all CC0:
+  - 264779 Civilian Stun Gun 1/10s zap (AnthonyChan0): catch, throw, ring, boil
+  - 415962, 415960 high-voltage-discharge-2 / -1 (follytowers): catch, throw
+  - 675758 Huge hissing electric sparks nearby (craigsmith): catch, ring
+  - 362975 Big Tesla coil sound cut (follytowers), 522690 Electricity, Arcs, Sparks, long (julianmateo_), 675757 Tesla coil hum (craigsmith): hold
+  - 675574 Large burst of steam (craigsmith), 265017 Tea kettle boiling whistling (sethlind), 212179 Kettle Boil (OwlStorm): boil
+  - 573835 Door knocks wood close (TRP), 268500 door_knock (wjtaylor): knock
+  - 676987, 676986 Stretch Medium / Long (stevenmaertens): winch
+- The effects also use VSCO 2 CE (metal, chain, ratchet, wood, drums, contrabass; CC0) and Earshot sounds.
+- Voices: made on this Mac with Qwen3-TTS; Nell's voice is designed, the others are cloned from the game's own recordings.
