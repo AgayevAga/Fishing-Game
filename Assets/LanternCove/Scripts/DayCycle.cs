@@ -309,6 +309,7 @@ namespace LanternCove
                 foreach (var l in lanterns)
                     if (l != null) l.intensity = glow * 3.2f * VoltSky.Lamp;
             if (lanternInst != null) lanternInst.SetColor("_EmissionColor", Palette.Lantern * (0.15f + glow * 1.4f * VoltSky.Lamp));
+            DockLantern.Keep(lanterns, lanternInst, glow);
             if (windowInst != null) windowInst.SetColor("_EmissionColor", Palette.Lantern * (0.1f + glow * 1.2f * VoltSky.Lamp));
         }
     }

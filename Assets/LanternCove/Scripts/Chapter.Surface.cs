@@ -69,8 +69,10 @@ namespace LanternCove
             IEnumerator Climb(float a, float b, float sec, System.Action<float, Vector3> film) { for (float t = 0f; t < 1f && !cs.Skipping; t += Time.deltaTime / sec) { var p = Up(Mathf.Lerp(a, b, t)); k?.Glide(p); film(t, p); yield return null; } }
             // 1. he comes up out of the black straight at you, two small lamps on him
             var eye = Up(0.34f) + o * 5f + r * 2f; if (!straight) cs.Look(eye, Up(0f), 46f); StartCoroutine(cs.FadeTo(0f, straight ? 1.2f : 0.8f)); if (!straight) yield return Climb(0f, 0.36f, 4.6f, (t, p) => cs.Drive(eye, Vector3.Lerp(p, eye + Vector3.up * 4f, t * t * 0.5f), 46f));
+            // he passes close by, and there are three long scars on his side. Something with claws has had hold of him
+            if (k != null) yield return Climb(0.36f, 0.41f, 2.6f, (t, p) => { var s = k.Scars(out var side_); cs.Drive(s + side_ * Mathf.Lerp(3.6f, 3f, t), s + Vector3.up * 0.1f, 40f); cs.Focus = s; cs.Lit(() => k != null ? k.Scars(out _) : p, 0.7f, new Color(0.7f, 0.95f, 1f)); }); cs.Lit(null); cs.Focus = null;
             // 2. your face, and the last bubble you had
-            Cutscene.Sfx("sfx_heart", 1f, 0.85f); bool gone = false; y.Feel(Mood.Weary); yield return Climb(0.36f, 0.5f, 3.4f, (t, p) => { cs.Drive(Beside(y, o), y.Face, 38f); if (!gone && t > 0.35f) { gone = true; FloatBubble.Make(y.Face + o * 0.35f, Vector3.up * 1.6f, 0.16f, 5f); AudioHub.Play(AudioHub.Plop, 0.4f, 1.4f); } y.Eyes(t > 0.72f); });
+            Cutscene.Sfx("sfx_heart", 1f, 0.85f); bool gone = false; y.Feel(Mood.Weary); yield return Climb(0.41f, 0.53f, 3.4f, (t, p) => { cs.Drive(Beside(y, o), y.Face, 38f); if (!gone && t > 0.35f) { gone = true; FloatBubble.Make(y.Face + o * 0.35f, Vector3.up * 1.6f, 0.16f, 5f); AudioHub.Play(AudioHub.Plop, 0.4f, 1.4f); } y.Eyes(t > 0.72f); });
             // 3. from below: he is only a shape now, and the coin has become a sky
             y.Eyes(false); y.Feel(Mood.Stern); if (k != null) k.Roll = 0f; var low = Up(0.42f) + o * 3f; Cutscene.Sfx("sfx_heart", 1f, 0.7f); yield return Climb(0.55f, 0.97f, 5.2f, (t, p) => { cs.Drive(Vector3.Lerp(low, Up(0.62f) + o * 2f, t), Vector3.Lerp(p, day.transform.position, 0.4f), Mathf.Lerp(52f, 40f, t)); glow.intensity = 5f + 5f * t; });
             yield return cs.FadeTo(1f, 0.18f, Color.white); cs.Free = false; Rider.Off(y); Destroy(day); Destroy(glow.gameObject); NoShark();
@@ -192,6 +194,7 @@ namespace LanternCove
             if (rook != null)
             {
                 rook.At(Spot(b, inn - r * 0.4f, 2.2f, 0.35f), b).Look(y); rook.Feel(Mood.Stern); y.Look(rook); Two(cs, y, rook, 2f, 42f); yield return cs.FadeTo(0f, 0.5f); yield return cs.Hold(1f); partner = "Rook";
+                yield return CoatPause(cs, rook, y);
                 yield return Talk(cs, L("Rook", "The sea doesn't bring people. It brings planks.").M(Mood.Stern).To("You").C(Cutscene.Cut.Close));
                 if (tama != null) yield return Talk(cs, L("Tama", "I ASKED if he was a plank.").M(Mood.Proud).To("Rook").C(Cutscene.Cut.Close));
                 yield return Talk(cs, L("Rook", "That cable goes down to Fathom. Last night it went dead. A whole hour. It's never done that in my life.").M(Mood.Worried).To("You").C(Cutscene.Cut.Close), L("Rook", "And then somebody knocked on it. Three times.").M(Mood.Calm).To("You").C(Cutscene.Cut.Keep));

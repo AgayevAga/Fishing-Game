@@ -16,7 +16,7 @@ namespace LanternCove
         {
             "Pebble Perch" => new UnderDock(), "Ruby Piranha" => new Snaps(), "Woolly Cod" => new Soaks(), "Camel Carp" => new SitsDown(), "Soda Swordtail" => new Fizzy(),
             "Anchor Grouper" => new Anchor(), "Pillow Puffer" => new Balloon(), "Static Sprat" => new Sticky(), "Copper Catfish" => new Metal(), "Thunder Pike" => new Thunder(), "Storm Marlin" => new RunsAlong(),
-            _ => null
+            _ => CakeHabit(name)
         };
 
         void StartHabit()

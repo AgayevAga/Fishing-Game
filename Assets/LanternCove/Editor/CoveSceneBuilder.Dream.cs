@@ -118,6 +118,8 @@ namespace LanternCove.EditorTools
             set.takerB = Puppet(root, "TakerB", new Vector3(1.9f, 0f, 3.4f), -10f);
             set.kid = Puppet(root, "Fisher", new Vector3(0.1f, 0f, 1.2f), 0f, 0.6f);      // you, when you were small
             set.boat = boat;
+            set.bears = new[] { Puppet(root, "BearC", new Vector3(0.6f, 0f, -3f), 0f), Puppet(root, "BearA", new Vector3(0.6f, 0f, -5f), 0f), Puppet(root, "BearB", new Vector3(0.6f, 0f, -7f), 0f) };
+            set.crew = new[] { Puppet(root, "TakerC", new Vector3(-1.3f, 0f, 7f), 90f), Puppet(root, "TakerD", new Vector3(1.6f, 0f, 11f), 268f), Puppet(root, "TakerE", new Vector3(3.2f, 0f, 9.2f), 262f), Puppet(root, "TakerF", new Vector3(-1.7f, 0f, 3.4f), 90f) };
             set.fires = fires.ToArray();
             return root;
         }

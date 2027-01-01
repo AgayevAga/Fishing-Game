@@ -76,6 +76,12 @@ namespace LanternCove
         /// A point on him, given as on the model (nose at +z), carried by one joint of the spine.
         Vector3 At(int i, Vector3 p) => line[i] + turnOf[i] * (p - Vector3.forward * (Front - Step * i)) * Big;
 
+        /// The middle of the three long scars on his side, and the way that side faces (the leap out of the deep).
+        public Vector3 Scars(out Vector3 away)
+        {
+            float s = eyes[0] != null && eyes[0].at.x > 0f ? 1f : -1f; const int i = 5; away = (turnOf[i] * new Vector3(s, 0.35f, 0f)).normalized; return At(i, new Vector3(0.21f * s, 0.12f, -0.1f));
+        }
+
         // how thick he is every fifth from the tail (-.9) to the nose (.9): half as wide, top, bottom
         static readonly float[] Wide = { .024f, .07f, .14f, .22f, .27f, .28f, .235f, .14f, .035f }, Top = { .045f, .1f, .16f, .23f, .27f, .265f, .22f, .13f, .045f }, Low = { .026f, .06f, .12f, .2f, .255f, .255f, .19f, .08f, .005f };
         static float Of(float[] a, float z) { float u = Mathf.Clamp((z + 0.9f) / 0.225f, 0f, a.Length - 1.001f); int i = (int)u; return Mathf.Lerp(a[i], a[i + 1], u - i); }

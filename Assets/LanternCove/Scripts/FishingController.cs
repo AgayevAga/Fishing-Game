@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace LanternCove
 {
-    public enum FishState { Idle, Charging, Flying, Waiting, Bite, Reeling, Landing, Volt }
+    public enum FishState { Idle, Charging, Flying, Waiting, Bite, Reeling, Landing, Volt, Icing }
 
     /// First-person fishing. The rod is a viewmodel on the camera; the bobber flies on a real arc and
     /// lands wherever you aimed. Where it lands (zone), the time of day and the weather decide the fish.
@@ -111,7 +111,7 @@ namespace LanternCove
         void Awake()
         {
             I = this;
-            FishModels.I = fishModels; VoltRod.Fresh();
+            FishModels.I = fishModels; VoltRod.Fresh(); Icing.Fresh();
             if (line != null) line.positionCount = 20;
             if (view == null && Camera.main != null) view = Camera.main.transform;
             if (rodPivot != null) rig = new RodRig(rodPivot, rodTip, reelCrank);
@@ -189,6 +189,10 @@ namespace LanternCove
                     UpdateLanding();
                     break;
 
+                case FishState.Icing:
+                    IcingTick(down, held, cancel, running, dt);      // FishingController.Icing.cs
+                    break;
+
                 case FishState.Volt:
                     VoltTick(down, held, up, cancel, running, dt);      // FishingController.Volt.cs
                     break;
@@ -235,6 +239,7 @@ namespace LanternCove
         {
             if (line == null || rodTip == null || bobber == null) return;
             if (State == FishState.Volt) { VoltLine(); return; }
+            if (State == FishState.Icing) { IcingLine(); return; }
             bool show = State != FishState.Idle && State != FishState.Charging && State != FishState.Landing, hung = onLine != null && (State == FishState.Landing || Showing) && !(Cutscene.I != null && Cutscene.I.Filming); show |= hung;
             if (line.enabled != show) line.enabled = show;
             if (!show) return; if (hung) { if (line.positionCount != 20) line.positionCount = 20; CatchLine(); return; }
@@ -451,11 +456,13 @@ namespace LanternCove
             shadowPos = castTo + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * UnityEngine.Random.Range(6f, 9f);
             if (Island.WaterAt(shadowPos.x, shadowPos.z, out _) == WaterZone.None) shadowPos = castTo + (shadowPos - castTo) * 0.3f;
             shadowVel = Vector3.zero;
+            CakeWait(newCast);
         }
 
         void UpdateWait(float dt)
         {
             nibbleWindow -= dt;
+            if (CakeWaiting(dt)) return;
             switch (wait)
             {
                 case Wait.Hidden:
@@ -540,6 +547,7 @@ namespace LanternCove
             rig?.Flick(-7f);
             FxLibrary.Ripple(castTo, 0.7f);
             AudioHub.Play(AudioHub.Plop, 0.35f, 1.5f);
+            if (CakeTwitch()) return;
             switch (wait)
             {
                 case Wait.Hidden:
@@ -618,6 +626,7 @@ namespace LanternCove
                         || (worm == null && State == FishState.Reeling && !LeapAirborne);
             shadowAlpha = Mathf.MoveTowards(shadowAlpha, show ? 1f : 0f, dt * (show ? 1.5f : 4f));
             shadow.gameObject.SetActive(shadowAlpha > 0.01f);
+            if (CakeBump(shadowAlpha)) return;
             if (shadowAlpha <= 0.01f) return;
             var f = State == FishState.Reeling ? Hooked : pending;
             int tier = State == FishState.Reeling ? HookTier : pendingTier;
@@ -643,6 +652,7 @@ namespace LanternCove
             leapFish = BuildFish(Hooked, HookedGolden, hookLook, HookedUnknown && !HookedGolden);
             leapFish.transform.localScale = Vector3.one * (1f + HookTier * 0.25f);
             leapFish.transform.position = bobber.position;
+            if (DoughSea) DoughStrings.Pull(leapFish.transform, bobber.position);
             leapT = 0f;
             AudioHub.Play(AudioHub.Splash, 0.8f, 1.2f);
         }
@@ -837,7 +847,7 @@ namespace LanternCove
             fishGo = BuildFish(Hooked, HookedGolden, hookLook);
             fishGo.transform.localScale = Vector3.one * (1f + HookTier * 0.25f);
             fishGo.transform.position = fishFrom;
-            onLine = fishGo.transform; hookAt = HookSpot(fishGo, Hooked.junk); its?.Landed(fishGo);
+            onLine = fishGo.transform; hookAt = HookSpot(fishGo, Hooked.junk); its?.Landed(fishGo); if (DoughSea) DoughStrings.Pull(fishGo.transform, fishFrom);
             Go(FishState.Landing);
             AudioHub.Play(AudioHub.Splash, 1f, 0.9f);
             FxLibrary.Splash(fishFrom, 1.6f);
@@ -994,6 +1004,7 @@ namespace LanternCove
             float t = Time.time;
             nibbleDip = Mathf.MoveTowards(nibbleDip, 0f, dt * 0.5f);
             if (State == FishState.Volt) { VoltBobber(dt); return; }
+            if (State == FishState.Icing) { IcingBobber(dt); return; }
             switch (State)
             {
                 case FishState.Idle:
@@ -1001,7 +1012,7 @@ namespace LanternCove
                     bobber.position = rodTip.position + Vector3.down * 0.22f;
                     break;
                 case FishState.Waiting:
-                    bobber.position = castTo + Vector3.up * (Bob(castTo.x, castTo.z) + Mathf.Sin(t * 2.2f) * 0.03f - nibbleDip);
+                    bobber.position = castTo + Vector3.up * (Bob(castTo.x, castTo.z) + Mathf.Sin(t * 2.2f) * 0.03f - nibbleDip) + SkinOffset;
                     break;
                 case FishState.Bite:
                     bobber.position = castTo + new Vector3(Mathf.Sin(t * 40f) * 0.05f, Bob(castTo.x, castTo.z) - 0.28f, 0f);
@@ -1072,6 +1083,7 @@ namespace LanternCove
                     crank = ReelHeld ? Mathf.Lerp(760f, 260f, pull) : 0f;
                     rodKick = Mathf.MoveTowards(rodKick, 0f, dt * 4f);
                     break;
+                case FishState.Icing: IcingPose(ref pitch, ref yaw, ref roll, ref offset, ref load, ref stiff, ref damp); break;
                 case FishState.Volt: VoltPose(ref pitch, ref yaw, ref roll, ref offset, ref load, ref stiff, ref damp, ref crank); break;
                 case FishState.Landing: pitch = -72f; offset = new Vector3(0f, 0.06f, -0.1f); load = 0.5f * (1f - Mathf.Clamp01(stateTime / 0.85f)); stiff = 200f; damp = 19f; break;
                 default:
@@ -1125,7 +1137,7 @@ namespace LanternCove
 
         public void ResetLine()
         {
-            VoltDrop();
+            VoltDrop(); IcingDrop();
             DropWorm();
             EndFight();
             if (fishGo != null) { Destroy(fishGo); fishGo = null; onLine = null; }

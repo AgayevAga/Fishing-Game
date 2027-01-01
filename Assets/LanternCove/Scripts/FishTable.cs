@@ -124,6 +124,7 @@ namespace LanternCove
             "Scorpion Perch" or "Deaf Drumfish" => FightStyle.Twin, "Pharaoh Gar" or "Dune Worm" or "Fire Fish" => FightStyle.Surger, "Blind Cavefish" => FightStyle.Eel,
             "Fizz Minnow" or "Rainbow Wrasse" => FightStyle.Darter, "Foamhead Goby" or "Popcorn Puffer" => FightStyle.Puffer, "Balloon Betta" => FightStyle.Drifter, "Soda Swordtail" => FightStyle.Twin, "Bubble Whale" => FightStyle.Surger,
             "Static Sprat" => FightStyle.Darter, "Copper Catfish" => FightStyle.Eel, "Button Sprat" => FightStyle.Darter, "Pillow Puffer" => FightStyle.Puffer, "Keyhole Angel" => FightStyle.Drifter, "Ribbon Oarfish" => FightStyle.Eel, "Anchor Grouper" => FightStyle.Puffer, "Teapot Snapper" => FightStyle.Twin, "Moonlight Coelacanth" => FightStyle.Surger,
+            "Polite Perch" or "Blanket Sole" => FightStyle.Drifter, "Knot Eel" => FightStyle.Eel, "Puff Bream" => FightStyle.Puffer,
             _ => FightStyle.Steady,
         };
 
@@ -324,6 +325,11 @@ namespace LanternCove
             // Thunder Isle (the pike and the marlin are further up)
             new FishSpecies { name = "Static Sprat", value = 14, weight = 8f, strength = 0.28f, size = 0.34f, color = new Color(0.66f, 0.65f, 0.84f), accent = new Color(0.95f, 0.91f, 0.65f), flavor = "Every one of them has its scales standing up." },
             new FishSpecies { name = "Copper Catfish", value = 40, weight = 5f, strength = 0.5f, size = 0.58f, color = new Color(0.66f, 0.4f, 0.24f), accent = new Color(0.82f, 0.54f, 0.32f), flavor = "Lift it by the rubber glove. You didn't bring a glove." },
+            // Cake Island
+            new FishSpecies { name = "Polite Perch", value = 16, weight = 8f, strength = 0.26f, size = 0.36f, color = new Color(0.62f, 0.78f, 0.72f), accent = new Color(0.94f, 0.9f, 0.8f), flavor = "Always leaves the last bite for somebody else." },
+            new FishSpecies { name = "Blanket Sole", value = 34, weight = 5f, strength = 0.4f, size = 0.52f, color = new Color(0.86f, 0.62f, 0.56f), accent = new Color(0.97f, 0.9f, 0.8f), flavor = "Five more minutes." },
+            new FishSpecies { name = "Knot Eel", value = 58, weight = 3f, strength = 0.52f, size = 0.66f, color = new Color(0.46f, 0.4f, 0.6f), accent = new Color(0.86f, 0.74f, 0.9f), flavor = "Knows eleven knots. Is nine of them." },
+            new FishSpecies { name = "Puff Bream", value = 76, weight = 2f, strength = 0.55f, size = 0.55f, color = new Color(0.93f, 0.66f, 0.42f), accent = new Color(1f, 0.93f, 0.78f), flavor = "Rises if you raise your voice." },
             // the story's fish
             new FishSpecies { name = "Blind Cavefish", value = 70, weight = 1f, strength = 0.5f, size = 0.5f, color = new Color(0.95f, 0.73f, 0.77f), accent = new Color(0.88f, 0.5f, 0.61f), quest = true, flavor = "Has never seen the sea. Says it sounds big." },
             new FishSpecies { name = "Deaf Drumfish", value = 70, weight = 1f, strength = 0.55f, size = 0.6f, color = new Color(0.31f, 0.65f, 0.63f), accent = new Color(0.85f, 0.28f, 0.24f), quest = true, flavor = "Sees everything. Hears nothing. Shouts." },

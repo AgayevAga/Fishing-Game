@@ -39,11 +39,11 @@ namespace LanternCove
             var outward = new Vector3(Isles.Cove.outward.x, 0f, Isles.Cove.outward.y); var beam = new Vector3(Isles.Cove.Right.x, 0f, Isles.Cove.Right.y);
             pc.Warp(OnDock(0f, 13f) + Vector3.up * 0.1f, 0f, 4f); yield return new WaitForSeconds(0.7f);
             Survey(OnDock(0f, 10f), beam, 24f); var y = Enter(cs, stall); moved_ = true; Bundle(y); var land = OnDock(0f, -14f) + Vector3.up;
-            y.At(OnDock(0f, 16f), OnDock(0f, 0f)); y.Feel(Mood.Calm).Look(land); y.WalkTo(OnDock(0f, 5.5f), 1.15f);
+            y.At(OnDock(0f, 22.4f), OnDock(0f, 0f)); y.Feel(Mood.Calm).Look(DockLantern.At); y.WalkTo(OnDock(0f, 5.5f), 1.15f);
             cs.Score("cue_island", 0.6f); AudioHub.Play(AudioHub.Waves, 0.6f, 1f);
             // small, on a long dock, and the village at the end of it
-            var tip = OnDock(0f, 13f); cs.Look(tip + outward * 8.5f + beam * 3.6f + Vector3.up * 1.1f, tip - outward * 3f + Vector3.up * 1.3f, 44f); cs.Move(tip + outward * 5.5f + beam * 2.8f + Vector3.up * 2.6f, tip - outward * 9f + Vector3.up * 1.6f, 48f, 5.4f); cs.Hand = 0.25f; cs.Blur = 0.15f; cs.Lit(null);
-            yield return cs.FadeTo(0f, 1.6f); yield return cs.Hold(3.4f);
+            var tip = OnDock(0f, 19.5f); cs.Look(tip + outward * 8.5f + beam * 3.6f + Vector3.up * 1.1f, tip - outward * 3f + Vector3.up * 1.3f, 44f); cs.Move(tip + outward * 5.5f + beam * 2.8f + Vector3.up * 2.6f, tip - outward * 9f + Vector3.up * 1.6f, 48f, 5.4f); cs.Hand = 0.25f; cs.Blur = 0.15f; cs.Lit(null);
+            yield return cs.FadeTo(0f, 1.6f); y.Look(land); yield return cs.Hold(3.4f);
             // walking with you: you look round, nothing here looks like anything you know
             var side_ = beam; cs.Look(y.Face - outward * 2.5f + side_ * 0.9f, y.Face, 34f); cs.Follow(() => y != null ? y.Face + Vector3.down * 0.05f : tip); float w = 0f; int looked = 0; var lens = y.Face - outward * 2.6f + side_ * 0.9f;
             while (w < 2.6f && !cs.Skipping) { w += Time.deltaTime; lens = y.Face - outward * 2.5f + side_ * 0.9f; cs.Drive(lens, y.Face + Vector3.down * 0.06f, 34f); cs.Lit(() => y != null ? y.Face : lens); int look = w < 1.3f ? 1 : 2; if (look != looked) { looked = look; y.Look(y.Face - outward * 30f + (look == 1 ? beam : -beam) * 20f + Vector3.up * 2f); } yield return null; }
@@ -63,7 +63,15 @@ namespace LanternCove
             yield return Talk(cs, L("You", "I don't know. I was very small.").M(Mood.Sad).G(Gest.Shrug).C(Cutscene.Cut.Keep));
             b.Feel(Mood.Worried); Close(cs, b, y.Face); yield return cs.Hold(0.9f);
             yield return Talk(cs,
-                L("Barnaby", "Well. Be from here, then. Nobody checks. Lantern Cove, it's called.").M(Mood.Calm).G(Gest.Nod).C(Cutscene.Cut.Two),
+                L("Barnaby", "Well. Be from here, then. Nobody checks. Lantern Cove, it's called.").M(Mood.Calm).G(Gest.Nod).C(Cutscene.Cut.Two));
+            // a lamp that burns in the morning. He says who it's for, and not who that is
+            y.Feel(Mood.Calm).Look(DockLantern.At); LampShot(cs, outward, beam); yield return cs.Hold(1.7f); framed = null;
+            yield return Talk(cs,
+                L("You", "There's a lamp on. It's morning.").M(Mood.Calm).C(Cutscene.Cut.Close),
+                L("Barnaby", "That one stays on. It's for whoever's late.").M(Mood.Calm).C(Cutscene.Cut.Over),
+                L("You", "Who's late?").M(Mood.Calm).C(Cutscene.Cut.Close));
+            b.Feel(Mood.Weary).Look(DockLantern.At); Close(cs, b, y.Face, 1.1f); yield return cs.Hold(1.9f);
+            yield return Talk(cs,
                 L("Barnaby", "Nets have been empty all week. I mended them. It wasn't the nets.").M(Mood.Weary).G(Gest.Sigh).C(Cutscene.Cut.Close));
             var low = Eye(crateAt + Vector3.up * 0.2f, front, 1.6f, 0.75f); cs.Look(low, crateAt + Vector3.up * 0.14f, 36f); cs.Lit(null);
             yield return cs.Say(L("Barnaby", "Three. For nine of us. Don't look at the big green one, it's wood."));
@@ -386,6 +394,9 @@ namespace LanternCove
             var needle = disc.transform.Find("Needle"); float want = 100f, turn = -160f, v = 0f;
             for (float t = 0f; t < 2.1f; t += Time.deltaTime) { v += ((want - turn) * 26f - v * 3.2f) * Mathf.Min(0.04f, Time.deltaTime); turn += v * Mathf.Min(0.04f, Time.deltaTime); needle.localRotation = Quaternion.Euler(0f, turn, 0f); yield return null; }
             Destroy(disc);
+            // and the lamp: the one thing in his life that he is sure of
+            framed = null; foreach (var p in Puppet.All) if (p.who == "Barnaby") { p.Look(DockLantern.At); Close(cs, p, DockLantern.At, 0.8f); } yield return cs.Hold(0.4f); yield return cs.Say(L("Barnaby", "And if you're late, look for the lantern. My gran hung it up for one late boat. He found it. That's how there's a me.").M(Mood.Happy).G(Gest.Point, DockLantern.At));
+            foreach (var p in Puppet.All) p.Look(DockLantern.At); LampShot(cs, outward, starboard); yield return cs.Hold(1.7f);
             // Fen has seen it. Everybody looks out, and nobody says anything for a moment
             var far = stand + outward * 60f + Vector3.up * 4f; partner = "Fen"; framed = null;
             yield return Talk(cs, L("Fen", "If you go past Parrot Isle, you'll have to tell me what's there. I've been making it up.").M(Mood.Worried).G(Gest.Point, far));

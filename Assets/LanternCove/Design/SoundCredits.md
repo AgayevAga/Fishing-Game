@@ -34,3 +34,12 @@ Snap, Thunder, Chime, Ding, Fanfare, Toll.
   - 676987, 676986 Stretch Medium / Long (stevenmaertens): winch
 - The effects also use VSCO 2 CE (metal, chain, ratchet, wood, drums, contrabass; CC0) and Earshot sounds.
 - Voices: made on this Mac with Qwen3-TTS; Nell's voice is designed, the others are cloned from the game's own recordings.
+
+## Cake Island and the new nightmare (2027-01-01)
+
+- Music (`cake_day`, `cake_night`, `cue_toby`, `dough_*`): VSCO 2 Community Edition, Versilian Studios / Sam Gossner, CC0, github.com/sgossner/VSCO-2-CE.
+- Wikimedia Commons, public domain: chewing (ezwa), gulp (gregoryweir), crunching (stephan), bellows (bunnyton).
+- CC0: bubbles (Gloria Mcilwain), bell (the_very_Real_Horst).
+- freesound.org, CC0: 212179 Kettle Boil (OwlStorm), 675574 Large burst of steam (craigsmith), 676986, 676987 Stretch Long / Medium (stevenmaertens).
+- The effects also use Earshot sounds.
+- Voices: made on this Mac with Qwen3-TTS.

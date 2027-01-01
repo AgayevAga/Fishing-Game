@@ -165,7 +165,7 @@ namespace LanternCove
             y.Sitting = true; y.Feel(Mood.Weary); Close(cs, y, open.position, 1.1f); y.Do(Gest.LookDown, 9f); Cutscene.Sfx("sfx_sigh", 0.45f, 0.85f); yield return cs.FadeTo(0f, 0.5f); yield return cs.Hold(1.2f); y.Eyes(true); yield return cs.Hold(1.6f);
             yield return cs.CloseEyes(2f);
             cs.LookOff(); cs.Lit(null); framed = null;
-            yield return InDream(cs, true);
+            yield return InDream(cs, true, true);
             // awake, with the page stuck to your cheek. There is a blanket round your shoulders, and you never brought one
             Woken = true; yield return null; yield return null;
             var m = Cast("Morrow"); var shawl = PropKit.Part(y.rig, PrimitiveType.Sphere, new Vector3(0f, 0.78f, -0.13f), new Vector3(0.84f, 0.38f, 0.62f), Vector3.zero, new Color(0.55f, 0.36f, 0.55f)); y.held.Add(shawl);
@@ -270,21 +270,29 @@ namespace LanternCove
         }
 
         /// Goes to the dream stage and back. Eyes shut before and after. brief: only the flash of it.
-        static IEnumerator InDream(Cutscene cs, bool brief)
+        static IEnumerator InDream(Cutscene cs, bool brief, bool happy = false)
         {
             var set = DreamSet.I ?? FindAnyObjectByType<DreamSet>(FindObjectsInactive.Include);
             if (set == null)
             {
                 // no stage in this scene: only the glow of the fire and her voice
+                if (!brief) cs.Score("cue_dream", 0.75f);
                 yield return cs.FireTo(1f, 1f);
-                yield return cs.Say(new Cutscene.Line("Mom", "BESBU!"));
+                yield return cs.Say(new Cutscene.Line("Mom", happy ? "Under you go. Not a peep." : "BESBU!"));
                 yield return cs.FireTo(0f, 1f);
                 yield break;
             }
             DayCycle.Dreaming = true;
             yield return null;
-            yield return brief ? set.Flash(cs) : set.Play(cs);
+            yield return happy ? set.Happy(cs) : brief ? set.Flash(cs) : set.Play(cs);
             DayCycle.Dreaming = false;
+        }
+
+        /// Test menu: one of the short dreams, and back.
+        public void PlayBrief(bool happy) { if (!Cutscene.I.Blocking) StartCoroutine(Brief(happy)); }
+        IEnumerator Brief(bool happy)
+        {
+            var cs = Cutscene.I; cs.Begin(); yield return cs.CloseEyes(0.6f); yield return InDream(cs, true, happy); cs.LookOff(); cs.Look(Cutscene.Tone.None); yield return cs.LidsTo(0f, 0.4f); cs.End();
         }
 
         /// Test menu: the fire dream, now.
@@ -296,19 +304,17 @@ namespace LanternCove
             cs.Begin();
             yield return cs.CloseEyes(3f);
             if (FishingController.I != null && FishingController.I.State != FishState.Idle) FishingController.I.ResetLine();
-            cs.Score("cue_dream", 0.75f);
             if (Soundscape.I != null) Soundscape.I.Dread = 1f;
             yield return new WaitForSeconds(0.8f);
             yield return InDream(cs, false);
             Dreamed = true;
             SaveGame.Save();
             yield return new WaitForSeconds(0.5f);
-            // awake: seen from outside, one paw still stretched out for somebody
+            // awake: seen from outside, both paws shut tight round nothing
             var pc = PlayerController.I; Survey(pc.transform.position, pc.transform.right, 12f); var y = Enter(cs, pc.transform.position + pc.transform.forward * 4f);
-            y.Sitting = true; y.Eyes(true); y.Ahead(); Single(cs, y, y.Face + y.Front * 3f, 0.95f, 32f, 32f); cs.Look(Cutscene.Tone.Sad);
+            y.Sitting = true; y.Eyes(true); y.Ahead(); y.PoseL = y.PoseR = new Paw(0.13f, 0.62f, 0.36f, new Vector3(-1f, 0.1f, 0f), curl: 1f, fingers: new Vector3(-0.15f, 0.05f, 1f)); Single(cs, y, y.Face + y.Front * 3f, 0.95f, 32f, 32f); cs.Look(Cutscene.Tone.Sad);
             yield return cs.OpenEyes(1.6f); AudioHub.Play(AudioHub.Waves, 0.6f, 1f);
-            y.Eyes(false); y.Sitting = false; y.Do(Gest.Reach, 2.6f); Cutscene.Sfx("sfx_gasp", 0.35f, 0.9f); if (Soundscape.I != null) Soundscape.I.Dread = 0f; yield return cs.Hold(2.3f);
-            y.Feel(Mood.Sad).Do(Gest.LookDown, 2.4f); yield return cs.Hold(1.3f);
+            y.Eyes(false); y.Sitting = false; Cutscene.Sfx("sfx_gasp", 0.35f, 0.9f); if (Soundscape.I != null) Soundscape.I.Dread = 0f; yield return ShutPaws(cs, y);
             Close(cs, y, y.Face + y.Front * 3f, 1.25f); yield return cs.Hold(0.8f);
             framed = "You"; yield return cs.Say(L("You", "...Besbu?"));
             if (Now == Stage.Arrived) yield return WhatIsBesbu(cs);

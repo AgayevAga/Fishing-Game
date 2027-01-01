@@ -244,7 +244,7 @@ namespace LanternCove
             cs.Look(Cutscene.Tone.Warm); if (b != null) Two(cs, y, b, 2.2f, 40f); else Medium(cs, y, k + inn * 3f); yield return cs.FadeTo(0f, 0.7f); yield return cs.Hold(1.2f); partner = "Bosun"; framed = null;
             if (b != null)
             {
-                yield return Talk(cs, L("Bosun", "Name. Number of legs. Purpose of visit.").M(Mood.Stern).C(Cutscene.Cut.Close)); y.Feel(Mood.Sad); Close(cs, y, b.Face, 1.1f); yield return cs.Hold(0.9f);
+                yield return Talk(cs, L("Bosun", "Name. Number of legs. Purpose of visit.").M(Mood.Stern).C(Cutscene.Cut.Close)); yield return CoatPause(cs, b, y); y.Feel(Mood.Sad); Close(cs, y, b.Face, 1.1f); yield return cs.Hold(0.9f);
                 yield return Talk(cs, L("You", "Shark.").M(Mood.Stern).C(Cutscene.Cut.Keep), L("Bosun", "...Business or pleasure?").M(Mood.Calm).C(Cutscene.Cut.Close)); y.Do(Gest.None); Two(cs, y, b, 1.7f); yield return cs.Hold(1.7f); b.Look(y);
                 if (m != null) yield return Talk(cs, L("Marina", "We're from Under. He took it. The Landlord.").M(Mood.Sad).To("Bosun").C(Cutscene.Cut.Close));
                 // the pencil stops

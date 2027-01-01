@@ -67,6 +67,7 @@ namespace LanternCove
             public List<bool> boxGold = new List<bool>();
             public List<string> helped = new List<string>();
             public int goalShown;
+            public string icing = "";      // everything drawn with the icing pen (Icing.cs; older saves: nothing)
             // the islands you have set foot on, where you were, and the boat (older saves: at home, the boat at her berth)
             public List<string> isles = new List<string>();
             public string isle = "";
@@ -163,7 +164,7 @@ namespace LanternCove
             if (Clues.I != null) d.clues.AddRange(Clues.I.Known);
             if (Legends.I != null) d.legends.AddRange(Legends.I.Caught);
             if (Tackle.I != null) Tackle.I.Capture(d);
-            d.helped.AddRange(Villager.Helped);
+            d.helped.AddRange(Villager.Helped); d.icing = Icing.Capture();
             if (Goal.I != null) d.goalShown = Goal.I.Shown;
             d.isles.AddRange(Isles.Visited);
             if (PlayerController.I != null) d.isle = Isles.Refuge(PlayerController.I.transform.position).id;
@@ -290,7 +291,7 @@ namespace LanternCove
                 if (paid > 0) loop.AddBonus(paid);
             }
             Story.I?.LoadState(d.notes, d.heardTalk);
-            Villager.Helped.Clear(); Villager.Helped.UnionWith(d.helped);
+            Villager.Helped.Clear(); Villager.Helped.UnionWith(d.helped); Icing.Restore(d.icing);
             if (Goal.I != null) Goal.I.Shown = d.goalShown;
             Isles.Visited.Clear(); Isles.Visited.Add("cove");
             foreach (var id in d.isles) if (Isles.Named(id) != null) Isles.Visited.Add(id);

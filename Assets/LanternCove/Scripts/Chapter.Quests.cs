@@ -297,7 +297,7 @@ namespace LanternCove
                 L("You", "Are you Sol? Have you ever heard of Besbu?").M(Mood.Worried).C(Cutscene.Cut.Close),
                 L("Sol", "Bes... bu...").M(Mood.Calm).G(Gest.LookDown).C(Cutscene.Cut.Close));
             // he thinks. It takes him a while
-            Two(cs, y, p, 2.1f, 40f); yield return cs.Hold(2.2f); y.Do(Gest.Shrug, 1.2f); yield return cs.Hold(1f);
+            Two(cs, y, p, 2.1f, 40f); yield return cs.Hold(1.2f); yield return CoatPause(cs, p, y); Two(cs, y, p, 2.1f, 40f); y.Do(Gest.Shrug, 1.2f); yield return cs.Hold(1.2f);
             var out_ = y.Feet + new Vector3(next.centre.x - here.centre.x, 0f, next.centre.y - here.centre.y).normalized * 50f + Vector3.up * 3f;
             yield return Talk(cs,
                 L("Sol", "...no. ...no, that's gone. If it was ever there.").M(Mood.Sad).G(Gest.Shake).C(Cutscene.Cut.Close),
@@ -357,7 +357,9 @@ namespace LanternCove
             cs.LookOff(); cs.Lit(null); framed = null;
             yield return InDream(cs, true);
             cs.Look(Cutscene.Tone.Sad); Close(cs, y, l.Face, 1.3f); y.Feel(Mood.Sad).Look(l); yield return cs.LidsTo(0f, 0.5f);
-            yield return cs.Say(L("You", "My mom said it.").M(Mood.Sad)); y.Do(Gest.Shake, 1.5f); yield return cs.Hold(1.2f);
+            yield return cs.Say(L("You", "My mom said it.").M(Mood.Sad)); yield return cs.Hold(0.6f); partner = "Lulu"; framed = null;
+            yield return Talk(cs, L("Lulu", "And where were you?").M(Mood.Calm).C(Cutscene.Cut.Close)); y.Feel(Mood.Sad); y.Ahead(); Close(cs, y, l.Face, 1.3f); yield return cs.Hold(1.5f);
+            yield return cs.Say(L("You", "...I was there.").M(Mood.Sad)); y.Do(Gest.LookDown, 1.8f); yield return cs.Hold(1.4f);
             l.Do(Gest.Sigh, 1.9f); Cutscene.Sfx("sfx_sigh", 0.5f, 1.25f); Close(cs, l, y.Face); yield return cs.Hold(1.5f);
             yield return Talk(cs,
                 L("Lulu", "...Then you'd better go. Bram's got the iron hot. He's been humming all morning.").M(Mood.Sad).C(Cutscene.Cut.Over),
@@ -457,6 +459,7 @@ namespace LanternCove
             yield return Talk(cs,
                 L("Halvar", "Barley... bell... here. BESBU. I wrote it down once, long ago.").To("You").M(Mood.Excited).C(Cutscene.Cut.Close));
             y.Feel(Mood.Excited).Do(Gest.Gasp, 1.4f).Look(hal); Close(cs, y, hal.Face, 1.05f); Cutscene.Sfx("sfx_gasp", 0.6f); yield return cs.Hold(1.4f);
+            yield return BookShut(cs, y, hal, book); framed = null;
             yield return Talk(cs,
                 L("Halvar", "What it means... no. I only wrote down where I read it. The old library. I had to stand on a chair.").M(Mood.Calm).G(Gest.Shrug).C(Cutscene.Cut.Close),
                 L("Halvar", "It's out past the sand people. Wear something you don't mind sneezing in.").M(Mood.Happy).G(Gest.Nod).C(Cutscene.Cut.Over));

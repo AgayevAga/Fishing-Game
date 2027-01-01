@@ -144,6 +144,13 @@ namespace LanternCove
             if (n >= Chapter.VoltKeys.Length && Boat.I != null) Boat.I.Warp(s.Berth, s.BerthYaw); if (film != null) { GameLoop.I.SetTool(false); Chapter.I.VoltFilm(film); }
         }
 
+        static void IcingBoxes() { Test(); Ashore(); IcingTest.Place(); GameLoop.I.SetTool(false); }
+
+        static int cakeFish; static readonly string[] CakeFish = { "Polite Perch", "Blanket Sole", "Knot Eel", "Puff Bream", "" };
+        /// Every water is cake mix and this fish comes; the fifth press puts everything back.
+        static void NextCakeFish() { Test(); FishingController.CakeTest = CakeFish[cakeFish++ % 5]; Fc.Notify(FishingController.CakeTest.Length > 0 ? FishingController.CakeTest + " bites everywhere now" : "The sea is water again"); }
+        static void RisingSea(int stage) { Test(); Ashore(); GameLoop.I.SetTool(false); CakeSea.Real = null; CakeSea.Stage = stage; Icing.Wipe(); CakeSea.Play(() => Fc.Notify("The sea sat down.", true)); }
+
         static void GoShore() { var s = Isles.Named("bubble"); var p = Chapter.Planks(20f, 0f); Ashore(); Pc.Warp(p + Vector3.up * 0.2f, Mathf.Atan2(s.outward.x, s.outward.y) * Mathf.Rad2Deg, 6f); }
 
         static void Hull(int tier)
@@ -272,7 +279,7 @@ namespace LanternCove
                 ("Lantern Cove", () => GoIsle("cove"), null), ("Parrot Isle", () => GoIsle("jungle"), null), ("Snowdrift Isle", () => GoIsle("snow"), null),
                 ("The Smoking Rocks", GoRocks, null), ("The Stormy Seas", GoStorm, null), ("Dune Isle", () => GoIsle("sand"), null), ("The sand pit", GoPit, null), ("The Library", () => GoIsle("library"), null), ("Bubble Isle", () => GoIsle("bubble"), null), ("Under", () => GoIsle("deep"), null), ("The bubble horn", GoHorn, null), ("Fathom", () => GoIsle("city"), null), ("Thunder Isle", () => GoIsle("volt"), null));
             Column(1, "Story: start from",
-                ("The very beginning", () => Story(0, 0, 0, "cove"), null), ("The fire dream", () => { Test(); GameLoop.I.SetTool(false); Chapter.I.PlayDream(); }, null),
+                ("The very beginning", () => Story(0, 0, 0, "cove"), null), ("The fire dream", () => { Test(); GameLoop.I.SetTool(false); Chapter.I.PlayDream(); }, null), ("The dream, the flash", () => { Test(); GameLoop.I.SetTool(false); Chapter.I.PlayBrief(false); }, null), ("The happy dream", () => { Test(); GameLoop.I.SetTool(false); Chapter.I.PlayBrief(true); }, null),
                 ("The golden fish", () => Story(1, 0, 0, "cove"), null), ("Your first boat", () => Story(3, 1, 0, "cove"), null),
                 ("Parrot Isle", () => Story(3, 1, 1, "jungle"), null), ("Snowdrift Isle", () => Story(3, 3, 2, "snow", JungleKeys), null),
                 ("Into the Stormy Seas", () => { Story(3, 4, 3, "snow", JungleKeys, SnowKeys); GoStorm(); }, null), ("Dune Isle", () => Story(3, 4, 3, "sand", JungleKeys, SnowKeys), null),
@@ -286,7 +293,7 @@ namespace LanternCove
                 ("Repair the boat", () => Boat.I?.Mend(), null), ("Best gear", () => Gear(true), null), ("First gear", () => Gear(false), null));
             Column(3, "Fish and help",
                 ("Fly  (F2)", Fly, () => Pc != null && Pc.Flying), ("Can't lose", () => { Test(); Fc.GodMode = !Fc.GodMode; }, () => Fc != null && Fc.GodMode), ("Fights play themselves", () => { Test(); Fc.AutoFight = !Fc.AutoFight; }, () => Fc != null && Fc.AutoFight),
-                ("A fish you haven't met", NewFish, null), ("5 fire fish", FireFish, null), ("Sell everything", () => { Test(); GameLoop.I.SellBag(out _, out _, out _); }, null),
+                ("A fish you haven't met", NewFish, null), ("5 fire fish", FireFish, null), ("Icing test", IcingBoxes, null), ("Icing: save and load", () => { Test(); IcingTest.PackAndUnpack(); }, null), ("Icing: wipe it all", () => { Test(); Icing.Wipe(); }, null), ("Cake: the sea rises (boxes)", () => RisingSea(0), null), ("Cake: only the last cast (boxes)", () => RisingSea(4), null), ("Cake: next cake fish", NextCakeFish, null), ("Sell everything", () => { Test(); GameLoop.I.SellBag(out _, out _, out _); }, null),
                 ("Hide the HUD", () => { hudOff = !hudOff; if (hudCanvas != null) hudCanvas.enabled = !hudOff; }, () => hudOff));
             Column(4, "Day and weather",
                 ("Dawn", () => Hour(6f), null), ("Noon", () => Hour(12f), null), ("Dusk", () => Hour(19f), null), ("Night", () => Hour(23f), null),

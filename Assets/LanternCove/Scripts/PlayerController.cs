@@ -150,7 +150,7 @@ namespace LanternCove
             // Look (skip the first frames after unpausing, when the mouse delta jumps).
             if (running && !LookLocked && (loop == null || (Time.frameCount > loop.RunStartFrame + 1)))
             {
-                Vector2 look = Act.Look(mouseSensitivity, stickSpeed, dt);
+                Vector2 look = Act.Look(mouseSensitivity, stickSpeed, dt) * Icing.Look;
                 if (look.x * Resist < 0f) look.x *= 1f - Mathf.Abs(Resist);
                 yaw += look.x;
                 pitch = Mathf.Clamp(pitch - look.y, -82f, 82f);

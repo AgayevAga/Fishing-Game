@@ -34,6 +34,7 @@ namespace LanternCove
             ["Blind Cavefish"] = "XXX", ["Deaf Drumfish"] = "XX/XX", ["Silent Moth"] = "XXX", ["Fire Fish"] = "XX", ["Dune Worm"] = "XXXX/XXXX/.XX.",
             // Fathom and Thunder Isle
             ["Pillow Puffer"] = "XX/XX", ["Keyhole Angel"] = "XX/XX", ["Teapot Snapper"] = "XXX/XX.", ["Moonlight Coelacanth"] = "XXXX/XXXX", ["Static Sprat"] = "XX", ["Copper Catfish"] = "XXX/XXX",
+            ["Polite Perch"] = "XX", ["Blanket Sole"] = "XX/XX", ["Knot Eel"] = "XXX", ["Puff Bream"] = "XX/XX",
             // finds
             ["Driftwood"] = "XXX", ["Rope"] = "XXX/XXX", ["Sea Glass"] = "X", ["Brass"] = "XX",
         };
